@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { findEmployeeByIdentity, nikIdentityHash } from "@/lib/employees";
 import { parseIdentity } from "@/lib/employee-shared";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 const schema = z.object({
   nik: z.string().trim().min(1, "NIK wajib diisi."),
@@ -63,5 +64,6 @@ export const POST = route<{ id: string }>(async (req, ctx) => {
     );
     return { ticketsUpdated, name: emp.name };
   });
+  await ensureAutoTickets(id);
   return json({ ok: true, ...res });
 });

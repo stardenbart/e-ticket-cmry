@@ -29,7 +29,11 @@ export async function findEmployeeByIdentity(raw: string, tx: Tx | typeof sql = 
 
 /** Tolak bila kategori tiket dibatasi untuk kategori karyawan lain (mis. "Khusus VIP"). */
 export async function assertCategoryAllowed(categoryId: string, employeeCategory: string | null | undefined, tx: Tx | typeof sql = sql) {
-  const [c] = await tx<{ allowed_employee_categories: string[] }[]>`SELECT allowed_employee_categories FROM ticket_categories WHERE id = ${categoryId}`;
+  const [c] = await tx<{ allowed_employee_categories: string[]; auto_issue: boolean }[]>`
+    SELECT allowed_employee_categories, auto_issue FROM ticket_categories WHERE id = ${categoryId}`;
+  if (c?.auto_issue) {
+    throw new ApiError(403, "AUTO_ISSUED", `Tiket ini tidak perlu diklaim — terbit otomatis untuk ${allowedLabel(c.allowed_employee_categories)!.replace(/^Khusus /, "")} setelah akun didaftarkan. Cek menu Tiket Saya.`);
+  }
   if (c && !categoryAllows(c.allowed_employee_categories, employeeCategory)) {
     throw new ApiError(403, "CATEGORY_NOT_ALLOWED", `Tiket ini ${allowedLabel(c.allowed_employee_categories)!.toLowerCase()}. Pilih kategori tiket lain.`);
   }

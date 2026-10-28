@@ -40,11 +40,13 @@ export async function issueTicketByAdmin(opts: {
   eventId: string;
   categoryId: string;
   userId: string;
-  shirtSize: ShirtSize;
+  shirtSize: ShirtSize | null;
   phone: string | null;
   reason: string;
-  actorId: string;
+  /** null = sistem (tiket terbit otomatis) */
+  actorId: string | null;
   ip?: string;
+  auto?: boolean;
 }) {
   const [u] = await sql<{ id: string; nik: string | null; phone: string | null; disabled_at: Date | null }[]>`
     SELECT id, nik, phone, disabled_at FROM users WHERE id = ${opts.userId}`;
@@ -80,7 +82,7 @@ export async function issueTicketByAdmin(opts: {
       await audit(
         {
           actorId: opts.actorId,
-          action: "ticket.issue_by_admin",
+          action: opts.auto ? "ticket.auto_issue" : "ticket.issue_by_admin",
           entity: "ticket",
           entityId: t.id,
           after: {
@@ -107,4 +109,41 @@ export async function issueTicketByAdmin(opts: {
     });
   await setRemaining(opts.categoryId, out.quota, out.claimed);
   return out;
+}
+
+/**
+ * Tiket "terbit otomatis" (mis. VIP Pass): untuk akun yang sudah terverifikasi & tertaut ke karyawan, terbitkan
+ * tiket di setiap kategori auto_issue yang mengizinkan kategori karyawannya — kecuali sudah punya tiket di event itu.
+ * Aman dipanggil berkali-kali (login, verifikasi email, halaman Tiket Saya). Tidak pernah melempar error.
+ */
+export async function ensureAutoTickets(userId: string): Promise<string[]> {
+  try {
+    const [u] = await sql<{ nik: string | null; email_verified_at: Date | null; disabled_at: Date | null }[]>`
+      SELECT nik, email_verified_at, disabled_at FROM users WHERE id = ${userId}`;
+    if (!u?.nik || !u.email_verified_at || u.disabled_at) return [];
+    const emp = await findEmployee(u.nik);
+    if (!emp) return [];
+    const cats = await sql<{ id: string; event_id: string }[]>`
+      SELECT c.id, c.event_id FROM ticket_categories c JOIN events e ON e.id = c.event_id
+      WHERE c.auto_issue AND ${emp.category} = ANY (c.allowed_employee_categories)
+        AND e.status = 'PUBLISHED' AND e.end_at > now()
+        AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.event_id = c.event_id AND t.user_id = ${userId} AND t.status IN ('ACTIVE','CHECKED_IN'))
+      ORDER BY c.sort_order`;
+    const issued: string[] = [];
+    const seen = new Set<string>();
+    for (const c of cats) {
+      if (seen.has(c.event_id)) continue; // 1 tiket per event
+      seen.add(c.event_id);
+      try {
+        const r = await issueTicketByAdmin({ eventId: c.event_id, categoryId: c.id, userId, shirtSize: null, phone: null, reason: "Terbit otomatis (kategori karyawan)", actorId: null, auto: true });
+        issued.push(r.ticketId);
+      } catch (e) {
+        if (!(e instanceof ApiError)) throw e; // sudah punya tiket / NIK dipakai tiket lain → lewati
+      }
+    }
+    return issued;
+  } catch (e) {
+    console.error("ensureAutoTickets", userId, e);
+    return [];
+  }
 }

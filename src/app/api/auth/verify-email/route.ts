@@ -5,6 +5,7 @@ import { emailSchema, otpSchema } from "@/lib/validation";
 import { verifyOtp } from "@/lib/otp";
 import { createSession, type Role } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 const schema = z.object({ email: emailSchema, code: otpSchema });
 
@@ -18,5 +19,6 @@ export const POST = route(async (req) => {
   await verifyOtp(u.id, "VERIFY_EMAIL", d.code);
   await sql`UPDATE users SET email_verified_at = now() WHERE id = ${u.id}`;
   await createSession(u.id, u.role, { ip, userAgent: req.headers.get("user-agent") ?? undefined });
+  await ensureAutoTickets(u.id); // mis. karyawan VIP → VIP Pass langsung terbit
   return json({ ok: true });
 });

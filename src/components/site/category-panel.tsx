@@ -27,6 +27,8 @@ export type PanelCategory = {
   onlyFor?: string | null;
   /** false = akun ini tidak termasuk kategori karyawan yang boleh klaim. */
   allowedForMe?: boolean | null;
+  /** Tiket terbit otomatis (mis. VIP Pass) — cukup daftar akun. */
+  autoIssue?: boolean;
 };
 
 type Status = "LOCKED" | "UPCOMING" | "OPEN" | "SOLD_OUT" | "CLOSED";
@@ -140,7 +142,7 @@ export function CategoryPanel(props: {
               {c.description && <p className="mt-0.5 text-sm text-muted">{c.description}</p>}
               {c.onlyFor && <p className="mt-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">👥 {c.onlyFor}</p>}
             </div>
-            <StatusBadge status={c.status} />
+            {c.autoIssue ? <Badge tone="green" icon={<span aria-hidden>⚡</span>}>Otomatis</Badge> : <StatusBadge status={c.status} />}
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <div>
@@ -250,6 +252,12 @@ function CategoryAction({ c, queueCategoryId, onJoin }: { c: PanelCategory & { s
       </ButtonLink>
     );
   }
+  if (c.autoIssue)
+    return (
+      <Button disabled variant="secondary" className="w-full">
+        ⚡ Otomatis untuk {c.onlyFor?.replace(/^Khusus /, "") ?? "peserta terpilih"} — cukup daftar akun
+      </Button>
+    );
   if (c.status === "CLOSED") return <Button disabled className="w-full">Pemesanan ditutup</Button>;
   if (c.status === "LOCKED")
     return (

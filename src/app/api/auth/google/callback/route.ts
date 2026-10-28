@@ -6,6 +6,7 @@ import { createSession, cookieSecure, isAdminRole, type Role } from "@/lib/auth"
 import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { GOOGLE_PENDING_COOKIE, GOOGLE_STATE_COOKIE, finishGoogleAuth, savePending } from "@/lib/google";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
     // Email dari Google sudah terverifikasi → tautkan akun & tandai email terverifikasi.
     await sql`UPDATE users SET google_sub = ${identity.sub}, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${u.id}`;
     await createSession(u.id, u.role, { ip: clientIp(req), userAgent: req.headers.get("user-agent") ?? undefined });
+    await ensureAutoTickets(u.id);
     if (u.role !== "ATTENDEE") await audit({ actorId: u.id, action: "auth.login_google", entity: "user", entityId: u.id, ip: clientIp(req) });
     if (isAdminRole(u.role)) return to(next.startsWith("/admin") ? next : "/admin");
     if (u.role === "GATE_STAFF") return to(next.startsWith("/scanner") ? next : "/scanner");

@@ -27,7 +27,14 @@ export const categoryFields = z.object({
   opens_after_category_id: z.string().uuid().nullable().default(null),
   /** Hanya kategori karyawan ini yang boleh klaim. Kosong = semua. */
   allowed_employee_categories: z.array(z.enum(["CMD", "OS", "VIP"])).max(3).default([]),
+  /** Terbit otomatis: tiket langsung terbit untuk akun karyawan kategori di atas (tanpa antrean/klaim). */
+  auto_issue: z.boolean().default(false),
 });
+
+function checkAutoIssue(input: { auto_issue: boolean; allowed_employee_categories: readonly string[] }) {
+  if (input.auto_issue && !input.allowed_employee_categories.length)
+    throw new ApiError(400, "VALIDATION", "Tiket terbit otomatis harus dibatasi untuk kategori karyawan tertentu (mis. VIP).");
+}
 
 const sortedAllowed = (a: readonly string[]) => ["CMD", "OS", "VIP"].filter((x) => a.includes(x));
 
@@ -62,12 +69,13 @@ export async function createCategory(eventId: string, input: z.infer<typeof cate
     const close = zonedLocalToUtc(input.close_local, e.timezone);
     checkTimes(open, close, e.start_at);
     const pre = await resolvePrerequisite(tx, eventId, null, input.opens_after_category_id);
+    checkAutoIssue(input);
     const [c] = await tx<CategoryRow[]>`
       INSERT INTO ticket_categories (event_id, name, description, quota, open_at, close_at, sort_order, color, admit_batch, admit_interval_sec,
-                                     opens_after_category_id, unlocked_at, allowed_employee_categories)
+                                     opens_after_category_id, unlocked_at, allowed_employee_categories, auto_issue)
       VALUES (${eventId}, ${input.name}, ${input.description}, ${input.quota}, ${open}, ${close}, ${input.sort_order}, ${input.color},
               ${input.admit_batch}, ${input.admit_interval_sec}, ${pre.prereqId}, ${pre.prereqId && pre.soldOut ? sql`now()` : null},
-              ${sortedAllowed(input.allowed_employee_categories)})
+              ${sortedAllowed(input.allowed_employee_categories)}, ${input.auto_issue})
       RETURNING *`;
     await audit(
       { actorId, action: "category.create", entity: "category", entityId: c.id, after: { event_id: eventId, name: c.name, quota: c.quota, open_at: open, close_at: close }, ip },
@@ -131,7 +139,9 @@ export async function updateCategory(
       is_closed: input.is_closed ?? cur.is_closed,
       opens_after_category_id: input.opens_after_category_id ?? null,
       allowed_employee_categories: sortedAllowed(input.allowed_employee_categories),
+      auto_issue: input.auto_issue,
     };
+    checkAutoIssue(next);
     const ch = diff(cur as unknown as Record<string, unknown>, next);
     if (!ch.changed) return { row: cur, changed: false };
 
@@ -143,7 +153,7 @@ export async function updateCategory(
           open_at = ${next.open_at}, close_at = ${next.close_at}, sort_order = ${next.sort_order}, color = ${next.color},
           admit_batch = ${next.admit_batch}, admit_interval_sec = ${next.admit_interval_sec}, is_closed = ${next.is_closed},
           opens_after_category_id = ${next.opens_after_category_id}, unlocked_at = ${unlockedAt},
-          allowed_employee_categories = ${next.allowed_employee_categories},
+          allowed_employee_categories = ${next.allowed_employee_categories}, auto_issue = ${next.auto_issue},
           version = version + 1
         WHERE id = ${categoryId} AND version = ${version} AND ${next.quota} >= claimed
         RETURNING *`;
@@ -157,7 +167,7 @@ export async function updateCategory(
       throw quotaError(now2?.claimed ?? cur.claimed);
     }
     const action =
-      "opens_after_category_id" in ch.after ? "category.chain_update" : "allowed_employee_categories" in ch.after ? "category.eligibility_update" : "quota" in ch.after ? "category.quota_update" : "open_at" in ch.after || "close_at" in ch.after ? "category.schedule_update" : "is_closed" in ch.after ? "category.close_toggle" : "category.update";
+      "opens_after_category_id" in ch.after ? "category.chain_update" : "allowed_employee_categories" in ch.after || "auto_issue" in ch.after ? "category.eligibility_update" : "quota" in ch.after ? "category.quota_update" : "open_at" in ch.after || "close_at" in ch.after ? "category.schedule_update" : "is_closed" in ch.after ? "category.close_toggle" : "category.update";
     await audit({ actorId, action, entity: "category", entityId: categoryId, before: ch.before, after: ch.after, ip }, tx);
     return { row, changed: true };
   });

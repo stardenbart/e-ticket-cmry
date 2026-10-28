@@ -45,6 +45,7 @@ export async function loadCategoryPanel(e: EventRow) {
         // Pembatasan kategori karyawan: label "Khusus VIP" + apakah akun ini boleh (null = belum diketahui/belum login).
         onlyFor: allowedLabel(c.allowed_employee_categories),
         allowedForMe: empCategory ? categoryAllows(c.allowed_employee_categories, empCategory) : null,
+        autoIssue: c.auto_issue,
       })),
       user: { loggedIn: !!user, profileComplete: !!user && profileComplete(user), ticketId, queueCategoryId },
     },

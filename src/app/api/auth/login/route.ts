@@ -10,6 +10,7 @@ import { issueOtp } from "@/lib/otp";
 import { rateLimit } from "@/lib/rate-limit";
 import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 // `identifier` = NIK karyawan, NIK KTP, atau email (admin/staf memakai email). `email` tetap diterima dari form lama.
 const schema = z
@@ -54,6 +55,7 @@ export const POST = route(async (req) => {
   }
 
   await createSession(u.id, u.role, { ip, userAgent: req.headers.get("user-agent") ?? undefined });
+  await ensureAutoTickets(u.id);
   if (isStaffRole(u.role)) await audit({ actorId: u.id, action: "auth.login", entity: "user", entityId: u.id, ip });
   return json({ ok: true, role: u.role });
 });

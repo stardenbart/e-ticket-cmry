@@ -47,6 +47,7 @@ export type AdminCategory = {
   unlocked_at: string | null;
   /** Kosong = semua kategori karyawan boleh klaim. */
   allowed_employee_categories: string[];
+  auto_issue: boolean;
 };
 
 export type AdminStaff = { user_id: string; gates: string[]; valid_until: string; email: string; full_name: string; pending: boolean };

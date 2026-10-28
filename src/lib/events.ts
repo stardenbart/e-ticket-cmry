@@ -52,6 +52,8 @@ export type CategoryRow = {
   unlocked_at: Date | null;
   /** Hanya kategori karyawan ini yang boleh klaim (CMD / OS / VIP). Kosong = semua. */
   allowed_employee_categories: string[];
+  /** Tiket terbit otomatis untuk karyawan kategori yang diizinkan (tanpa antrean/klaim). */
+  auto_issue: boolean;
 };
 
 /** Boleh klaim kategori tiket ini? `allowed` kosong = semua kategori karyawan boleh. */

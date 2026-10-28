@@ -4,6 +4,7 @@ import { body, json, route, ApiError } from "@/lib/http";
 import { requireUser } from "@/lib/auth";
 import { checkEligibility, findEmployee, nikIdentityHash } from "@/lib/employees";
 import { validatePhone } from "@/lib/employee-shared";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 const schema = z.object({
   nik: z.string().trim().min(1, "NIK wajib diisi.").max(24),
@@ -36,6 +37,7 @@ export const PUT = route(async (req) => {
       throw new ApiError(409, "NIK_TAKEN", "NIK ini sudah terhubung ke akun lain. Hubungi panitia.", { fields: [{ path: "nik", message: "NIK sudah dipakai akun lain." }] });
     throw e;
   }
+  await ensureAutoTickets(u.id);
   return json({ ok: true, name: emp.name, dept: emp.dept, category: emp.category });
 });
 

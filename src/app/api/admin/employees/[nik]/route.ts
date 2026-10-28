@@ -4,6 +4,7 @@ import { body, clientIp, json, route, ApiError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { assertIdentityFree, normalizeEmployee, saveEmployee } from "@/lib/admin/employees";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 const schema = z.object({ nik: z.string(), nik_ktp: z.string().default(""), name: z.string(), dept: z.string().default(""), category: z.string().default("") });
 
@@ -20,6 +21,9 @@ export const PUT = route<{ nik: string }>(async (req, ctx) => {
   if ("error" in r) throw new ApiError(409, "LINKED", String(r.error));
   // Nama akun yang tertaut mengikuti data karyawan (nama di tiket yang sudah terbit tidak berubah).
   await sql`UPDATE users SET full_name = ${n.value.name} WHERE nik = ${r.ident}`;
+  // Karyawan yang dijadikan VIP (dst.) dan sudah punya akun → tiket otomatis terbit.
+  const [linked] = await sql<{ id: string }[]>`SELECT id FROM users WHERE nik = ${r.ident}`;
+  if (linked) await ensureAutoTickets(linked.id);
   return json({ ok: true, employee: n.value });
 });
 

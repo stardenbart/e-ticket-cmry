@@ -7,6 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { checkEligibility, nikIdentityHash } from "@/lib/employees";
 import { validatePhone } from "@/lib/employee-shared";
 import { GOOGLE_PENDING_COOKIE, dropPending, readPending } from "@/lib/google";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 const schema = z.object({
   nik: z.string().trim().min(1, "NIK wajib diisi.").max(24),
@@ -50,5 +51,6 @@ export const POST = route(async (req) => {
   await dropPending(token);
   jar.delete(GOOGLE_PENDING_COOKIE);
   await createSession(userId, "ATTENDEE", { ip, userAgent: req.headers.get("user-agent") ?? undefined });
+  await ensureAutoTickets(userId);
   return json({ ok: true, next: pending.next, name: emp.name });
 });

@@ -186,8 +186,8 @@ export const POST = route<P>(async (req, ctx) => {
       RETURNING id`;
     await tx`
       INSERT INTO ticket_categories (event_id, name, description, quota, claimed, open_at, close_at, sort_order, color, admit_batch, admit_interval_sec,
-                                     allowed_employee_categories)
-      SELECT ${n.id}, name, description, quota, 0, open_at, close_at, sort_order, color, admit_batch, admit_interval_sec, allowed_employee_categories
+                                     allowed_employee_categories, auto_issue)
+      SELECT ${n.id}, name, description, quota, 0, open_at, close_at, sort_order, color, admit_batch, admit_interval_sec, allowed_employee_categories, auto_issue
       FROM ticket_categories WHERE event_id = ${id}`;
     await audit({ actorId: u.id, action: "event.duplicate", entity: "event", entityId: n.id, after: { from: id, slug }, ip }, tx);
     return n.id;

@@ -8,12 +8,14 @@ import { PageHero, StickerNote } from "@/components/site/ornaments";
 import { TicketStatusBadge } from "@/components/site/ticket-status";
 import { CalIcon, PinIcon } from "@/components/site/event-card";
 import { FEATURED_PATH } from "@/components/site/config";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tiket Saya" };
 
 export default async function MyTicketsPage() {
   const u = await requirePageUser();
+  await ensureAutoTickets(u.id); // jaring pengaman: tiket terbit otomatis (mis. VIP Pass)
   const tickets = await listUserTickets(u.id);
   const now = Date.now();
   const isActive = (t: TicketView) => (t.status === "ACTIVE" || t.status === "CHECKED_IN") && t.end_at.getTime() > now && t.event_status !== "CANCELLED";

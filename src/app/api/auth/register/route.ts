@@ -10,6 +10,7 @@ import { env } from "@/lib/env";
 import { createSession } from "@/lib/auth";
 import { checkEligibility, nikIdentityHash } from "@/lib/employees";
 import { validatePhone } from "@/lib/employee-shared";
+import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
 
 const schema = z.object({
   nik: z.string().trim().min(1, "NIK wajib diisi.").max(24),
@@ -78,6 +79,7 @@ export const POST = route(async (req) => {
 
   if (verifiedNow) {
     await createSession(userId, "ATTENDEE", { ip, userAgent: req.headers.get("user-agent") ?? undefined });
+    await ensureAutoTickets(userId); // mis. karyawan VIP → VIP Pass langsung terbit
     return json({ ok: true, verified: true, name: emp.name });
   }
   try {

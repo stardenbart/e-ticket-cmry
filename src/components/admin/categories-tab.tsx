@@ -21,6 +21,7 @@ type Form = {
   admit_interval_sec: number;
   opens_after_category_id: string | null;
   allowed_employee_categories: string[];
+  auto_issue: boolean;
 };
 
 const EMP_CATS = [
@@ -102,6 +103,9 @@ export function CategoriesTab({ data, reload, toast, onConflict }: { data: Event
                   <p className="text-xs text-muted">
                     Antrean: {c.admit_batch} orang / {c.admit_interval_sec} detik · urutan {c.sort_order}
                   </p>
+                  {c.auto_issue && (
+                    <p className="mt-1 text-xs font-semibold text-ok">⚡ Terbit otomatis untuk akun {c.allowed_employee_categories.join(", ")} (tanpa antrean/klaim)</p>
+                  )}
                   <p className="mt-1 text-xs font-semibold text-cimory-blue">
                     👥 {c.allowed_employee_categories?.length ? `Hanya bisa diklaim: ${c.allowed_employee_categories.join(", ")}` : "Bisa diklaim semua karyawan (CMD, OS, VIP)"}
                   </p>
@@ -169,6 +173,7 @@ function toForm(c: AdminCategory, tz: string): Form {
     admit_interval_sec: c.admit_interval_sec,
     opens_after_category_id: c.opens_after_category_id,
     allowed_employee_categories: c.allowed_employee_categories ?? [],
+    auto_issue: !!c.auto_issue,
   };
 }
 
@@ -204,6 +209,7 @@ function CategoryModal({
           admit_interval_sec: 5,
           opens_after_category_id: null,
           allowed_employee_categories: [],
+          auto_issue: false,
         },
   );
   const [busy, setBusy] = useState(false);
@@ -323,6 +329,14 @@ function CategoryModal({
               );
             })}
           </div>
+          <label className={`mt-3 flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm ${f.auto_issue ? "border-ok bg-green-50" : "border-line"}`}>
+            <input type="checkbox" className="mt-1" checked={f.auto_issue} onChange={(x) => set("auto_issue", x.target.checked)} />
+            <span>
+              <b>Terbit otomatis</b> — tiket langsung terbit (QR + email) begitu karyawan kategori yang dicentang di atas mendaftar akun sesuai NIK & nama. Tanpa antrean/klaim, tanpa
+              ukuran baju; kuota dinaikkan otomatis bila penuh.
+              {f.auto_issue && !f.allowed_employee_categories.length && <span className="mt-1 block font-semibold text-cimory-red-dark">Centang minimal satu kategori karyawan.</span>}
+            </span>
+          </label>
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-4">
           <Field label="Urutan tampil" htmlFor="c-sort">
