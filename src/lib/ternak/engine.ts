@@ -20,16 +20,17 @@ export const MAX_STOCK = 20;
 
 export const MEDICINE = { name: "Ramuan MooVita", price: 300, emoji: "🧪", desc: "Satu-satunya obat di Mooniverse. Langsung menyembuhkan sapi yang sakit." };
 
-/** Hiasan kepala (kostum). `spot` = posisi di sapi: atas kepala atau di mata (kacamata). */
-export type OutfitKey = "topi" | "pita" | "bunga" | "headset" | "kacamata" | "pesulap" | "mahkota";
-export const OUTFITS: Record<OutfitKey, { name: string; price: number; aff: number; emoji: string; spot: "head" | "eyes" }> = {
-  topi: { name: "Topi Rancher Neon", price: 300, aff: 2, emoji: "🧢", spot: "head" },
-  pita: { name: "Pita Neon Rider", price: 500, aff: 3, emoji: "🎀", spot: "head" },
-  bunga: { name: "Mahkota Bunga Nebula", price: 600, aff: 4, emoji: "🌸", spot: "head" },
-  headset: { name: "Headset DJ Mooniverse", price: 800, aff: 5, emoji: "🎧", spot: "head" },
-  kacamata: { name: "Kacamata Rockstar Galaksi", price: 1000, aff: 6, emoji: "🕶️", spot: "eyes" },
-  pesulap: { name: "Topi Pesulap Komet", price: 1300, aff: 8, emoji: "🎩", spot: "head" },
-  mahkota: { name: "Mahkota Raja Mooniverse", price: 2000, aff: 12, emoji: "👑", spot: "head" },
+/** Aksesori sapi (kostum). Tiap aksesori punya gambar sapi sendiri per tahap & kondisi: /images/ternak/kostum/{key}-{tahap}-{kondisi}.webp */
+export type OutfitKey = "topi" | "kuning" | "pita" | "bunga" | "anting" | "kacamata" | "pesulap" | "mahkota";
+export const OUTFITS: Record<OutfitKey, { name: string; price: number; aff: number; emoji: string }> = {
+  topi: { name: "Topi Rancher Hijau", price: 300, aff: 2, emoji: "🧢" },
+  kuning: { name: "Topi Ceria Bintang", price: 400, aff: 3, emoji: "👒" },
+  pita: { name: "Pita Neon Rider", price: 500, aff: 3, emoji: "🎀" },
+  bunga: { name: "Bunga Nebula", price: 600, aff: 4, emoji: "🌼" },
+  anting: { name: "Anting Zamrud Galaksi", price: 800, aff: 5, emoji: "💎" },
+  kacamata: { name: "Kacamata Rockstar Galaksi", price: 1000, aff: 6, emoji: "🕶️" },
+  pesulap: { name: "Topi Pesulap Komet", price: 1300, aff: 8, emoji: "🎩" },
+  mahkota: { name: "Mahkota Raja Mooniverse", price: 2000, aff: 12, emoji: "👑" },
 };
 export const OUTFIT_KEYS = Object.keys(OUTFITS) as OutfitKey[];
 
@@ -344,7 +345,7 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
     }
     case "buyOutfit": {
       const o = OUTFITS[a.outfit];
-      if (f.s.outfits?.includes(a.outfit)) throw new FarmError("ALREADY_OWNED", "Hiasan ini sudah dimiliki.");
+      if (f.s.outfits?.includes(a.outfit)) throw new FarmError("ALREADY_OWNED", "Aksesori ini sudah dimiliki.");
       pay(o.price);
       f.s.outfits = [...(f.s.outfits ?? []), a.outfit];
       f.s.wear = a.outfit;
@@ -354,9 +355,9 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
       break;
     }
     case "wear": {
-      if (a.outfit && !f.s.outfits?.includes(a.outfit)) throw new FarmError("NOT_OWNED", "Hiasan ini belum dimiliki.");
+      if (a.outfit && !f.s.outfits?.includes(a.outfit)) throw new FarmError("NOT_OWNED", "Aksesori ini belum dimiliki.");
       f.s.wear = a.outfit;
-      r = { spent: 0, earned: 0, note: "Ganti hiasan kepala" };
+      r = { spent: 0, earned: 0, note: "Ganti aksesori" };
       break;
     }
   }
@@ -415,11 +416,37 @@ export function titleOf(f: Pick<FarmState, "kg" | "affection" | "bestMilk">) {
 /** Berkas gambar per kondisi: senang = sehat, sedih = lapar/lesu, sakit = berbaring lemas. */
 const SPRITE_MOOD: Record<Mood, string> = { senang: "sehat", sedih: "lapar", sakit: "sakit" };
 
-/** Gambar sapi sesuai tahap & kondisi + skala halus dalam satu tahap (tiap kenaikan berat terlihat). */
-export function spriteOf(f: Pick<FarmState, "kg">, mood: Mood) {
+type StageKey = (typeof STAGES)[number]["key"];
+/** Lebar asli sprite dasar (px) per tahap: [sehat, lapar, sakit]. */
+const SPRITE_W: Record<StageKey, [number, number, number]> = { pedet: [896, 885, 1143], remaja: [1066, 912, 1221], dewasa: [1635, 1628, 1585] };
+/** Tinggi sprite berkostum (px, diskalakan ke lebar sprite dasar) — aksesori bisa menambah tinggi gambar. */
+const COSTUME_H: Record<OutfitKey, Record<StageKey, [number, number, number]>> = {
+  topi: { pedet: [953, 945, 673], remaja: [1157, 1100, 741], dewasa: [1353, 1346, 846] },
+  kuning: { pedet: [953, 934, 665], remaja: [1101, 1105, 710], dewasa: [1361, 1324, 846] },
+  pita: { pedet: [919, 863, 617], remaja: [1107, 1019, 637], dewasa: [1310, 1308, 846] },
+  bunga: { pedet: [833, 821, 557], remaja: [1013, 985, 617], dewasa: [1244, 1252, 846] },
+  anting: { pedet: [833, 821, 565], remaja: [1012, 985, 618], dewasa: [1244, 1250, 845] },
+  kacamata: { pedet: [833, 821, 557], remaja: [1013, 985, 617], dewasa: [1244, 1252, 846] },
+  pesulap: { pedet: [1007, 1019, 732], remaja: [1202, 1160, 812], dewasa: [1397, 1423, 907] },
+  mahkota: { pedet: [1073, 1050, 778], remaja: [1220, 1190, 813], dewasa: [1477, 1455, 897] },
+};
+const MOOD_IDX: Record<Mood, number> = { senang: 0, sedih: 1, sakit: 2 };
+
+/** Gambar sapi sesuai tahap, kondisi & aksesori yang dipakai + skala halus dalam satu tahap (tiap kenaikan berat terlihat). */
+export function spriteOf(f: Pick<FarmState, "kg">, mood: Mood, wear?: OutfitKey | null) {
   const st = stageOf(f.kg);
   const idx = STAGES.findIndex((s) => s.key === st.key);
   const next = STAGES[idx + 1]?.minKg ?? MAX_KG;
   const within = clamp((f.kg - st.minKg) / (next - st.minKg), 0, 1);
-  return { src: `/images/ternak/sapi-${st.key}-${SPRITE_MOOD[mood]}.webp`, scale: Math.round((0.82 + within * 0.18) * 100) / 100, stage: st };
+  const look = `${st.key}-${SPRITE_MOOD[mood]}`;
+  const costume = wear && wear in OUTFITS ? wear : null;
+  const i = MOOD_IDX[mood];
+  return {
+    src: costume ? `/images/ternak/kostum/${costume}-${look}.webp` : `/images/ternak/sapi-${look}.webp`,
+    /** tinggi ÷ lebar gambar berkostum (null = sprite dasar) */
+    aspect: costume ? Math.round((COSTUME_H[costume][st.key][i] / SPRITE_W[st.key][i]) * 1000) / 1000 : null,
+    look,
+    scale: Math.round((0.82 + within * 0.18) * 100) / 100,
+    stage: st,
+  };
 }

@@ -18,7 +18,7 @@ const schema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("wear"), outfit: outfit.nullable() }),
 ]);
 
-/** POST /api/ternak/action — beri makan, bersihkan, elus, obat, panen, beli/pakai hiasan kepala. */
+/** POST /api/ternak/action — beri makan, bersihkan, elus, obat, panen, beli/pakai aksesori. */
 export const POST = route(async (req) => {
   const u = await requireUser();
   await rateLimit(`ternak:${u.id}`, 40, 60);

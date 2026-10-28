@@ -22,11 +22,11 @@ export type BarnHandle = {
   toast: (text: string, tone?: ToastTone) => void;
 };
 
-/** Ukuran asli gambar (px, sudah di-crop), arah hadap (1 = kanan) & posisi kepala (% gambar) untuk aksesori. */
-const SPRITES: Record<StageKey, Record<CowMood, { w: number; h: number; face: 1 | -1; head: [number, number] }>> = {
-  pedet: { senang: { w: 896, h: 833, face: 1, head: [55, 6] }, sedih: { w: 885, h: 821, face: -1, head: [45, 6] }, sakit: { w: 1143, h: 557, face: -1, head: [34, 14] } },
-  remaja: { senang: { w: 1066, h: 1013, face: 1, head: [66, 6] }, sedih: { w: 912, h: 985, face: 1, head: [52, 6] }, sakit: { w: 1221, h: 617, face: -1, head: [38, 14] } },
-  dewasa: { senang: { w: 1635, h: 1246, face: 1, head: [72, 6] }, sedih: { w: 1628, h: 1252, face: 1, head: [66, 6] }, sakit: { w: 1585, h: 846, face: -1, head: [26, 16] } },
+/** Ukuran asli gambar (px, sudah di-crop) & arah hadap (1 = kanan). Aksesori sudah tergambar di sprite berkostum. */
+const SPRITES: Record<StageKey, Record<CowMood, { w: number; h: number; face: 1 | -1 }>> = {
+  pedet: { senang: { w: 896, h: 833, face: 1 }, sedih: { w: 885, h: 821, face: -1 }, sakit: { w: 1143, h: 557, face: -1 } },
+  remaja: { senang: { w: 1066, h: 1013, face: 1 }, sedih: { w: 912, h: 985, face: 1 }, sakit: { w: 1221, h: 617, face: -1 } },
+  dewasa: { senang: { w: 1635, h: 1246, face: 1 }, sedih: { w: 1628, h: 1252, face: 1 }, sakit: { w: 1585, h: 846, face: -1 } },
 };
 /** lebar sprite (% lebar kandang) = lebar asli × K[tahap] × skala pertumbuhan */
 const SIZE_K: Record<StageKey, number> = { pedet: 0.032, remaja: 0.036, dewasa: 0.034 };
@@ -101,7 +101,7 @@ export function Barn({
   scale,
   mood,
   src,
-  accessory,
+  aspect,
   dirt,
   scooped,
   milking,
@@ -115,7 +115,8 @@ export function Barn({
   scale: number;
   mood: CowMood;
   src: string;
-  accessory: { emoji: string; spot: "head" | "eyes" } | null;
+  /** tinggi ÷ lebar gambar sapi berkostum (null = sprite dasar) */
+  aspect?: number | null;
   dirt: number;
   scooped: number[];
   milking: { taps: number; need: number; busy: boolean } | null;
@@ -139,7 +140,7 @@ export function Barn({
 
   const meta = SPRITES[stage][mood];
   const widthPct = meta.w * SIZE_K[stage] * scale;
-  const spriteHpct = (widthPct * (meta.h / meta.w)) / ASPECT;
+  const spriteHpct = (widthPct * (aspect ?? meta.h / meta.w)) / ASPECT;
 
   // Keadaan gerak (visual saja) — disimpan di ref agar loop rAF tidak ikut re-render.
   const m = useRef({ x: 50, dir: 1, mode: "idle" as "idle" | "walk" | "hop" | "eat" | "rest" | "hold", t: 1, target: 50, goal: null as null | "hay", phase: 0 });
@@ -477,12 +478,6 @@ export function Barn({
     toast,
   }));
 
-  // Hiasan kepala di atas kepala; kacamata turun ke mata.
-  const accStyle = (spot: "head" | "eyes"): React.CSSProperties => {
-    const size = `${Math.max(4, widthPct * 0.2)}cqw`;
-    if (spot === "head") return { left: `${meta.head[0]}%`, top: `${meta.head[1]}%`, fontSize: size };
-    return { left: `${meta.head[0]}%`, top: `${meta.head[1] + (mood === "sakit" ? 22 : stage === "dewasa" ? 18 : 22)}%`, fontSize: size, transform: "translate(-50%,-50%)" };
-  };
   const sign = name.toUpperCase();
   const fill = milking ? Math.min(1, milking.taps / milking.need) : 0;
 
@@ -637,11 +632,6 @@ export function Barn({
                   decoding="async"
                   style={{ ["--ts-a" as string]: BREATH[mood].amp, ["--ts-dur" as string]: BREATH[mood].dur }}
                 />
-                {accessory && (
-                  <span className="ts-acc" style={accStyle(accessory.spot)} aria-hidden>
-                    {accessory.emoji}
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -713,7 +703,6 @@ function BarnStyles() {
       .ts-fx,.ts-bob{transform-origin:50% 100%;position:relative}
       .ts-shadow{position:absolute;left:50%;bottom:-1.2%;width:80%;height:clamp(7px,1.7vw,16px);border-radius:50%;background:rgba(60,30,5,.32);filter:blur(3px);transform:translateX(-50%)}
       .ts-cow{display:block;max-width:100%;height:auto;user-select:none;-webkit-user-drag:none;transform-origin:50% 100%;animation:ts-breathe var(--ts-dur,3.2s) ease-in-out infinite}
-      .ts-acc{position:absolute;transform:translate(-50%,-55%);line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));pointer-events:none}
       @keyframes ts-breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(calc(1 + var(--ts-a,.03)*.5),calc(1 + var(--ts-a,.03)))}}
       @keyframes ts-pop{0%{transform:scale(1)}30%{transform:scale(1.12,.9)}55%{transform:scale(.96,1.08)}100%{transform:scale(1)}}
       @keyframes ts-heal{0%{filter:drop-shadow(0 0 0 rgba(16,185,129,0))}40%{filter:drop-shadow(0 0 22px rgba(16,185,129,.95))}100%{filter:drop-shadow(0 0 0 rgba(16,185,129,0))}}

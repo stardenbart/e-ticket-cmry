@@ -1,7 +1,7 @@
 "use client";
 
 // Kandang "Grow your Cow, Grow your Country". Layar kandang (Barn) menampilkan sapi yang bergerak sendiri
-// sesuai kondisinya; setiap interaksi (beri makan, elus, bersihkan pup, obat, perah susu, hiasan kepala) memicu
+// sesuai kondisinya; setiap interaksi (beri makan, elus, bersihkan pup, obat, perah susu, aksesori) memicu
 // reaksi sapi di kandang. Di bawahnya: statistik, pesan "yang perlu dilakukan", dan tombol aksi besar.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +16,7 @@ type Feed = { name: string; grade: string; price: number; kg: number; emoji: str
 type Catalog = {
   feeds: Record<string, Feed>;
   medicine: { name: string; price: number; emoji: string; desc: string };
-  outfits: Record<string, { name: string; price: number; aff: number; emoji: string; spot: "head" | "eyes" }>;
+  outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
   milk: readonly { ml: number; grade: string; price: number }[];
   schedule: string[];
   maxKg: number;
@@ -259,7 +259,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
               scale={farm.sprite.scale}
               mood={farm.mood}
               src={farm.sprite.src}
-              accessory={farm.wear ? { emoji: catalog.outfits[farm.wear].emoji, spot: catalog.outfits[farm.wear].spot } : null}
+              aspect={farm.sprite.aspect}
               dirt={farm.dirt}
               scooped={scooped}
               milking={milking ? { ...milking, need: MILK_TAPS } : null}
@@ -404,10 +404,10 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
         </div>
       </section>
 
-      {/* Butik hiasan kepala */}
+      {/* Butik aksesori */}
       <section className="rounded-xl border border-[#9d4dff]/40 bg-[#0f0730]/85 p-4 text-white">
-        <h3 className="font-hud text-sm font-bold uppercase tracking-[0.14em] text-[#d9c2ff]">Butik Hiasan Kepala</h3>
-        <p className="mt-1 text-xs text-white/60">Hiasan kepala menambah afeksi sekali beli — tapi mahal. Pakai satu, ganti kapan saja. Pastikan masih ada koin untuk obat!</p>
+        <h3 className="font-hud text-sm font-bold uppercase tracking-[0.14em] text-[#d9c2ff]">Butik Aksesori</h3>
+        <p className="mt-1 text-xs text-white/60">Aksesori menambah afeksi sekali beli — tapi mahal. Pakai satu, ganti kapan saja. Pastikan masih ada koin untuk obat!</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {Object.entries(catalog.outfits).map(([k, o]) => {
             const owned = farm.outfits.includes(k as never);
@@ -420,9 +420,9 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
                 onClick={() => outfit(k, owned, wearing)}
                 className={`rounded-xl border p-3 text-left transition disabled:opacity-45 ${wearing ? "border-[#ff2e9f] bg-[#ff2e9f]/10" : "border-white/15 bg-[#07031a] enabled:hover:border-[#9d4dff]"} ${!owned && farm.coins < o.price ? "opacity-60" : ""}`}
               >
-                <p className="font-bold">
-                  {o.emoji} {o.name}
-                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/images/ternak/kostum/${k}-${farm.sprite.look}.webp`} alt="" loading="lazy" className="mx-auto mb-2 h-20 w-auto object-contain sm:h-24" />
+                <p className="font-bold leading-tight">{o.name}</p>
                 <p className="text-xs text-[#d9c2ff]">{owned ? (wearing ? "Sedang dipakai · ketuk untuk lepas" : "Dimiliki · ketuk untuk pakai") : `${COIN} ${o.price.toLocaleString("id-ID")} · +${o.aff} afeksi`}</p>
               </button>
             );
