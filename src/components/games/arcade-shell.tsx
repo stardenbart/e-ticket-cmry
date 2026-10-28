@@ -1,7 +1,7 @@
 "use client";
 
 // Bingkai game arkade: daftar sesi ke server saat mulai (waktu mulai dicatat server), kirim poin saat
-// game over → ditukar Moo-coins (batas poin harian per game). Game-nya (canvas) cukup memanggil start/end.
+// game over → ditukar Moo-coins (tanpa batas harian). Game-nya (canvas) cukup memanggil start/end.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ClientApiError } from "@/lib/client-api";
@@ -97,7 +97,7 @@ export function ArcadeShell({
           <p className="font-digits text-2xl font-black tabular-nums text-white">🪙 {earn ? earn.coins.toLocaleString("id-ID") : "–"}</p>
           {earn?.today[game] && (
             <p className="text-[11px] text-white/60">
-              Poin hari ini {earn.today[game].used.toLocaleString("id-ID")}/{earn.today[game].cap.toLocaleString("id-ID")}
+              Poin hari ini {earn.today[game].used.toLocaleString("id-ID")}
             </p>
           )}
         </div>
@@ -119,11 +119,6 @@ export function ArcadeShell({
                 </>
               )}
             </p>
-            {result.accepted && result.counted < result.score && (
-              <p className="mt-1 text-sm text-amber-200">
-                {result.counted ? `Hanya ${result.counted.toLocaleString("id-ID")} poin yang dihitung — ` : ""}batas poin harian game ini sudah tercapai. Coba game lain atau main lagi besok!
-              </p>
-            )}
             <p className="mt-1 text-sm text-[#cbd5e1]">
               Pakai koinmu untuk merawat sapi.{" "}
               <Link href="/games/ternak" className="font-semibold text-[#19e6ff] underline">

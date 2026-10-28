@@ -1,12 +1,12 @@
 // Konversi poin games → Moo-coins. Basis penghasilan = poin yang dikumpulkan di tiap game.
 // Kurs disetarakan dari skor uji di staging (poin per menit main) supaya adil antar game:
 //   Flappy paling susah → kurs tertinggi; Dino & Ular setara per menit; Balap paling mudah → kurs terendah.
-// Tiap game arkade punya batas poin harian yang dihitung jadi koin (±60 koin/game/hari).
+// Tidak ada batas poin harian: semua poin dihitung jadi koin, main sebanyak apa pun.
 export const ARCADE_RATE = {
-  flappy: { name: "Flappy Cow", per: 1, coins: 0.8, dailyCap: 75 },
-  dino: { name: "Dino Cow", per: 100, coins: 1.8, dailyCap: 3300 },
-  snake: { name: "Ular Retro", per: 100, coins: 5.5, dailyCap: 1100 },
-  race: { name: "Balap Sapi", per: 100, coins: 0.4, dailyCap: 15000 },
+  flappy: { name: "Flappy Cow", per: 1, coins: 0.8 },
+  dino: { name: "Dino Cow", per: 100, coins: 1.8 },
+  snake: { name: "Ular Retro", per: 100, coins: 5.5 },
+  race: { name: "Balap Sapi", per: 100, coins: 0.4 },
 } as const;
 export type ArcadeKey = keyof typeof ARCADE_RATE;
 

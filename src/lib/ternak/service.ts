@@ -220,11 +220,10 @@ async function arcadePointsToday(userId: string, tx: Tx | typeof sql = sql) {
   return Object.fromEntries((Object.keys(ARCADE_RATE) as ArcadeKey[]).map((g) => [g, rows.find((r) => r.game === g)?.points ?? 0])) as Record<ArcadeKey, number>;
 }
 
-/** Poin arkade → koin, dibatasi batas poin harian per game. */
+/** Poin arkade → koin (tanpa batas harian). */
 export async function rewardArcade(userId: string, game: ArcadeKey, runId: string, score: number) {
   return withFarm(userId, async (f, c) => {
-    const used = (await arcadePointsToday(userId, c.tx))[game];
-    const counted = Math.max(0, Math.min(score, ARCADE_RATE[game].dailyCap - used));
+    const counted = Math.max(0, score);
     const coins = arcadeCoins(game, counted);
     const [ins] = await c.tx<{ id: string }[]>`
       INSERT INTO coin_ledger (user_id, delta, kind, ref, game, points, note)
@@ -234,18 +233,18 @@ export async function rewardArcade(userId: string, game: ArcadeKey, runId: strin
       f.coins += coins;
       if (c.named) playBonus(f, c.now);
     }
-    return { coins: ins ? coins : 0, counted, capLeft: ARCADE_RATE[game].dailyCap - used - counted, wallet: f.coins };
+    return { coins: ins ? coins : 0, counted, wallet: f.coins };
   });
 }
 
-/** Ringkasan untuk halaman Games: saldo + sisa batas poin harian per game. */
+/** Ringkasan untuk halaman Games: saldo + poin hari ini per game. */
 export async function earnings(userId: string) {
   const [w] = await sql<{ coins: number; cow_name: string | null }[]>`SELECT coins, cow_name FROM farms WHERE user_id = ${userId}`;
   const today = await arcadePointsToday(userId);
   return {
     coins: w?.coins ?? 0,
     cowName: w?.cow_name ?? null,
-    today: Object.fromEntries((Object.keys(ARCADE_RATE) as ArcadeKey[]).map((g) => [g, { used: today[g], cap: ARCADE_RATE[g].dailyCap }])) as Record<ArcadeKey, { used: number; cap: number }>,
+    today: Object.fromEntries((Object.keys(ARCADE_RATE) as ArcadeKey[]).map((g) => [g, { used: today[g] }])) as Record<ArcadeKey, { used: number }>,
   };
 }
 

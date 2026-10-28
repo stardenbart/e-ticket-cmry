@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePageUser } from "@/lib/auth";
 import { getEventBySlug } from "@/lib/events";
 import { fmtDate, fmtTime } from "@/lib/format";
-import { isArcade } from "@/lib/games/service";
+import { arcadeBest, isArcade } from "@/lib/games/service";
 import { FEATURED_SLUG } from "@/components/site/config";
 import { SnakeGame } from "@/components/games/snake";
 import { FlappyGame } from "@/components/games/flappy";
@@ -40,7 +40,7 @@ async function eventInfos() {
 export default async function ArcadePage({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
   if (!isArcade(game)) notFound();
-  await requirePageUser();
+  const user = await requirePageUser();
   const lock = await gamesLockStatus();
   if (lock.locked || lock.notStarted) {
     return (
@@ -53,7 +53,7 @@ export default async function ArcadePage({ params }: { params: Promise<{ game: s
       </div>
     );
   }
-  const best = 0;
+  const best = await arcadeBest(user.id, game);
   if (game === "snake") return <SnakeGame best={best} infos={await eventInfos()} />;
   if (game === "flappy") return <FlappyGame best={best} />;
   if (game === "race") return <RaceGame best={best} />;

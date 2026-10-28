@@ -21,7 +21,7 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
       <ul className="mt-1 list-disc space-y-1 pl-5">
         <li>TTS (sekali): modal awal 150 + 3 × skor, bonus kalau sempurna & cepat.</li>
         <li>Moordle (harian): tertebak di percobaan ke-1 = 120 koin … ke-6 = 30 koin, plus bonus cepat.</li>
-        <li>Flappy, Dino, Ular, Balap: setiap poin ditukar koin dengan kurs per game (Flappy paling tinggi, Balap paling rendah), dengan batas poin harian per game.</li>
+        <li>Flappy, Dino, Ular, Balap: setiap poin ditukar koin dengan kurs per game (Flappy paling tinggi, Balap paling rendah). Tidak ada batas harian — main sebanyak apa pun, semua poin jadi koin.</li>
         <li>Perah susu tiap malam (tekan Perah Susu, ketuk ember 5×) — susu dijual otomatis jadi koin.</li>
       </ul>
       <H>Jadwal harian (WIB)</H>

@@ -184,7 +184,14 @@ export async function arcadeFinish(userId: string, game: ArcadeGame, runId: stri
       duration_ms = (EXTRACT(EPOCH FROM (now() - started_at)) * 1000)::int
     WHERE id = ${run.id} AND status = 'ACTIVE' RETURNING *`;
   const earned = r && plausible ? await rewardArcade(userId, game, r.id, r.score) : null;
-  return { accepted: plausible, score: r?.score ?? 0, coins: earned?.coins ?? 0, counted: earned?.counted ?? 0, capLeft: earned?.capLeft ?? null, wallet: earned?.wallet ?? null };
+  return { accepted: plausible, score: r?.score ?? 0, coins: earned?.coins ?? 0, counted: earned?.counted ?? 0, wallet: earned?.wallet ?? null };
+}
+
+/** Skor tertinggi pemain di satu game arkade (permainan yang sah). */
+export async function arcadeBest(userId: string, game: ArcadeGame) {
+  const [r] = await sql<{ best: number }[]>`
+    SELECT COALESCE(max(score), 0)::int AS best FROM game_runs WHERE user_id = ${userId} AND game = ${game} AND status = 'FINISHED'`;
+  return r?.best ?? 0;
 }
 
 export const isArcade = (g: string): g is ArcadeGame => (ARCADE_GAMES as readonly string[]).includes(g);

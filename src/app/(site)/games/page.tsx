@@ -34,7 +34,7 @@ export default async function GamesPage() {
       return md.state.won ? `Hari ini: tertebak di percobaan ke-${md.state.guesses.length}` : "Hari ini: belum tertebak";
     }
     const t = earn.today[key as ArcadeKey];
-    return `Poin hari ini: ${t.used.toLocaleString("id-ID")} / ${t.cap.toLocaleString("id-ID")}${t.used >= t.cap ? " · batas tercapai" : ""}`;
+    return `Poin hari ini: ${t.used.toLocaleString("id-ID")}`;
   };
   return (
     <div className="mx-auto max-w-5xl px-4 pb-16 sm:pt-4">
@@ -75,7 +75,7 @@ export default async function GamesPage() {
           >
             <h3 className="mv-title text-xl">{g.title}</h3>
             <p className="mt-1 text-sm text-[#dbe4ff]">{g.desc}</p>
-            <p className="mt-2 text-xs font-semibold text-[#ffb3dc]">🪙 {"rate" in g ? g.rate : `${rateText(g.key as ArcadeKey)} · maks ${ARCADE_RATE[g.key as ArcadeKey].dailyCap.toLocaleString("id-ID")} poin/hari`}</p>
+            <p className="mt-2 text-xs font-semibold text-[#ffb3dc]">🪙 {"rate" in g ? g.rate : `${rateText(g.key as ArcadeKey)} · tanpa batas harian`}</p>
             {label(g.key) && <p className="mt-1 text-xs font-semibold text-[#19e6ff]">{label(g.key)}</p>}
             <p className="font-hud mt-3 text-sm font-bold uppercase tracking-[0.14em] text-[#ff2e9f] group-hover:underline">Main →</p>
           </Link>

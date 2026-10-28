@@ -27,8 +27,8 @@ describe("Moo-coins dari poin games", () => {
     expect(moordleCoins(true, 6, 600_000)).toBe(30);
     expect(moordleCoins(false, 6, 10_000)).toBe(0);
   });
-  it("arkade: batas harian tiap game setara ±60 koin, Flappy kurs tertinggi", () => {
-    for (const g of Object.keys(ARCADE_RATE) as (keyof typeof ARCADE_RATE)[]) expect(arcadeCoins(g, ARCADE_RATE[g].dailyCap)).toBeGreaterThanOrEqual(58);
+  it("arkade: tanpa batas harian, Flappy kurs tertinggi", () => {
+    for (const g of Object.keys(ARCADE_RATE) as (keyof typeof ARCADE_RATE)[]) expect("dailyCap" in ARCADE_RATE[g]).toBe(false);
     expect(arcadeCoins("flappy", 10)).toBe(8);
     expect(arcadeCoins("race", 1000)).toBe(4);
   });
