@@ -16,7 +16,7 @@ export function accountLookup(identifier: string) {
   }
   const id = parseIdentity(raw);
   if (id.ok && id.kind === "KTP") {
-    return { key: id.ktp, byEmail, where: sql`nik = (SELECT nik FROM employees WHERE nik_ktp = ${id.ktp})` };
+    return { key: id.ktp, byEmail, where: sql`nik = (SELECT ident FROM employees WHERE nik_ktp = ${id.ktp})` };
   }
   const key = cleanNik(raw);
   return { key, byEmail, where: sql`nik = ${key}` };
