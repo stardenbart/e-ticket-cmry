@@ -8,7 +8,7 @@ import { OUTFIT_KEYS, type OutfitKey } from "@/lib/ternak/engine";
 const outfit = z.enum(OUTFIT_KEYS as [OutfitKey, ...OutfitKey[]]);
 
 const schema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("feed"), feed: z.enum(["asteroid", "nebula", "supernova"]) }),
+  z.object({ type: z.literal("feed"), feed: z.enum(["asteroid", "nebula", "supernova"]), source: z.enum(["stock", "buy"]).optional() }),
   z.object({ type: z.literal("buyFeed"), feed: z.enum(["asteroid", "nebula", "supernova"]), qty: z.number().int().min(1).max(20) }),
   z.object({ type: z.literal("clean") }),
   z.object({ type: z.literal("pet") }),

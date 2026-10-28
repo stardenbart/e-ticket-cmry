@@ -10,9 +10,9 @@
 
 export type FeedKey = "asteroid" | "nebula" | "supernova";
 export const FEEDS: Record<FeedKey, { name: string; grade: string; price: number; kg: number; aff: number; risk: number; emoji: string; desc: string }> = {
-  asteroid: { name: "Rumput Asteroid", grade: "Low", price: 20, kg: 3, aff: 2, risk: 1.6, emoji: "🌾", desc: "Murah dan mengenyangkan, tapi sapi lebih mudah sakit." },
-  nebula: { name: "Silase Nebula", grade: "Medium", price: 45, kg: 7, aff: 2, risk: 1.0, emoji: "🥬", desc: "Pakan harian seimbang." },
-  supernova: { name: "Konsentrat Supernova", grade: "High", price: 90, kg: 12, aff: 3, risk: 0.5, emoji: "✨", desc: "Berat naik paling banyak, sapi paling jarang sakit. Syarat susu Grade S." },
+  asteroid: { name: "Rumput Asteroid", grade: "Low", price: 20, kg: 6, aff: 2, risk: 1.6, emoji: "🌾", desc: "Murah dan mengenyangkan, tapi sapi lebih mudah sakit." },
+  nebula: { name: "Silase Nebula", grade: "Medium", price: 45, kg: 12, aff: 2, risk: 1.0, emoji: "🥬", desc: "Pakan harian seimbang." },
+  supernova: { name: "Konsentrat Supernova", grade: "High", price: 90, kg: 18, aff: 3, risk: 0.5, emoji: "✨", desc: "Berat naik paling banyak, sapi paling jarang sakit. Syarat susu Grade S." },
 };
 export const FEED_KEYS = Object.keys(FEEDS) as FeedKey[];
 /** Stok maksimal per jenis pakan di lumbung. */
@@ -53,22 +53,26 @@ export const MILK_TABLE: Record<number, number[]> = {
 /** Jaminan Grade S: setelah sekian hari memenuhi syarat tanpa S, panen berikutnya pasti S. */
 export const S_PITY_DAYS = 7;
 
+/**
+ * Tahap sapi mengikuti UMUR, bukan berat: Pedet → Remaja setelah 3 hari → Dewasa setelah 6 hari.
+ * Tiap tahap punya berat ideal; di bawahnya sapi kurang gizi (afeksi turun, lebih mudah sakit).
+ * Susu hanya bisa diperah saat Dewasa. Tidak ada berat maksimal.
+ */
+export const STAGE_DAYS = 3;
 export const STAGES = [
-  { key: "pedet", name: "Pedet", minKg: 0, maxMilk: 250 },
-  { key: "remaja", name: "Remaja", minKg: 150, maxMilk: 750 },
-  { key: "dewasa", name: "Dewasa", minKg: 300, maxMilk: 950 },
+  { key: "pedet", name: "Pedet", day: 0, idealKg: 0 },
+  { key: "remaja", name: "Remaja", day: STAGE_DAYS, idealKg: 120 },
+  { key: "dewasa", name: "Dewasa", day: 2 * STAGE_DAYS, idealKg: 240 },
 ] as const;
 export const START_KG = 50;
 export const MIN_KG = 50;
-/** Tidak ada berat maksimal. FULL_KG hanya acuan visual: sprite Dewasa mencapai ukuran tubuh penuh di berat ini. */
-export const FULL_KG = 400;
 export const START_AFF = 30;
 
 /** Peluang sakit per jadwal makan menurut tumpukan kotoran (0–3), dikali faktor pakan. */
 export const DIRT_RISK = [0.02, 0.05, 0.12, 0.25];
 export const MAX_DIRT = 3;
 
-export const PENALTY = { hungryKg: 2, hungryAff: 6, sickKg: 4, sickAff: 5, sickOnsetAff: 5, dirtyAff: 3, missAff: 1 };
+export const PENALTY = { hungryKg: 2, hungryAff: 6, sickKg: 4, sickAff: 5, sickOnsetAff: 5, dirtyAff: 3, missAff: 1, underAff: 3, underRisk: 0.08 };
 export const BONUS = { clean: 2, pet: 1, play: 1 };
 
 // ---------------------------------------------------------------------------
@@ -150,7 +154,22 @@ export type FarmState = {
 };
 
 export const hearts = (aff: number) => Math.max(1, Math.min(5, Math.ceil(aff / 20)));
-export const stageOf = (kg: number) => [...STAGES].reverse().find((s) => kg >= s.minKg)!;
+/** Waktu lahir = saat sapi diberi nama (mulai dipelihara). */
+export const bornOf = (f: Pick<FarmState, "tickAt" | "s">) => f.s.since ?? f.tickAt;
+/** Tahap menurut umur pada waktu `at` (default: waktu simulasi terakhir). */
+export function stageOf(f: Pick<FarmState, "tickAt" | "s">, at = f.tickAt) {
+  const days = (at - bornOf(f)) / DAY;
+  // Sebelum periode dimulai umur masih negatif → tetap Pedet.
+  return [...STAGES].reverse().find((s) => days >= s.day) ?? STAGES[0];
+}
+/** Kurang gizi = berat di bawah berat ideal tahapnya (Remaja/Dewasa). */
+export const underweight = (f: Pick<FarmState, "kg" | "tickAt" | "s">, at = f.tickAt) => f.kg < stageOf(f, at).idealKg;
+/** Kapan naik ke tahap berikutnya (null bila sudah Dewasa). */
+export function nextStageAt(f: Pick<FarmState, "tickAt" | "s">, at = f.tickAt) {
+  const i = STAGES.findIndex((s) => s.key === stageOf(f, at).key);
+  const n = STAGES[i + 1];
+  return n ? { stage: n, at: bornOf(f) + n.day * DAY } : null;
+}
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const slotKey = (day: number, slot: number) => `${day}-${slot}`;
 
@@ -206,12 +225,18 @@ export function advance(f: FarmState, to: number, rand: Rand, startAt = 0): Farm
       log(f, e.t, `Jadwal ${label} terlewat — sapi kelaparan (−${PENALTY.hungryKg} kg).`, "bad");
     }
     if (f.dirt >= MAX_DIRT) f.affection -= PENALTY.dirtyAff;
+    // Kurang gizi: Remaja/Dewasa di bawah berat ideal → afeksi turun & lebih mudah sakit.
+    const under = underweight(f, e.t);
+    if (under) {
+      f.affection -= PENALTY.underAff;
+      if (e.slot === 2) log(f, e.t, `Sapi kurang gizi — berat ${Math.round(f.kg)} kg, ideal ${stageOf(f, e.t).name} ${stageOf(f, e.t).idealKg} kg. Beri pakan bergizi!`, "bad");
+    }
     if (!f.sick) {
-      const risk = (DIRT_RISK[f.dirt] + (fed ? 0 : 0.05)) * (fed ? FEEDS[fed].risk : 1.5);
+      const risk = (DIRT_RISK[f.dirt] + (fed ? 0 : 0.05) + (under ? PENALTY.underRisk : 0)) * (fed ? FEEDS[fed].risk : 1.5);
       if (rand(`sick:${key}`) < risk) {
         f.sick = true;
         f.affection -= PENALTY.sickOnsetAff;
-        log(f, e.t, `Sapi jatuh sakit 🤒${f.dirt ? " — kandang kotor bikin mudah sakit" : ""}. Beri ${MEDICINE.name}.`, "bad");
+        log(f, e.t, `Sapi jatuh sakit 🤒${under ? " — kurang gizi bikin mudah sakit" : f.dirt ? " — kandang kotor bikin mudah sakit" : ""}. Beri ${MEDICINE.name}.`, "bad");
       }
     }
     norm(f);
@@ -235,7 +260,8 @@ export class FarmError extends Error {
 }
 
 export type Action =
-  | { type: "feed"; feed: FeedKey }
+  /** source: "stock" = ambil dari lumbung, "buy" = beli saat itu juga (tanpa source: stok dulu, lalu beli). */
+  | { type: "feed"; feed: FeedKey; source?: "stock" | "buy" }
   | { type: "buyFeed"; feed: FeedKey; qty: number }
   | { type: "clean" }
   | { type: "pet" }
@@ -262,11 +288,14 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
       if (f.s.fed?.[key]) throw new FarmError("ALREADY_FED", "Sapi sudah makan di jadwal ini.");
       if (f.sick) throw new FarmError("COW_SICK", `Sapi sakit dan tidak mau makan. Beri ${MEDICINE.name} dulu.`);
       const feed = FEEDS[a.feed];
-      // Pakai stok lumbung dulu; kalau habis, langsung dibeli saat itu juga.
+      // Pemain memilih: pakai stok lumbung atau beli saat itu juga (stok tetap tersimpan).
       const stock = f.s.inv?.[a.feed] ?? 0;
-      if (stock > 0) f.s.inv = { ...f.s.inv, [a.feed]: stock - 1 };
-      else pay(feed.price);
-      const spent = stock > 0 ? 0 : feed.price;
+      const fromStock = a.source === "stock" || (!a.source && stock > 0);
+      if (fromStock) {
+        if (stock <= 0) throw new FarmError("NO_STOCK", `Stok ${feed.name} di lumbung habis. Pilih beli & beri.`);
+        f.s.inv = { ...f.s.inv, [a.feed]: stock - 1 };
+      } else pay(feed.price);
+      const spent = fromStock ? 0 : feed.price;
       const gain = feed.kg;
       f.s.fed = { ...(f.s.fed ?? {}), [key]: a.feed };
       f.kg += gain;
@@ -316,12 +345,12 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
       const w = currentWindow(now);
       if (!w || w.kind !== "harvest") throw new FarmError("NOT_HARVEST_TIME", `Perah susu hanya ${SCHEDULE_TEXT[2]}.`);
       if (f.s.harvest === day) throw new FarmError("ALREADY_HARVESTED", "Susu hari ini sudah diperah.");
+      if (stageOf(f, now).key !== "dewasa") throw new FarmError("NOT_ADULT", `Susu baru bisa diperah saat sapi sudah Dewasa (umur ${2 * STAGE_DAYS} hari).`);
       if (f.sick) throw new FarmError("COW_SICK", "Sapi sakit tidak menghasilkan susu. Obati dulu.");
       f.s.harvest = day;
       const h = hearts(f.affection);
-      const cap = stageOf(f.kg).maxMilk;
       const fedToday = [1, 2].map((s) => f.s.fed?.[slotKey(day, s)]);
-      const sEligible = h === 5 && cap === 950 && fedToday.every((x) => x === "supernova");
+      const sEligible = h === 5 && fedToday.every((x) => x === "supernova");
       const probs = [...MILK_TABLE[h]];
       if (!sEligible) probs[S_IDX] = 0;
       let idx: number;
@@ -332,7 +361,6 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
         idx = probs.findIndex((p) => (roll -= p) < 0);
         if (idx < 0) for (let i = probs.length - 1; i >= 0; i--) if (probs[i] > 0) { idx = i; break; }
       }
-      while (MILK[idx].ml > cap) idx--;
       const milk = MILK[idx];
       if (sEligible) f.s.pity = milk.grade === "S" ? 0 : (f.s.pity ?? 0) + 1;
       f.milkTotal += milk.ml;
@@ -393,16 +421,16 @@ export function isHungry(f: FarmState, now: number) {
 
 export function moodOf(f: FarmState, now: number): Mood {
   if (f.sick) return "sakit";
-  if (isHungry(f, now) || f.dirt >= 2 || hearts(f.affection) <= 1) return "sedih";
+  if (isHungry(f, now) || f.dirt >= 2 || hearts(f.affection) <= 1 || underweight(f, now)) return "sedih";
   return "senang";
 }
 
 export const MOOD_EMOJI: Record<Mood, string> = { senang: "😊", sedih: "😢", sakit: "🤒" };
 
 /** Gelar peternak berdasarkan kondisi sapi. */
-export function titleOf(f: Pick<FarmState, "kg" | "affection" | "bestMilk">) {
+export function titleOf(f: Pick<FarmState, "kg" | "affection" | "bestMilk" | "tickAt" | "s">) {
   const h = hearts(f.affection);
-  const st = stageOf(f.kg).key;
+  const st = stageOf(f).key;
   if (f.bestMilk >= 950) return { name: "Sultan Susu Galaksi", emoji: "🌌" };
   if (h === 5 && st === "dewasa") return { name: "Juragan Supernova", emoji: "🚀" };
   if (h >= 4 || st !== "pedet") return { name: "Koboi Nebula", emoji: "🤠" };
@@ -429,12 +457,10 @@ const COSTUME_H: Record<OutfitKey, Record<StageKey, [number, number, number]>> =
 };
 const MOOD_IDX: Record<Mood, number> = { senang: 0, sedih: 1, sakit: 2 };
 
-/** Gambar sapi sesuai tahap, kondisi & aksesori yang dipakai + skala halus dalam satu tahap (tiap kenaikan berat terlihat). */
-export function spriteOf(f: Pick<FarmState, "kg">, mood: Mood, wear?: OutfitKey | null) {
-  const st = stageOf(f.kg);
-  const idx = STAGES.findIndex((s) => s.key === st.key);
-  const next = STAGES[idx + 1]?.minKg ?? FULL_KG;
-  const within = clamp((f.kg - st.minKg) / (next - st.minKg), 0, 1);
+/** Gambar sapi sesuai tahap (umur), kondisi & aksesori + skala halus yang tumbuh sepanjang 3 hari tiap tahap. */
+export function spriteOf(f: Pick<FarmState, "tickAt" | "s">, mood: Mood, wear?: OutfitKey | null) {
+  const st = stageOf(f);
+  const within = clamp((f.tickAt - bornOf(f) - st.day * DAY) / (STAGE_DAYS * DAY), 0, 1);
   const look = `${st.key}-${SPRITE_MOOD[mood]}`;
   const costume = wear && wear in OUTFITS ? wear : null;
   const i = MOOD_IDX[mood];

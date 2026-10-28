@@ -1,12 +1,19 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FEEDS, FULL_KG, MAX_STOCK, MEDICINE, OUTFITS, OUTFIT_KEYS, act, advance, hearts, moodOf, newFarm, slotWindow, spriteOf, stageOf, wibDayOf, type FarmState } from "@/lib/ternak/engine";
+import { FEEDS, MAX_STOCK, STAGES, underweight, MEDICINE, OUTFITS, OUTFIT_KEYS, act, advance, hearts, moodOf, newFarm, slotWindow, spriteOf, stageOf, wibDayOf, type FarmState } from "@/lib/ternak/engine";
 import { ARCADE_RATE, arcadeCoins, moordleCoins, ttsCoins } from "@/lib/ternak/earn";
 
 const T = (s: string) => Date.parse(s);
 const noLuck = () => 0.999; // tidak pernah sakit, susu grade terendah yang mungkin
 const day = wibDayOf(T("2026-11-02T12:00:00+07:00"));
+
+const DAYMS = 86_400_000;
+/** Sapi berumur `days` hari pada 2 Nov 2026 08.00 WIB. */
+function aged(f: FarmState, days: number) {
+  f.s.since = f.tickAt - days * DAYMS;
+  return f;
+}
 
 function farm(coins = 1000): FarmState {
   const f = newFarm(T("2026-11-02T08:00:00+07:00"));
@@ -54,15 +61,15 @@ describe("Ternak sapi", () => {
   });
   it("aksesori: gambar sapi berkostum tersedia untuk tiap tahap & kondisi", () => {
     for (const k of OUTFIT_KEYS)
-      for (const kg of [60, 200, 350])
+      for (const days of [0, 4, 8])
         for (const mood of ["senang", "sedih", "sakit"] as const) {
-          const s = spriteOf({ kg }, mood, k);
+          const s = spriteOf(aged(farm(), days), mood, k);
           expect(s.src).toBe(`/images/ternak/kostum/${k}-${s.look}.webp`);
           expect(existsSync(join("public", s.src))).toBe(true);
           expect(s.aspect).toBeGreaterThan(0.3);
         }
-    expect(spriteOf({ kg: 60 }, "senang", null)).toMatchObject({ src: "/images/ternak/sapi-pedet-sehat.webp", aspect: null });
-    expect(spriteOf({ kg: 60 }, "senang", "headset" as never).src).toBe("/images/ternak/sapi-pedet-sehat.webp");
+    expect(spriteOf(farm(), "senang", null)).toMatchObject({ src: "/images/ternak/sapi-pedet-sehat.webp", aspect: null });
+    expect(spriteOf(farm(), "senang", "headset" as never).src).toBe("/images/ternak/sapi-pedet-sehat.webp");
   });
   it("lumbung: beli pakan kapan saja, makan memakai stok dulu (tanpa bayar lagi)", () => {
     const f = farm();
@@ -75,13 +82,63 @@ describe("Ternak sapi", () => {
     expect(() => act(f, { type: "buyFeed", feed: "supernova", qty: MAX_STOCK }, T("2026-11-02T13:00:00+07:00"), noLuck)).toThrow(/Lumbung penuh/);
     expect(() => act(farm(50), { type: "buyFeed", feed: "nebula", qty: 2 }, T("2026-11-02T13:00:00+07:00"), noLuck)).toThrow(/kurang/);
   });
-  it("tidak ada berat maksimal: berat terus naik melewati 400 kg", () => {
+  it("memberi makan: pemain memilih pakai stok atau beli & beri (stok tetap tersimpan)", () => {
     const f = farm();
-    f.kg = FULL_KG - 5;
+    act(f, { type: "buyFeed", feed: "nebula", qty: 2 }, T("2026-11-02T09:00:00+07:00"), noLuck);
+    const coins = f.coins;
+    act(f, { type: "feed", feed: "nebula", source: "buy" }, T("2026-11-02T12:00:00+07:00"), noLuck);
+    expect(f.s.inv?.nebula).toBe(2);
+    expect(f.coins).toBe(coins - FEEDS.nebula.price);
+    act(f, { type: "feed", feed: "nebula", source: "stock" }, T("2026-11-02T17:00:00+07:00"), noLuck);
+    expect(f.s.inv?.nebula).toBe(1);
+    expect(f.coins).toBe(coins - FEEDS.nebula.price);
+    expect(() => act(farm(), { type: "feed", feed: "supernova", source: "stock" }, T("2026-11-02T12:00:00+07:00"), noLuck)).toThrow(/Stok .* habis/);
+  });
+  it("tidak ada berat maksimal: berat terus naik melewati 400 kg", () => {
+    const f = farm(5000);
+    f.kg = 395;
     act(f, { type: "feed", feed: "supernova" }, T("2026-11-02T12:00:00+07:00"), noLuck);
     act(f, { type: "feed", feed: "supernova" }, T("2026-11-02T17:00:00+07:00"), noLuck);
-    expect(f.kg).toBe(FULL_KG - 5 + 2 * FEEDS.supernova.kg);
-    expect(spriteOf(f, "senang").scale).toBe(1); // ukuran sprite tetap penuh
+    expect(f.kg).toBe(395 + 2 * FEEDS.supernova.kg);
+  });
+  it("tahap mengikuti umur (tiap 3 hari), bukan berat", () => {
+    const f = farm();
+    f.kg = 999;
+    expect(stageOf(f).key).toBe("pedet");
+    expect(stageOf(aged(f, 2.9)).key).toBe("pedet");
+    expect(stageOf(aged(f, 3)).key).toBe("remaja");
+    expect(stageOf(aged(f, 6)).key).toBe("dewasa");
+    const g = aged(farm(), 6);
+    g.kg = 50;
+    expect(stageOf(g).key).toBe("dewasa");
+    expect(spriteOf(g, "senang").look).toBe("dewasa-sehat");
+  });
+  it("kurang gizi: Remaja/Dewasa di bawah berat ideal → afeksi turun & lebih mudah sakit, sapi lesu", () => {
+    const remaja = STAGES[1].idealKg;
+    const thin = aged(farm(), 4);
+    thin.kg = remaja - 30;
+    const fat = aged(farm(), 4);
+    fat.kg = remaja + 30;
+    expect(underweight(thin)).toBe(true);
+    expect(underweight(fat)).toBe(false);
+    expect(moodOf(thin, thin.tickAt)).toBe("sedih");
+    for (const f of [thin, fat]) {
+      act(f, { type: "feed", feed: "nebula" }, T("2026-11-02T12:00:00+07:00"), noLuck);
+      advance(f, T("2026-11-02T14:00:00+07:00"), noLuck);
+    }
+    expect(thin.affection).toBeLessThan(fat.affection);
+    // risiko sakit naik: angka acak 0,09 → sapi gizi cukup sehat, sapi kurang gizi sakit
+    const sick = (kg: number) => {
+      const f = aged(farm(), 4);
+      f.kg = kg;
+      act(f, { type: "feed", feed: "nebula" }, T("2026-11-02T12:00:00+07:00"), noLuck);
+      advance(f, T("2026-11-02T14:00:00+07:00"), () => 0.09);
+      return f.sick;
+    };
+    expect(sick(remaja + 30)).toBe(false);
+    expect(sick(remaja - 30)).toBe(true);
+    // Pedet tidak punya berat ideal
+    expect(underweight(farm())).toBe(false);
   });
   it("sapi tetap ceria selama jam makan berjalan; lapar baru bila jadwal terlewat", () => {
     const f = farm();
@@ -129,29 +186,32 @@ describe("Ternak sapi", () => {
     expect(sickAt(0)).toBe(false);
     expect(sickAt(3)).toBe(true);
   });
-  it("tahap & gambar mengikuti berat; afeksi → hati", () => {
-    expect(stageOf(50).key).toBe("pedet");
-    expect(stageOf(150).key).toBe("remaja");
-    expect(stageOf(300).key).toBe("dewasa");
+  it("afeksi → hati", () => {
     expect([0, 20, 21, 60, 100].map(hearts)).toEqual([1, 1, 2, 3, 5]);
   });
-  it("panen hanya malam, sekali sehari; Pedet maksimal 250 ml", () => {
-    const f = farm();
+  it("perah susu hanya saat Dewasa, malam hari, sekali sehari", () => {
+    for (const days of [0, 4]) {
+      const young = aged(farm(), days);
+      young.kg = 500;
+      expect(() => act(young, { type: "harvest" }, T("2026-11-02T20:00:00+07:00"), noLuck)).toThrow(/Dewasa/);
+    }
+    const f = aged(farm(), 7);
+    f.kg = 300;
     f.affection = 100;
     expect(() => act(f, { type: "harvest" }, T("2026-11-02T18:00:00+07:00"), noLuck)).toThrow(/Perah susu hanya/);
     const r = act(f, { type: "harvest" }, T("2026-11-02T20:00:00+07:00"), () => 0.99);
-    expect(r.milk!.ml).toBeLessThanOrEqual(250);
+    expect([125, 250, 750, 950]).toContain(r.milk!.ml);
     expect(() => act(f, { type: "harvest" }, T("2026-11-02T21:00:00+07:00"), noLuck)).toThrow(/sudah diperah/);
   });
   it("Grade S: hanya sapi Dewasa 5♥ dengan 2× Konsentrat Supernova; dijamin setelah 7 hari", () => {
-    const f = farm(10_000);
+    const f = aged(farm(10_000), 7);
     f.kg = 400;
     f.affection = 100;
     f.s.fed = { [`${day}-1`]: "supernova", [`${day}-2`]: "supernova" };
     f.s.pity = 7;
     const r = act(f, { type: "harvest" }, T("2026-11-02T20:00:00+07:00"), () => 0);
     expect(r.milk!.grade).toBe("S");
-    const g = farm(10_000);
+    const g = aged(farm(10_000), 7);
     g.kg = 400;
     g.affection = 100;
     g.s.fed = { [`${day}-1`]: "nebula", [`${day}-2`]: "supernova" };

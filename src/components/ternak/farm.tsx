@@ -19,7 +19,8 @@ type Catalog = {
   outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
   milk: readonly { ml: number; grade: string; price: number }[];
   schedule: string[];
-  fullKg: number;
+  stages: readonly { key: string; name: string; day: number; idealKg: number }[];
+  stageDays: number;
   maxStock: number;
 };
 type Milk = { ml: number; grade: string; price: number };
@@ -27,8 +28,14 @@ type Result = { note: string; spent: number; earned: number; milk?: Milk };
 
 const COIN = "🪙";
 const MILK_TAPS = 5;
-const NEXT_STAGE: Record<Exclude<StageKey, "dewasa">, { kg: number; label: string }> = { pedet: { kg: 150, label: "Remaja" }, remaja: { kg: 300, label: "Dewasa" } };
-const STAGE_FROM: Record<StageKey, number> = { pedet: 50, remaja: 150, dewasa: 300 };
+/** "1 hari 5 jam" / "3 jam 20 menit" */
+function ageLeft(iso: string, now: number) {
+  const ms = Math.max(0, new Date(iso).getTime() - now);
+  const d = Math.floor(ms / 86_400_000);
+  const h = Math.floor((ms % 86_400_000) / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  return d ? `${d} hari ${h} jam` : h ? `${h} jam ${m} menit` : `${m} menit`;
+}
 
 export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmView; catalog: Catalog; ended: boolean; notStarted: boolean }) {
   const [farm, setFarm] = useState(initial);
@@ -104,17 +111,18 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   // ---- aksi ----
   const lockedMsg = ended ? "Periode games sudah berakhir — sapi dibekukan." : "Peternakan belum dibuka.";
   const blockFeed = frozen ? lockedMsg : farm.sick ? `Sapi sakit tidak mau makan. Beri ${catalog.medicine.name} dulu.` : !feeding ? `Belum jadwal makan. ${catalog.schedule.slice(0, 2).join(" · ")} WIB.` : farm.fedNow ? "Sapi sudah makan di jadwal ini. 👍" : null;
-  const blockMilk = frozen ? lockedMsg : farm.sick ? "Sapi sakit tidak menghasilkan susu. Obati dulu." : farm.harvestedToday ? "Susu hari ini sudah diperah. Besok lagi ya!" : !harvesting ? `Perah susu hanya pukul 19.00–23.59 WIB.` : null;
+  const blockMilk = frozen ? lockedMsg : farm.growth.key !== "dewasa" ? `Susu baru bisa diperah saat sapi sudah Dewasa${farm.growth.next ? ` — ${farm.growth.next.name} dalam ${ageLeft(farm.growth.next.at, Date.now())}` : ""}.` : farm.sick ? "Sapi sakit tidak menghasilkan susu. Obati dulu." : farm.harvestedToday ? "Susu hari ini sudah diperah. Besok lagi ya!" : !harvesting ? `Perah susu hanya pukul 19.00–23.59 WIB.` : null;
   const blockClean = frozen ? lockedMsg : !farm.dirt ? "Kandang sudah bersih. ✨" : null;
   const blockMed = frozen ? lockedMsg : !farm.sick ? "Sapi sehat, tidak perlu obat." : farm.coins < catalog.medicine.price ? `Moo-coins kurang — butuh ${catalog.medicine.price}. Main games dulu!` : null;
 
-  async function feed(k: string) {
+  async function feed(k: string, source: "stock" | "buy") {
     const f = catalog.feeds[k];
     if (blockFeed) return say(blockFeed);
     const stock = farm.inv[k as keyof typeof farm.inv];
-    if (!stock && farm.coins < f.price) return say(`Stok ${f.name} habis dan Moo-coins kurang (${f.price}). Main games dulu!`);
+    if (source === "stock" && !stock) return say(`Stok ${f.name} di lumbung habis. Pilih Beli & beri, atau beli stok di Lumbung Pakan.`);
+    if (source === "buy" && farm.coins < f.price) return say(`Moo-coins kurang — ${f.name} seharga ${f.price}. Main games dulu!`);
     setFeedOpen(false);
-    const r = await run(`feed:${k}`, { type: "feed", feed: k });
+    const r = await run(`feed:${k}`, { type: "feed", feed: k, source });
     if (r) {
       barn.current?.feed(f.emoji, `+${f.kg} kg`);
       if (r.spent) barn.current?.float(`−${r.spent} ${COIN}`, "coin");
@@ -185,6 +193,8 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   const totalStock = farm.inv.asteroid + farm.inv.nebula + farm.inv.supernova;
   const badge = farm.sick
     ? { t: "Sakit", c: "bg-rose-100 text-rose-700 animate-pulse" }
+    : farm.growth.underweight
+      ? { t: "Kurang gizi", c: "bg-rose-100 text-rose-700" }
     : farm.hungry
       ? { t: "Lapar", c: "bg-[#fef3c7] text-amber-800" }
       : farm.dirt >= 2
@@ -200,8 +210,10 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
       : farm.sick
         ? { tone: "bad", text: <>Sapi sakit 🤒 — tidak mau makan & tidak menghasilkan susu. Tekan <b>Beri Obat</b> ({COIN} {catalog.medicine.price}).{farm.coins < catalog.medicine.price && " Koinmu belum cukup, main games dulu ya!"}</> }
         : feeding && !farm.fedNow
-          ? { tone: "warn", text: <>Waktunya <b>{winLabel.toLowerCase()}</b>! Tekan <b>Beri Makan</b> lalu pilih pakan{totalStock ? "" : " — lumbungmu kosong, pakan akan dibeli langsung"} (sisa {left(win?.end)}).</> }
-          : harvesting && !farm.harvestedToday
+          ? { tone: "warn", text: <>Waktunya <b>{winLabel.toLowerCase()}</b>! Tekan <b>Beri Makan</b>, pilih pakan, lalu <b>pakai stok</b> atau <b>beli & beri</b>{totalStock ? "" : " (lumbungmu kosong)"} (sisa {left(win?.end)}).</> }
+          : farm.growth.underweight
+            ? { tone: "bad", text: <>Sapi <b>kurang gizi</b> — berat {farm.kg.toLocaleString("id-ID")} kg, ideal {farm.stage} {farm.growth.idealKg} kg. Afeksi turun tiap jadwal makan & sapi lebih mudah sakit. Beri <b>pakan bergizi</b> (Konsentrat Supernova paling cepat).</> }
+          : harvesting && !farm.harvestedToday && farm.growth.key === "dewasa"
             ? { tone: "warn", text: <>Waktunya <b>perah susu</b>! Tekan <b>Perah Susu</b>, lalu ketuk ember {MILK_TAPS}× (sisa {left(win?.end)}).</> }
             : farm.dirt > 0
               ? { tone: "warn", text: <>Ada {farm.dirt} pup 💩 di kandang — <b>ketuk pupnya</b> atau tekan <b>Bersihkan</b> sebelum sapi sakit.</> }
@@ -213,9 +225,13 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   const todoTone = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", warn: "bg-[#fffbeb] text-[#78350f] ring-[#fde68a]", bad: "bg-rose-50 text-rose-800 ring-rose-200" }[todo.tone];
 
   const stageKey = farm.sprite.stage.key as StageKey;
-  const nx = stageKey === "dewasa" ? { kg: catalog.fullKg, label: "ukuran tubuh penuh" } : NEXT_STAGE[stageKey];
-  const maxed = stageKey === "dewasa" && farm.kg >= catalog.fullKg;
-  const growth = Math.min(100, Math.max(0, ((farm.kg - STAGE_FROM[stageKey]) / (nx.kg - STAGE_FROM[stageKey])) * 100));
+  // Umur: progres menuju tahap berikutnya (3 hari per tahap).
+  const g = farm.growth;
+  const stageMs = catalog.stageDays * 86_400_000;
+  const agePct = g.next ? Math.min(100, Math.max(0, 100 - ((new Date(g.next.at).getTime() - Date.now()) / stageMs) * 100)) : 100;
+  // Berat: dibanding berat ideal tahap sekarang (Pedet: target ideal Remaja).
+  const targetKg = g.idealKg || g.next?.idealKg || 0;
+  const weightPct = targetKg ? Math.min(100, (farm.kg / targetKg) * 100) : 100;
   const affColor = farm.hearts >= 4 ? "bg-rose-500" : farm.hearts >= 2 ? "bg-pink-400" : "bg-gray-400";
 
   return (
@@ -298,14 +314,25 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
             </Tile>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <Bar label="Afeksi" right={`${farm.hearts} ♥`} pct={farm.affection} color={affColor} hint="Naik: makan tepat waktu, elus, bersih, main game." />
             <Bar
-              label={maxed ? "Ukuran tubuh penuh! Berat terus bisa naik 🏆" : `Menuju ${nx.label}`}
-              right={maxed ? `${farm.kg.toLocaleString("id-ID")} kg` : `${farm.kg.toLocaleString("id-ID")} / ${nx.kg} kg`}
-              pct={growth}
-              color={maxed ? "bg-amber-400" : "bg-sky-500"}
-              hint={stageKey === "dewasa" ? "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S." : "Pakan lebih bagus = tumbuh lebih cepat. Tidak ada batas berat — makin rajin, makin berat."}
+              label={g.next ? `Umur · menuju ${g.next.name}` : "Umur · Dewasa"}
+              right={g.next ? `${ageLeft(g.next.at, Date.now())} lagi` : "bisa diperah 🥛"}
+              pct={agePct}
+              color="bg-violet-500"
+              hint={g.next ? `Sapi naik tahap otomatis tiap ${catalog.stageDays} hari. Susu bisa diperah saat Dewasa.` : "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S."}
+            />
+            <Bar
+              label={g.underweight ? "Berat · KURANG GIZI ⚠️" : g.idealKg ? `Berat · ideal ${farm.stage}` : `Berat · target ideal ${g.next?.name ?? ""}`}
+              right={`${farm.kg.toLocaleString("id-ID")} / ${targetKg} kg`}
+              pct={weightPct}
+              color={g.underweight ? "bg-rose-500" : farm.kg >= targetKg ? "bg-emerald-500" : "bg-sky-500"}
+              hint={
+                g.underweight
+                  ? "Di bawah berat ideal: afeksi turun tiap jadwal makan & sapi lebih mudah sakit."
+                  : `Ideal Remaja ${catalog.stages[1]?.idealKg} kg, Dewasa ${catalog.stages[2]?.idealKg} kg. Tidak ada batas berat — makin berat makin bagus.`
+              }
             />
           </div>
 
@@ -328,26 +355,36 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
               <div className="grid gap-2 sm:grid-cols-3">
                 {Object.entries(catalog.feeds).map(([k, f]) => {
                   const stock = farm.inv[k as keyof typeof farm.inv];
-                  const poor = !stock && farm.coins < f.price;
+                  const poor = farm.coins < f.price;
                   return (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => feed(k)}
-                      disabled={!!busy}
-                      aria-disabled={poor}
-                      className={`rounded-xl bg-[#fff] p-3 text-left shadow-sm ring-1 ring-emerald-200 transition hover:ring-emerald-500 active:translate-y-px ${poor ? "opacity-50" : ""}`}
-                    >
+                    <div key={k} className="rounded-xl bg-[#fff] p-3 text-left shadow-sm ring-1 ring-emerald-200">
                       <p className="font-extrabold text-gray-900">
                         {f.emoji} {f.name}
                       </p>
                       <p className="text-xs font-semibold text-emerald-700">
                         {f.grade} · +{f.kg} kg
                       </p>
-                      <p className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-bold ${stock ? "bg-emerald-600 text-[#fff]" : "bg-gray-200 text-gray-700"}`}>
-                        {stock ? `Pakai stok (${stock})` : `Beli & beri · ${COIN} ${f.price}`}
-                      </p>
-                    </button>
+                      <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => feed(k, "stock")}
+                          disabled={!!busy}
+                          aria-disabled={!stock}
+                          className={`rounded-lg px-2 py-1.5 text-xs font-bold transition active:translate-y-px ${stock ? "bg-emerald-600 text-[#fff] hover:bg-emerald-700" : "bg-gray-100 text-gray-400"}`}
+                        >
+                          Pakai stok ({stock})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => feed(k, "buy")}
+                          disabled={!!busy}
+                          aria-disabled={poor}
+                          className={`rounded-lg px-2 py-1.5 text-xs font-bold ring-1 transition active:translate-y-px ${poor ? "text-gray-400 ring-gray-200" : "text-emerald-800 ring-emerald-400 hover:bg-emerald-50"}`}
+                        >
+                          Beli & beri · {COIN} {f.price}
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>

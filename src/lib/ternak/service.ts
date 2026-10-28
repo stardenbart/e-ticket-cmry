@@ -6,7 +6,10 @@ import { ApiError } from "../http";
 import { gamesPeriod, isLockedAt, notStartedAt } from "../games/lock";
 import {
   FEEDS,
-  FULL_KG,
+  STAGES,
+  STAGE_DAYS,
+  nextStageAt,
+  underweight,
   MAX_STOCK,
   MEDICINE,
   MILK,
@@ -115,7 +118,19 @@ export function farmView(row: { cow_name: string | null }, f: FarmState, now: nu
     emoji: MOOD_EMOJI[mood],
     sprite: spriteOf(f, mood, f.s.wear),
     title: titleOf(f),
-    stage: stageOf(f.kg).name,
+    stage: stageOf(f).name,
+    /** Pertumbuhan menurut umur: tahap sekarang, berat ideal, kapan naik tahap, dan kurang gizi atau tidak. */
+    growth: (() => {
+      const st = stageOf(f);
+      const nx = nextStageAt(f);
+      return {
+        key: st.key,
+        idealKg: st.idealKg,
+        underweight: underweight(f),
+        born: new Date(f.s.since ?? f.tickAt).toISOString(),
+        next: nx ? { name: nx.stage.name, at: new Date(nx.at).toISOString(), idealKg: nx.stage.idealKg } : null,
+      };
+    })(),
     milkTotal: f.milkTotal,
     bestMilk: f.bestMilk,
     outfits: (f.s.outfits ?? []).filter((k) => k in OUTFITS),
@@ -131,7 +146,7 @@ export function farmView(row: { cow_name: string | null }, f: FarmState, now: nu
 }
 export type FarmView = ReturnType<typeof farmView>;
 
-export const CATALOG = { feeds: FEEDS, medicine: MEDICINE, outfits: OUTFITS, milk: MILK, schedule: SCHEDULE_TEXT, fullKg: FULL_KG, maxStock: MAX_STOCK };
+export const CATALOG = { feeds: FEEDS, medicine: MEDICINE, outfits: OUTFITS, milk: MILK, schedule: SCHEDULE_TEXT, stages: STAGES, stageDays: STAGE_DAYS, maxStock: MAX_STOCK };
 
 export async function getFarm(userId: string) {
   const t = await simNow();
@@ -148,7 +163,7 @@ export async function nameCow(userId: string, rawName: string) {
   await sql`INSERT INTO farms (user_id) VALUES (${userId}) ON CONFLICT DO NOTHING`;
   const r = await sql`
     UPDATE farms SET cow_name = ${name}, named_at = now(), tick_at = now(),
-      state = jsonb_set(jsonb_set(state, '{log}', ${sql.json([{ at: Date.now(), text: `🐮 ${name} resmi bergabung di peternakanmu!`, tone: "good" }])}), '{since}', to_jsonb(${Date.now()}::bigint))
+      state = jsonb_set(jsonb_set(state, '{log}', ${sql.json([{ at: Date.now(), text: `🐮 ${name} resmi bergabung di peternakanmu!`, tone: "good" }])}), '{since}', to_jsonb(${Math.max(Date.now(), t.period.startAt?.getTime() ?? 0)}::bigint))
     WHERE user_id = ${userId} AND cow_name IS NULL`;
   if (!r.count) throw new ApiError(409, "ALREADY_NAMED", "Sapi sudah punya nama.");
   return getFarm(userId);
@@ -294,7 +309,7 @@ export async function farmLeaderboard(opts: { limit?: number; userId?: string } 
       hearts: hearts(f.affection),
       affection: f.affection,
       kg: f.kg,
-      stage: stageOf(f.kg).name,
+      stage: stageOf(f).name,
       bestMilk: f.bestMilk,
       bestGrade: best?.grade ?? null,
       milkTotal: f.milkTotal,

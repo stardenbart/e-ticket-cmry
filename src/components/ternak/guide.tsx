@@ -7,7 +7,8 @@ type Catalog = {
   outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
   milk: readonly { ml: number; grade: string; price: number }[];
   schedule: string[];
-  fullKg?: number;
+  stageDays?: number;
+  stages?: readonly { name: string; day: number; idealKg: number }[];
 };
 
 export function GuideContent({ catalog }: { catalog: Catalog }) {
@@ -33,7 +34,7 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
       <p className="mt-1 text-white/70">Lewat jadwal makan = sapi kelaparan: berat −2 kg dan afeksi turun.</p>
       <H>Pakan & lumbung</H>
       <p className="mt-1">
-        Beli pakan kapan saja di <b>Lumbung Pakan</b> — stok dipakai otomatis saat memberi makan. Kalau stok habis, pakan dibeli langsung saat memberi makan. Tidak ada batas berat — makin rajin memberi pakan terbaik, makin berat sapimu.
+        Beli pakan kapan saja di <b>Lumbung Pakan</b> — stoknya tersimpan. Saat memberi makan, pilih pakannya lalu <b>Pakai stok</b> atau <b>Beli & beri</b>. Tidak ada batas berat.
       </p>
       <ul className="mt-1 space-y-1">
         {Object.values(catalog.feeds).map((f) => (
@@ -41,6 +42,16 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
             {f.emoji} <b>{f.name}</b> ({f.grade}) — 🪙 {f.price}, +{f.kg} kg. {f.desc}
           </li>
         ))}
+      </ul>
+      <H>Tumbuh & berat ideal</H>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        <li>
+          Tahap sapi mengikuti <b>umur</b>, bukan berat: Pedet → <b>Remaja</b> setelah {catalog.stageDays ?? 3} hari → <b>Dewasa</b> setelah {2 * (catalog.stageDays ?? 3)} hari.
+        </li>
+        <li>
+          Berat ideal: Remaja {catalog.stages?.[1]?.idealKg ?? 120} kg, Dewasa {catalog.stages?.[2]?.idealKg ?? 240} kg. Di bawahnya sapi <b>kurang gizi</b> — afeksi turun tiap jadwal makan dan lebih mudah sakit.
+        </li>
+        <li>Susu baru bisa diperah saat sapi sudah Dewasa.</li>
       </ul>
       <H>Kebersihan & kesehatan</H>
       <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -56,7 +67,7 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
         <li>Turun: kelaparan, sakit, kandang penuh kotoran, dan rindu (−1 tiap hari).</li>
       </ul>
       <H>Susu</H>
-      <p className="mt-1">Makin banyak hati, makin tinggi grade susu. Pedet maksimal 250 ml, Remaja 750 ml, Dewasa (≥ 300 kg) bisa sampai 950 ml.</p>
+      <p className="mt-1">Susu hanya bisa diperah saat sapi sudah <b>Dewasa</b>. Makin banyak hati, makin tinggi level susu.</p>
       <div className="mt-2 grid grid-cols-4 gap-1.5 text-center text-xs">
         {catalog.milk.map((m) => (
           <div key={m.ml} className={`rounded-lg border p-1.5 ${m.grade === "S" ? "border-[#ff2e9f] text-[#ffb3dc]" : "border-white/15"}`}>
