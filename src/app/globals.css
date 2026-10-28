@@ -86,6 +86,13 @@ html.game-lock body {
 html.game-lock .game-zone {
   pointer-events: auto;
 }
+/* Saat game berjalan di HP/tablet, tombol musik disembunyikan (musik tetap jalan) agar tidak menutupi
+   keyboard Moordle / tombol kontrol game di pojok bawah. */
+@media (max-width: 1023px) {
+  html.game-lock .backsound-btn {
+    visibility: hidden;
+  }
+}
 html.game-lock header,
 html.game-lock footer {
   opacity: 0.35;

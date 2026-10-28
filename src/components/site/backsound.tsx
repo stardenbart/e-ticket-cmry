@@ -100,7 +100,7 @@ export function Backsound() {
         aria-pressed={playing}
         aria-label={playing ? "Matikan musik" : "Putar musik"}
         title={playing ? "Matikan musik" : "Putar musik"}
-        className={`fixed bottom-5 left-4 z-30 grid size-11 place-items-center rounded-full border border-[#9afcff]/50 bg-[#031726]/90 text-[#9afcff] shadow-[0_0_16px_rgba(154,252,255,0.35)] backdrop-blur transition hover:scale-105 ${lifted ? "max-lg:bottom-24" : ""}`}
+        className={`backsound-btn fixed bottom-5 left-4 z-30 grid size-11 place-items-center rounded-full border border-[#9afcff]/50 bg-[#031726]/90 text-[#9afcff] shadow-[0_0_16px_rgba(154,252,255,0.35)] backdrop-blur transition hover:scale-105 ${lifted ? "max-lg:bottom-24" : ""}`}
       >
         {playing ? (
           <span aria-hidden className="mv-eq flex h-4 items-end gap-[3px]">
