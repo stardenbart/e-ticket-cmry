@@ -5,6 +5,7 @@ export type OutboxType =
   | "TICKET_ISSUED"
   | "TICKET_RESEND"
   | "TICKET_REISSUED"
+  | "TICKET_UPGRADED"
   | "TICKET_CANCELLED"
   | "EVENT_CANCELLED"
   | "STAFF_INVITE"

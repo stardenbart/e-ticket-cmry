@@ -3,9 +3,9 @@ import { sql } from "../db";
 export type ParticipantRow = {
   id: string;
   holder_name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
-  user_id: string;
+  user_id: string | null;
   category_id: string;
   category_name: string;
   status: string;
@@ -39,12 +39,12 @@ export async function queryParticipants(eventId: string, f: { q?: string; status
       ${like ? sql`AND (t.holder_name ILIKE ${like} OR u.email ILIKE ${like} OR u.phone ILIKE ${like} OR t.nik ILIKE ${like} OR t.dept ILIKE ${like} OR t.id::text ILIKE ${like})` : sql``}`;
   const rows = await sql<ParticipantRow[]>`
     SELECT t.id, t.holder_name, u.email, u.phone, t.user_id, t.category_id, c.name AS category_name, t.status, t.version, t.id_type, t.id_last4, t.nik, t.dept, t.shirt_size,
-           t.email_status, t.issued_at, t.cancelled_at, t.checked_in_at, t.checked_in_gate
-    FROM tickets t JOIN users u ON u.id = t.user_id JOIN ticket_categories c ON c.id = t.category_id
+           t.email_status, t.issued_at, t.cancelled_at, t.checked_in_at, t.checked_in_gate, t.upgraded_at
+    FROM tickets t LEFT JOIN users u ON u.id = t.user_id JOIN ticket_categories c ON c.id = t.category_id
     ${where()}
     ORDER BY t.issued_at DESC
     ${f.limit ? sql`LIMIT ${f.limit} OFFSET ${f.offset ?? 0}` : sql``}`;
   const [{ total }] = await sql<{ total: number }[]>`
-    SELECT count(*)::int AS total FROM tickets t JOIN users u ON u.id = t.user_id ${where()}`;
+    SELECT count(*)::int AS total FROM tickets t LEFT JOIN users u ON u.id = t.user_id ${where()}`;
   return { rows, total };
 }

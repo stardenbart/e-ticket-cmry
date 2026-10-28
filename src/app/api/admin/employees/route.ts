@@ -3,7 +3,8 @@ import { sql } from "@/lib/db";
 import { body, clientIp, json, route, ApiError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { assertIdentityFree, employeeEvents, employeeStats, normalizeEmployee, queryEmployees, saveEmployee } from "@/lib/admin/employees";
+import { syncAutoTicketsForEmployee } from "@/lib/admin/manual-ticket";
+import { assertIdentityFree, identOf, employeeEvents, employeeStats, normalizeEmployee, queryEmployees, saveEmployee } from "@/lib/admin/employees";
 
 export const dynamic = "force-dynamic";
 
@@ -36,5 +37,6 @@ export const POST = route(async (req) => {
   if (!n.ok) throw new ApiError(400, "VALIDATION", n.errors.join("; "));
   await assertIdentityFree(n.value, null);
   await saveEmployee(n.value, { actorId: u.id, ip: clientIp(req) });
+  await syncAutoTicketsForEmployee(identOf(n.value)); // mis. VIP baru → VIP Pass langsung terbit
   return json({ ok: true, employee: n.value }, { status: 201 });
 });

@@ -42,7 +42,8 @@ export type TicketView = {
   email_text: string;
   category_name: string;
   category_color: string;
-  email: string;
+  /** null = tiket terbit otomatis yang belum ditautkan ke akun */
+  email: string | null;
 };
 
 const ticketSelect = () => sql`
@@ -54,7 +55,7 @@ const ticketSelect = () => sql`
   FROM tickets t
   JOIN events e ON e.id = t.event_id
   JOIN ticket_categories c ON c.id = t.category_id
-  JOIN users u ON u.id = t.user_id`;
+  LEFT JOIN users u ON u.id = t.user_id`;
 
 export async function getTicket(ticketId: string): Promise<TicketView | null> {
   const [t] = await sql<TicketView[]>`${ticketSelect()} WHERE t.id = ${ticketId}`;

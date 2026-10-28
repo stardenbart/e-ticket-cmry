@@ -14,7 +14,8 @@ type Row = {
   holder_name: string;
   email: string;
   phone: string | null;
-  user_id: string;
+  user_id: string | null;
+  upgraded_at?: string | null;
   category_name: string;
   status: string;
   version: number;
@@ -156,7 +157,7 @@ export function Participants({ id }: { id: string }) {
                 <tr key={r.id} className="hover:bg-slate-50">
                   <Td>
                     <p className="font-semibold">{r.holder_name}</p>
-                    <p className="text-xs text-muted">{r.email}</p>
+                    <p className="text-xs text-muted">{r.email ?? <span className="font-semibold text-warn">Belum daftar akun — tiket tertaut otomatis saat mendaftar</span>}</p>
                     {r.phone && <p className="text-xs text-muted">{r.phone}</p>}
                     <p className="font-mono text-[11px] text-muted">{r.id}</p>
                   </Td>
@@ -165,6 +166,7 @@ export function Participants({ id }: { id: string }) {
                     <TicketStatusChip status={r.status} />
                     {r.email_status === "FAILED" && <p className="mt-1 text-xs font-semibold text-cimory-red-dark">Email gagal</p>}
                     {r.version > 1 && <p className="mt-1 text-xs text-muted">QR v{r.version}</p>}
+                    {r.upgraded_at && <p className="mt-1 text-xs font-semibold text-ok">⬆ Diupgrade</p>}
                   </Td>
                   <Td>
                     <p className="font-mono">{r.nik ?? "—"}</p>
@@ -178,9 +180,11 @@ export function Participants({ id }: { id: string }) {
                     <div className="flex flex-col items-end gap-1 text-sm font-semibold">
                       {r.status === "ACTIVE" && (
                         <>
-                          <button className="text-cimory-blue hover:underline" onClick={() => resend(r)}>
-                            Kirim ulang email
-                          </button>
+                          {r.user_id && (
+                            <button className="text-cimory-blue hover:underline" onClick={() => resend(r)}>
+                              Kirim ulang email
+                            </button>
+                          )}
                           <button className="text-cimory-blue hover:underline" onClick={() => setAction({ kind: "reissue", row: r })}>
                             Reissue QR
                           </button>
@@ -189,9 +193,11 @@ export function Participants({ id }: { id: string }) {
                           </button>
                         </>
                       )}
-                      <button className="text-cimory-blue hover:underline" onClick={() => setAction({ kind: "identity", row: r })}>
-                        Koreksi NIK
-                      </button>
+                      {r.user_id && (
+                        <button className="text-cimory-blue hover:underline" onClick={() => setAction({ kind: "identity", row: r })}>
+                          Koreksi NIK
+                        </button>
+                      )}
                     </div>
                   </Td>
                 </tr>

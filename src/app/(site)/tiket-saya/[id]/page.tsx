@@ -59,7 +59,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
           holderName={t.holder_name}
           eventName={t.event_name}
           emailStatus={t.email_status}
-          email={t.email}
+          email={t.email ?? ""}
         />
 
         <dl className="grid grid-cols-2 gap-4 border-t border-dashed border-line p-5 text-sm">

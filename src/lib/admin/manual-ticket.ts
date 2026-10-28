@@ -112,38 +112,114 @@ export async function issueTicketByAdmin(opts: {
 }
 
 /**
- * Tiket "terbit otomatis" (mis. VIP Pass): untuk akun yang sudah terverifikasi & tertaut ke karyawan, terbitkan
- * tiket di setiap kategori auto_issue yang mengizinkan kategori karyawannya — kecuali sudah punya tiket di event itu.
- * Aman dipanggil berkali-kali (login, verifikasi email, halaman Tiket Saya). Tidak pernah melempar error.
+ * Sinkronkan tiket "terbit otomatis" (mis. VIP Pass) untuk satu karyawan (ident = NIK karyawan / NIK KTP):
+ *  1. Tiket tanpa akun milik karyawan ini ditautkan ke akunnya begitu akun terverifikasi (+ email QR).
+ *  2. Belum punya tiket di event itu → tiket terbit langsung, walau belum punya akun (bisa dicari di gate).
+ *  3. Sudah memegang tiket kategori lain (mis. Neon Festival) → di-upgrade ke kategori otomatis;
+ *     kuota kedua kategori ikut menyesuaikan, pemegang dapat email "Selamat ... diupgrade" + QR.
+ * Aman dipanggil berkali-kali. Tidak pernah melempar error (dicatat ke log).
  */
-export async function ensureAutoTickets(userId: string): Promise<string[]> {
+export async function syncAutoTicketsForEmployee(ident: string): Promise<{ attached: number; issued: number; upgraded: number }> {
+  const out = { attached: 0, issued: 0, upgraded: 0 };
   try {
-    const [u] = await sql<{ nik: string | null; email_verified_at: Date | null; disabled_at: Date | null }[]>`
-      SELECT nik, email_verified_at, disabled_at FROM users WHERE id = ${userId}`;
-    if (!u?.nik || !u.email_verified_at || u.disabled_at) return [];
-    const emp = await findEmployee(u.nik);
-    if (!emp) return [];
-    const cats = await sql<{ id: string; event_id: string }[]>`
-      SELECT c.id, c.event_id FROM ticket_categories c JOIN events e ON e.id = c.event_id
-      WHERE c.auto_issue AND ${emp.category} = ANY (c.allowed_employee_categories)
-        AND e.status = 'PUBLISHED' AND e.end_at > now()
-        AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.event_id = c.event_id AND t.user_id = ${userId} AND t.status IN ('ACTIVE','CHECKED_IN'))
-      ORDER BY c.sort_order`;
-    const issued: string[] = [];
-    const seen = new Set<string>();
-    for (const c of cats) {
-      if (seen.has(c.event_id)) continue; // 1 tiket per event
-      seen.add(c.event_id);
-      try {
-        const r = await issueTicketByAdmin({ eventId: c.event_id, categoryId: c.id, userId, shirtSize: null, phone: null, reason: "Terbit otomatis (kategori karyawan)", actorId: null, auto: true });
-        issued.push(r.ticketId);
-      } catch (e) {
-        if (!(e instanceof ApiError)) throw e; // sudah punya tiket / NIK dipakai tiket lain → lewati
+    const emp = await findEmployee(ident);
+    if (!emp) return out;
+    const [u] = await sql<{ id: string; email_verified_at: Date | null; disabled_at: Date | null }[]>`
+      SELECT id, email_verified_at, disabled_at FROM users WHERE nik = ${ident}`;
+    const account = u && u.email_verified_at && !u.disabled_at ? u.id : null;
+
+    // 1. Tautkan tiket tanpa akun ke akun yang sudah terverifikasi.
+    if (account) {
+      const loose = await sql<{ id: string; status: string }[]>`
+        SELECT id, status FROM tickets WHERE nik = ${ident} AND user_id IS NULL AND status IN ('ACTIVE','CHECKED_IN')`;
+      for (const t of loose) {
+        try {
+          await sql.begin(async (tx) => {
+            await tx`UPDATE tickets SET user_id = ${account} WHERE id = ${t.id} AND user_id IS NULL`;
+            if (t.status === "ACTIVE") await enqueue("TICKET_ISSUED", { ticketId: t.id }, tx);
+          });
+          out.attached++;
+        } catch (e) {
+          if (pgConstraint(e) !== "tickets_event_user_uq") throw e; // akun sudah punya tiket lain di event itu
+        }
       }
     }
-    return issued;
+
+    const cats = await sql<{ id: string; name: string; event_id: string }[]>`
+      SELECT c.id, c.name, c.event_id FROM ticket_categories c JOIN events e ON e.id = c.event_id
+      WHERE c.auto_issue AND ${emp.category} = ANY (c.allowed_employee_categories) AND e.status = 'PUBLISHED' AND e.end_at > now()
+      ORDER BY c.sort_order`;
+    const seen = new Set<string>();
+    for (const cat of cats) {
+      if (seen.has(cat.event_id)) continue; // 1 tiket per orang per event
+      seen.add(cat.event_id);
+      const touched: string[] = [];
+      await sql.begin(async (tx) => {
+        const [held] = await tx<{ id: string; category_id: string; status: string; user_id: string | null }[]>`
+          SELECT id, category_id, status, user_id FROM tickets
+          WHERE event_id = ${cat.event_id} AND status IN ('ACTIVE','CHECKED_IN')
+            AND (nik = ${ident} ${account ? tx`OR user_id = ${account}` : tx``})
+          ORDER BY issued_at LIMIT 1 FOR UPDATE`;
+        if (held?.category_id === cat.id) return;
+        if (held && held.status !== "ACTIVE") return; // sudah check-in → biarkan
+        // Slot kategori otomatis (kuota naik bila penuh).
+        await tx`UPDATE ticket_categories SET quota = GREATEST(quota, claimed + 1), claimed = claimed + 1, version = version + 1 WHERE id = ${cat.id}`;
+        touched.push(cat.id);
+        if (held) {
+          // 3. Upgrade: pindah kategori, slot kategori lama dikembalikan. QR tetap sama (versi tidak berubah).
+          await tx`UPDATE ticket_categories SET claimed = claimed - 1, version = version + 1 WHERE id = ${held.category_id}`;
+          touched.push(held.category_id);
+          await tx`
+            UPDATE tickets SET category_id = ${cat.id}, upgraded_from = ${held.category_id}, upgraded_at = now(),
+              holder_name = ${emp.name}, dept = ${emp.dept}
+            WHERE id = ${held.id}`;
+          if (held.user_id) await enqueue("TICKET_UPGRADED", { ticketId: held.id }, tx);
+          await audit(
+            { actorId: null, action: "ticket.auto_upgrade", entity: "ticket", entityId: held.id, before: { category_id: held.category_id }, after: { category_id: cat.id, category: cat.name, employee_category: emp.category } },
+            tx,
+          );
+          out.upgraded++;
+          return;
+        }
+        // 2. Terbitkan tiket (tanpa akun pun boleh — ditautkan saat karyawan mendaftar).
+        const [t] = await tx<{ id: string }[]>`
+          INSERT INTO tickets (event_id, category_id, user_id, identity_hash, holder_name, id_type, id_last4, nik, dept, shirt_size, status, idempotency_key)
+          VALUES (${cat.event_id}, ${cat.id}, ${account}, ${nikIdentityHash(ident)}, ${emp.name}, 'NIK', ${ident.slice(-4)}, ${ident}, ${emp.dept}, NULL, 'ACTIVE', ${randomUUID()})
+          RETURNING id`;
+        if (account) await enqueue("TICKET_ISSUED", { ticketId: t.id }, tx);
+        await audit({ actorId: null, action: "ticket.auto_issue", entity: "ticket", entityId: t.id, after: { holder: emp.name, nik: ident, category: cat.name, account: !!account } }, tx);
+        out.issued++;
+      });
+      for (const id of touched) {
+        const [c] = await sql<{ quota: number; claimed: number }[]>`SELECT quota, claimed FROM ticket_categories WHERE id = ${id}`;
+        if (c) await setRemaining(id, c.quota, c.claimed);
+      }
+    }
   } catch (e) {
-    console.error("ensureAutoTickets", userId, e);
-    return [];
+    console.error("syncAutoTicketsForEmployee", ident, e);
   }
+  return out;
+}
+
+/** Sinkronkan tiket otomatis untuk akun (lewat NIK yang tertaut). Dipanggil saat daftar/verifikasi/login/dll. */
+export async function ensureAutoTickets(userId: string) {
+  const [u] = await sql<{ nik: string | null }[]>`SELECT nik FROM users WHERE id = ${userId}`;
+  return u?.nik ? syncAutoTicketsForEmployee(u.nik) : { attached: 0, issued: 0, upgraded: 0 };
+}
+
+/** Sinkronkan semua karyawan yang kategorinya punya tiket otomatis (mis. semua VIP). */
+export async function syncAllAutoTickets() {
+  const rows = await sql<{ ident: string }[]>`
+    SELECT e.ident FROM employees e
+    WHERE EXISTS (SELECT 1 FROM ticket_categories c JOIN events ev ON ev.id = c.event_id
+                  WHERE c.auto_issue AND e.category = ANY (c.allowed_employee_categories) AND ev.status = 'PUBLISHED' AND ev.end_at > now())
+    ORDER BY e.name`;
+  const total = { employees: rows.length, attached: 0, issued: 0, upgraded: 0 };
+  for (const r of rows) {
+    const x = await syncAutoTicketsForEmployee(r.ident);
+    total.attached += x.attached;
+    total.issued += x.issued;
+    total.upgraded += x.upgraded;
+  }
+  return total;
 }

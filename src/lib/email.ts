@@ -54,19 +54,22 @@ export function otpEmail(name: string, purpose: string, code: string) {
 /** Content-ID unik berformat nama@domain — paling konsisten dirender Gmail & Outlook. */
 export const qrCid = (ticketId: string) => `qr-${ticketId}@mooniverse.cimory`;
 
-export function ticketEmail(t: TicketView, kind: "ISSUED" | "RESEND" | "REISSUED" | "REMINDER") {
+export function ticketEmail(t: TicketView, kind: "ISSUED" | "RESEND" | "REISSUED" | "REMINDER" | "UPGRADED") {
+  const tier = /vip/i.test(t.category_name) ? "VIP" : t.category_name;
   const when = `${fmtDate(t.start_at, t.timezone)}, ${fmtTime(t.start_at, t.timezone)}`;
   const intro = {
     ISSUED: "Selamat! Tiket Anda berhasil diklaim.",
     RESEND: "Berikut tiket Anda yang diminta untuk dikirim ulang.",
     REISSUED: "Tiket Anda diterbitkan ulang. QR sebelumnya sudah tidak berlaku — gunakan QR di bawah ini.",
     REMINDER: "Acara tinggal beberapa hari lagi. Jika Anda tidak bisa hadir, batalkan tiket agar slotnya bisa dipakai orang lain.",
+    UPGRADED: `Selamat anda sudah diupgrade menjadi tamu ${tier}! Tiket Anda sekarang kategori ${t.category_name}. Gunakan QR di bawah ini untuk check-in di gate.`,
   }[kind];
   const subject = {
     ISSUED: `Tiket Anda: ${t.event_name}`,
     RESEND: `Tiket Anda: ${t.event_name}`,
     REISSUED: `Tiket baru (QR diperbarui): ${t.event_name}`,
     REMINDER: `Pengingat: ${t.event_name}`,
+    UPGRADED: `Selamat! Anda diupgrade menjadi tamu ${tier} — ${t.event_name}`,
   }[kind];
   const ticketUrl = `${env.APP_URL}/tiket-saya/${t.id}`;
   const html = layout(t.event_name, `

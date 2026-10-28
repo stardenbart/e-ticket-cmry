@@ -45,10 +45,12 @@ async function deliver(row: OutboxRow) {
     case "TICKET_ISSUED":
     case "TICKET_RESEND":
     case "TICKET_REISSUED":
+    case "TICKET_UPGRADED":
     case "REMINDER_H3": {
       const t = await getTicket(String(p.ticketId));
-      if (!t || t.status !== "ACTIVE") return;
-      const kind = row.type === "TICKET_ISSUED" ? "ISSUED" : row.type === "TICKET_RESEND" ? "RESEND" : row.type === "TICKET_REISSUED" ? "REISSUED" : "REMINDER";
+      if (!t || t.status !== "ACTIVE" || !t.email) return; // tanpa akun → email dikirim saat karyawan mendaftar
+      const kind =
+        row.type === "TICKET_ISSUED" ? "ISSUED" : row.type === "TICKET_RESEND" ? "RESEND" : row.type === "TICKET_REISSUED" ? "REISSUED" : row.type === "TICKET_UPGRADED" ? "UPGRADED" : "REMINDER";
       const qr = await qrPng(qrTokenFor(t), 480);
       const pdf = Buffer.from(await ticketPdf(t));
       await send(t.email, ticketEmail(t, kind), [
@@ -60,7 +62,7 @@ async function deliver(row: OutboxRow) {
     }
     case "TICKET_CANCELLED": {
       const t = await getTicket(String(p.ticketId));
-      if (!t) return;
+      if (!t || !t.email) return;
       await send(
         t.email,
         simpleEmail(`Tiket dibatalkan: ${t.event_name}`, [

@@ -59,7 +59,7 @@ export const GET = route(async () => {
     FROM outbox`;
   const emailFailed = await sql`
     SELECT t.id, t.holder_name, u.email, e.name AS event_name, t.issued_at
-    FROM tickets t JOIN users u ON u.id = t.user_id JOIN events e ON e.id = t.event_id
+    FROM tickets t LEFT JOIN users u ON u.id = t.user_id JOIN events e ON e.id = t.event_id
     WHERE t.email_status = 'FAILED' AND t.status = 'ACTIVE' ORDER BY t.issued_at DESC LIMIT 50`;
   const conflicts = await sql`
     SELECT k.id, k.ticket_id, k.gate, k.scanned_at, k.reason, k.device_id, t.holder_name, e.name AS event_name, s.full_name AS staff_name,
