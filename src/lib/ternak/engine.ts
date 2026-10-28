@@ -343,7 +343,7 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
     }
     case "harvest": {
       const w = currentWindow(now);
-      if (!w || w.kind !== "harvest") throw new FarmError("NOT_HARVEST_TIME", `Perah susu hanya ${SCHEDULE_TEXT[2]}.`);
+      if (!w || w.kind !== "harvest") throw new FarmError("NOT_HARVEST_TIME", "Perah susu hanya pukul 19.00–23.59 WIB.");
       if (f.s.harvest === day) throw new FarmError("ALREADY_HARVESTED", "Susu hari ini sudah diperah.");
       if (stageOf(f, now).key !== "dewasa") throw new FarmError("NOT_ADULT", `Susu baru bisa diperah saat sapi sudah Dewasa (umur ${2 * STAGE_DAYS} hari).`);
       if (f.sick) throw new FarmError("COW_SICK", "Sapi sakit tidak menghasilkan susu. Obati dulu.");

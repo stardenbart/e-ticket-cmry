@@ -111,7 +111,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   // ---- aksi ----
   const lockedMsg = ended ? "Periode games sudah berakhir — sapi dibekukan." : "Peternakan belum dibuka.";
   const blockFeed = frozen ? lockedMsg : farm.sick ? `Sapi sakit tidak mau makan. Beri ${catalog.medicine.name} dulu.` : !feeding ? `Belum jadwal makan. ${catalog.schedule.slice(0, 2).join(" · ")} WIB.` : farm.fedNow ? "Sapi sudah makan di jadwal ini. 👍" : null;
-  const blockMilk = frozen ? lockedMsg : farm.growth.key !== "dewasa" ? `Susu baru bisa diperah saat sapi sudah Dewasa${farm.growth.next ? ` — ${farm.growth.next.name} dalam ${ageLeft(farm.growth.next.at, Date.now())}` : ""}.` : farm.sick ? "Sapi sakit tidak menghasilkan susu. Obati dulu." : farm.harvestedToday ? "Susu hari ini sudah diperah. Besok lagi ya!" : !harvesting ? `Perah susu hanya pukul 19.00–23.59 WIB.` : null;
+  const blockMilk = frozen ? lockedMsg : farm.growth.key !== "dewasa" ? `Susu baru bisa diperah saat sapi sudah Dewasa${farm.growth.next ? ` — ${farm.growth.next.name} dalam ${(now ? ageLeft(farm.growth.next.at, now) : "beberapa hari")}` : ""}.` : farm.sick ? "Sapi sakit tidak menghasilkan susu. Obati dulu." : farm.harvestedToday ? "Susu hari ini sudah diperah. Besok lagi ya!" : !harvesting ? `Perah susu hanya pukul 19.00–23.59 WIB.` : null;
   const blockClean = frozen ? lockedMsg : !farm.dirt ? "Kandang sudah bersih. ✨" : null;
   const blockMed = frozen ? lockedMsg : !farm.sick ? "Sapi sehat, tidak perlu obat." : farm.coins < catalog.medicine.price ? `Moo-coins kurang — butuh ${catalog.medicine.price}. Main games dulu!` : null;
 
@@ -228,7 +228,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   // Umur: progres menuju tahap berikutnya (3 hari per tahap).
   const g = farm.growth;
   const stageMs = catalog.stageDays * 86_400_000;
-  const agePct = g.next ? Math.min(100, Math.max(0, 100 - ((new Date(g.next.at).getTime() - Date.now()) / stageMs) * 100)) : 100;
+  const agePct = !g.next ? 100 : !now ? 0 : Math.min(100, Math.max(0, 100 - ((new Date(g.next.at).getTime() - now) / stageMs) * 100));
   // Berat: dibanding berat ideal tahap sekarang (Pedet: target ideal Remaja).
   const targetKg = g.idealKg || g.next?.idealKg || 0;
   const weightPct = targetKg ? Math.min(100, (farm.kg / targetKg) * 100) : 100;
@@ -318,7 +318,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
             <Bar label="Afeksi" right={`${farm.hearts} ♥`} pct={farm.affection} color={affColor} hint="Naik: makan tepat waktu, elus, bersih, main game." />
             <Bar
               label={g.next ? `Umur · menuju ${g.next.name}` : "Umur · Dewasa"}
-              right={g.next ? `${ageLeft(g.next.at, Date.now())} lagi` : "bisa diperah 🥛"}
+              right={g.next ? (now ? `${ageLeft(g.next.at, now)} lagi` : "–") : "bisa diperah 🥛"}
               pct={agePct}
               color="bg-violet-500"
               hint={g.next ? `Sapi naik tahap otomatis tiap ${catalog.stageDays} hari. Susu bisa diperah saat Dewasa.` : "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S."}
