@@ -144,6 +144,11 @@ export function CategoryPanel(props: {
             </div>
             {c.autoIssue ? <Badge tone="green" icon={<span aria-hidden>⚡</span>}>Otomatis</Badge> : <StatusBadge status={c.status} />}
           </div>
+          {c.autoIssue ? (
+            <p className="mt-3 text-xs text-muted">
+              Daftar akun dengan NIK &amp; nama sesuai data karyawan — QR tiket langsung muncul di <b>Tiket Saya</b> dan dikirim ke email.
+            </p>
+          ) : (
           <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
             <div>
               <dt className="text-muted">Buka</dt>
@@ -154,6 +159,7 @@ export function CategoryPanel(props: {
               <dd className="font-semibold">{fmtDateTime(c.closeAt, timezone)}</dd>
             </div>
           </dl>
+          )}
           {!user.ticketId && props.eventState === "ACTIVE" && (
             <div className="mt-4">
               <CategoryAction c={c} queueCategoryId={user.queueCategoryId} onJoin={() => startJoin(c)} />
