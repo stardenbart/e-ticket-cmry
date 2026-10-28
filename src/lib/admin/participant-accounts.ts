@@ -28,7 +28,7 @@ function where(f: AccountFilter) {
   return sql`
     WHERE u.role = 'ATTENDEE'
       ${like ? sql`AND (u.full_name ILIKE ${like} OR u.email ILIKE ${like} OR u.nik ILIKE ${like} OR u.phone ILIKE ${like} OR e.nik_ktp ILIKE ${like})` : sql``}
-      ${f.link === "LINKED" ? sql`AND e.nik IS NOT NULL` : f.link === "UNLINKED" ? sql`AND e.nik IS NULL` : sql``}
+      ${f.link === "LINKED" ? sql`AND e.ident IS NOT NULL` : f.link === "UNLINKED" ? sql`AND e.ident IS NULL` : sql``}
       ${f.ticket === "HAS" ? sql`AND t.active > 0` : f.ticket === "NONE" ? sql`AND coalesce(t.active, 0) = 0` : sql``}
       ${f.state === "ACTIVE" ? sql`AND u.disabled_at IS NULL` : f.state === "DISABLED" ? sql`AND u.disabled_at IS NOT NULL` : sql``}
       ${f.state === "NO_PHONE" ? sql`AND u.phone IS NULL` : sql``}`;
@@ -36,7 +36,7 @@ function where(f: AccountFilter) {
 
 const from = () => sql`
   FROM users u
-  LEFT JOIN employees e ON e.nik = u.nik
+  LEFT JOIN employees e ON e.ident = u.nik
   LEFT JOIN LATERAL (
     SELECT count(*) FILTER (WHERE tk.status IN ('ACTIVE','CHECKED_IN'))::int AS active,
            bool_or(tk.status = 'CHECKED_IN') AS checked_in,
@@ -47,7 +47,7 @@ const from = () => sql`
 
 export async function queryParticipantAccounts(f: AccountFilter) {
   const rows = await sql<ParticipantAccountRow[]>`
-    SELECT u.id, u.full_name, u.email, u.phone, u.nik, e.dept, e.category, (e.nik IS NOT NULL) AS eligible,
+    SELECT u.id, u.full_name, u.email, u.phone, u.nik, e.dept, e.category, (e.ident IS NOT NULL) AS eligible,
            (u.google_sub IS NOT NULL) AS google, (u.password_hash IS NOT NULL) AS has_password,
            u.created_at, u.disabled_at,
            coalesce(t.active, 0) AS tickets_active, coalesce(t.checked_in, false) AS checked_in, t.last_category AS last_ticket_category
@@ -62,8 +62,8 @@ export async function queryParticipantAccounts(f: AccountFilter) {
 export async function participantAccountStats() {
   const [s] = await sql<{ total: number; linked: number; unlinked: number; with_ticket: number; disabled: number; no_phone: number; google: number }[]>`
     SELECT count(*)::int AS total,
-           count(e.nik)::int AS linked,
-           (count(*) - count(e.nik))::int AS unlinked,
+           count(e.ident)::int AS linked,
+           (count(*) - count(e.ident))::int AS unlinked,
            count(*) FILTER (WHERE coalesce(t.active, 0) > 0)::int AS with_ticket,
            count(u.disabled_at)::int AS disabled,
            count(*) FILTER (WHERE u.phone IS NULL)::int AS no_phone,

@@ -7,6 +7,7 @@ import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Button, Card, Field, Input, PageTitle, Select, Spinner, Textarea } from "@/components/ui";
 import { Modal, Td, Th, TicketStatusChip, useToast } from "./kit";
 import type { EventPayload } from "./event-types";
+import { SHIRT_SIZES } from "@/lib/employee-shared";
 
 type Row = {
   id: string;
@@ -40,6 +41,7 @@ export function Participants({ id }: { id: string }) {
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
   const [action, setAction] = useState<Action>(null);
+  const [manual, setManual] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const { toast, toastNode } = useToast();
   const pageSize = 50;
@@ -88,9 +90,14 @@ export function Participants({ id }: { id: string }) {
         title="Peserta"
         subtitle={ev ? ev.event.name : "…"}
         action={
-          <a href={`/api/admin/events/${id}/peserta.csv?${csvParams}`} className="rounded-xl bg-cimory-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-cimory-blue-dark">
-            Export CSV
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setManual(true)} disabled={!ev}>
+              + Terbitkan tiket manual
+            </Button>
+            <a href={`/api/admin/events/${id}/peserta.csv?${csvParams}`} className="rounded-xl bg-cimory-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-cimory-blue-dark">
+              Export CSV
+            </a>
+          </div>
         }
       />
       <p className="-mt-3 mb-4 text-xs text-muted">Akses dan export data peserta dicatat di audit log.</p>
@@ -217,8 +224,177 @@ export function Participants({ id }: { id: string }) {
           }}
         />
       )}
+      {manual && ev && (
+        <ManualTicketModal
+          eventId={id}
+          categories={ev.categories}
+          onClose={() => setManual(false)}
+          onDone={(msg) => {
+            setManual(false);
+            toast({ tone: "ok", text: msg });
+            load();
+          }}
+        />
+      )}
       {toastNode}
     </div>
+  );
+}
+
+type ManualTarget = {
+  user: { id: string; email: string; full_name: string; phone: string | null; nik: string | null; email_verified: boolean; disabled: boolean };
+  employee: { ident: string; nik: string | null; nik_ktp: string | null; name: string; dept: string; category: string } | null;
+  ticket: { id: string; status: string; category: string } | null;
+};
+
+/** Terbitkan tiket untuk peserta tertentu walau klaim sudah ditutup: admin mengisi ukuran baju & data pendukung. */
+function ManualTicketModal({
+  eventId,
+  categories,
+  onClose,
+  onDone,
+}: {
+  eventId: string;
+  categories: EventPayload["categories"];
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const [lookup, setLookup] = useState("");
+  const [target, setTarget] = useState<ManualTarget | null>(null);
+  const [f, setF] = useState({ categoryId: categories[0]?.id ?? "", shirtSize: "", phone: "", reason: "" });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function find() {
+    setBusy(true);
+    setErr(null);
+    setTarget(null);
+    try {
+      const t = await api<ManualTarget>(`/api/admin/events/${eventId}/tickets?lookup=${encodeURIComponent(lookup.trim())}`);
+      setTarget(t);
+      setF((p) => ({ ...p, phone: t.user.phone ?? "" }));
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal mencari akun.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function issue() {
+    if (!target) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ message: string }>(`/api/admin/events/${eventId}/tickets`, { json: { userId: target.user.id, ...f } });
+      onDone(r.message);
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menerbitkan tiket.");
+      setBusy(false);
+    }
+  }
+
+  const cat = categories.find((c) => c.id === f.categoryId);
+  const allowed = cat?.allowed_employee_categories ?? [];
+  const restricted = !!target?.employee && allowed.length > 0 && !allowed.includes(target.employee.category);
+  const blocked = !target || !target.employee || !!target.ticket || target.user.disabled;
+  const ready = !blocked && !!f.categoryId && !!f.shirtSize && f.reason.trim().length >= 5;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Terbitkan tiket manual"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button disabled={busy || !ready} onClick={issue}>
+            {busy && <Spinner />} Terbitkan tiket
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        <Alert tone="blue">
+          Untuk peserta yang tetap perlu tiket walau klaim sudah ditutup. Jadwal &amp; antrean dilewati; bila kuota penuh, kuota kategori dinaikkan otomatis. Tiket, QR &amp; email
+          dibuat sama seperti klaim biasa dan tercatat di audit log.
+        </Alert>
+        {err && <Alert tone="red">{err}</Alert>}
+        <Field label="Cari akun peserta" htmlFor="m-lookup" hint="Email, NIK karyawan, atau NIK KTP akun peserta.">
+          <div className="flex gap-2">
+            <Input
+              id="m-lookup"
+              value={lookup}
+              onChange={(e) => setLookup(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && lookup.trim()) find();
+              }}
+              autoComplete="off"
+              className="font-mono"
+            />
+            <Button variant="secondary" onClick={find} disabled={busy || !lookup.trim()}>
+              Cari
+            </Button>
+          </div>
+        </Field>
+        {target && (
+          <div className="rounded-xl border border-line bg-slate-50 p-3">
+            <p className="font-bold">{target.employee?.name ?? target.user.full_name}</p>
+            <p className="text-muted">
+              {target.user.email}
+              {!target.user.email_verified && " (email belum diverifikasi)"}
+            </p>
+            {target.employee ? (
+              <p className="mt-1">
+                <span className="font-mono">{target.employee.nik ?? target.employee.nik_ktp}</span> · {target.employee.dept || "—"} · <b>{target.employee.category}</b>
+              </p>
+            ) : (
+              <p className="mt-1 font-semibold text-cimory-red-dark">Akun belum tertaut ke data karyawan — tautkan NIK-nya dulu di Akun Peserta.</p>
+            )}
+            {target.ticket && <p className="mt-1 font-semibold text-cimory-red-dark">Sudah memegang tiket di event ini ({target.ticket.category}).</p>}
+            {target.user.disabled && <p className="mt-1 font-semibold text-cimory-red-dark">Akun ini dinonaktifkan.</p>}
+          </div>
+        )}
+        {target && !blocked && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Kategori tiket" htmlFor="m-cat">
+                <Select id="m-cat" value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({fmtNumber(c.claimed)}/{fmtNumber(c.quota)})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Ukuran baju" htmlFor="m-size">
+                <Select id="m-size" value={f.shirtSize} onChange={(e) => setF({ ...f, shirtSize: e.target.value })}>
+                  <option value="">Pilih ukuran</option>
+                  {SHIRT_SIZES.map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            {restricted && (
+              <Alert tone="amber">
+                Kategori ini hanya untuk {allowed.join(", ")}, sedangkan peserta ini {target.employee!.category}. Admin tetap bisa menerbitkan tiketnya.
+              </Alert>
+            )}
+            {cat && cat.claimed >= cat.quota && <Alert tone="amber">Kuota kategori ini sudah penuh — kuota akan dinaikkan 1 otomatis.</Alert>}
+            <Field label="Nomor HP" htmlFor="m-phone" hint="Opsional. Diperbarui di akun peserta bila diubah.">
+              <Input id="m-phone" value={f.phone} inputMode="tel" onChange={(e) => setF({ ...f, phone: e.target.value })} />
+            </Field>
+            <Field label="Alasan / dasar permintaan" htmlFor="m-reason">
+              <Textarea id="m-reason" className="min-h-20" maxLength={300} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+            </Field>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }
 

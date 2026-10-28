@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FEEDS, MAX_KG, MAX_STOCK, MEDICINE, OUTFITS, OUTFIT_KEYS, act, advance, hearts, moodOf, newFarm, slotWindow, spriteOf, stageOf, wibDayOf, type FarmState } from "@/lib/ternak/engine";
+import { FEEDS, FULL_KG, MAX_STOCK, MEDICINE, OUTFITS, OUTFIT_KEYS, act, advance, hearts, moodOf, newFarm, slotWindow, spriteOf, stageOf, wibDayOf, type FarmState } from "@/lib/ternak/engine";
 import { ARCADE_RATE, arcadeCoins, moordleCoins, ttsCoins } from "@/lib/ternak/earn";
 
 const T = (s: string) => Date.parse(s);
@@ -75,14 +75,19 @@ describe("Ternak sapi", () => {
     expect(() => act(f, { type: "buyFeed", feed: "supernova", qty: MAX_STOCK }, T("2026-11-02T13:00:00+07:00"), noLuck)).toThrow(/Lumbung penuh/);
     expect(() => act(farm(50), { type: "buyFeed", feed: "nebula", qty: 2 }, T("2026-11-02T13:00:00+07:00"), noLuck)).toThrow(/kurang/);
   });
-  it("berat tidak melewati batas maksimal", () => {
+  it("tidak ada berat maksimal: berat terus naik melewati 400 kg", () => {
     const f = farm();
-    f.kg = MAX_KG - 5;
-    const r = act(f, { type: "feed", feed: "supernova" }, T("2026-11-02T12:00:00+07:00"), noLuck);
-    expect(f.kg).toBe(MAX_KG);
-    expect(r.note).toMatch(/\+5 kg/);
+    f.kg = FULL_KG - 5;
+    act(f, { type: "feed", feed: "supernova" }, T("2026-11-02T12:00:00+07:00"), noLuck);
     act(f, { type: "feed", feed: "supernova" }, T("2026-11-02T17:00:00+07:00"), noLuck);
-    expect(f.kg).toBe(MAX_KG);
+    expect(f.kg).toBe(FULL_KG - 5 + 2 * FEEDS.supernova.kg);
+    expect(spriteOf(f, "senang").scale).toBe(1); // ukuran sprite tetap penuh
+  });
+  it("sapi tetap ceria selama jam makan berjalan; lapar baru bila jadwal terlewat", () => {
+    const f = farm();
+    f.s.since = T("2026-11-02T08:00:00+07:00");
+    expect(moodOf(f, T("2026-11-02T12:30:00+07:00"))).toBe("senang");
+    expect(moodOf(f, T("2026-11-02T14:00:00+07:00"))).toBe("sedih");
   });
   it("makan hanya saat jadwal, sekali per jadwal; berat & kotoran bertambah", () => {
     const f = farm();

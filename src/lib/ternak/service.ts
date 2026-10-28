@@ -6,7 +6,7 @@ import { ApiError } from "../http";
 import { gamesPeriod, isLockedAt, notStartedAt } from "../games/lock";
 import {
   FEEDS,
-  MAX_KG,
+  FULL_KG,
   MAX_STOCK,
   MEDICINE,
   MILK,
@@ -131,7 +131,7 @@ export function farmView(row: { cow_name: string | null }, f: FarmState, now: nu
 }
 export type FarmView = ReturnType<typeof farmView>;
 
-export const CATALOG = { feeds: FEEDS, medicine: MEDICINE, outfits: OUTFITS, milk: MILK, schedule: SCHEDULE_TEXT, maxKg: MAX_KG, maxStock: MAX_STOCK };
+export const CATALOG = { feeds: FEEDS, medicine: MEDICINE, outfits: OUTFITS, milk: MILK, schedule: SCHEDULE_TEXT, fullKg: FULL_KG, maxStock: MAX_STOCK };
 
 export async function getFarm(userId: string) {
   const t = await simNow();
@@ -280,7 +280,7 @@ export async function farmLeaderboard(opts: { limit?: number; userId?: string } 
   const t = await simNow();
   const rows = await sql<(FarmRow & { name: string; dept: string | null })[]>`
     SELECT f.*, u.full_name AS name, e.dept FROM farms f
-    JOIN users u ON u.id = f.user_id LEFT JOIN employees e ON e.nik = u.nik
+    JOIN users u ON u.id = f.user_id LEFT JOIN employees e ON e.ident = u.nik
     WHERE f.cow_name IS NOT NULL AND u.role = 'ATTENDEE' AND u.disabled_at IS NULL`;
   const start = t.period.startAt?.getTime() ?? 0;
   const list = rows.map((r) => {

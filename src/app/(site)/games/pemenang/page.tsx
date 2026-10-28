@@ -20,7 +20,7 @@ export default async function WinnersPage() {
         ← Games
       </Link>
       <h1 className="mv-title mb-1 mt-1 text-center text-3xl sm:text-5xl">Juara Peternak Mooniverse</h1>
-      <p className="mb-8 text-center text-[#dbe4ff]">Grow your Cow, Grow your Country</p>
+      <p className="mb-8 text-center text-[#dbe4ff]">Grow your Cow, Grow your Farm, Grow your Money</p>
       <Podium rows={rows} final={lock.locked} />
     </div>
   );

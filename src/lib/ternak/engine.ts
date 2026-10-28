@@ -1,4 +1,4 @@
-// Grow your Cow, Grow your Country — aturan & simulasi ternak (murni, tanpa database; aman diuji).
+// Grow your Cow, Grow your Farm, Grow your Money — aturan & simulasi ternak (murni, tanpa database; aman diuji).
 //
 // Waktu dihitung "malas" (lazy): setiap kali peternak membuka kandang / beraksi, simulasi dimajukan dari
 // `tickAt` sampai sekarang (atau sampai akhir periode games). Kejadian acak (sakit, grade susu) memakai
@@ -34,22 +34,21 @@ export const OUTFITS: Record<OutfitKey, { name: string; price: number; aff: numb
 };
 export const OUTFIT_KEYS = Object.keys(OUTFITS) as OutfitKey[];
 
-/** Grade susu: makin tinggi hati, makin besar peluang grade tinggi. */
+/** Level susu hasil perah (gambar: /images/ternak/susu-{ml}.webp). Makin tinggi hati, makin besar peluang level tinggi. */
 export const MILK = [
-  { ml: 65, grade: "E", price: 10 },
-  { ml: 125, grade: "D", price: 25 },
-  { ml: 225, grade: "C", price: 50 },
+  { ml: 125, grade: "C", price: 25 },
   { ml: 250, grade: "B", price: 60 },
   { ml: 750, grade: "A", price: 180 },
   { ml: 950, grade: "S", price: 400 },
 ] as const;
-/** Peluang tiap grade (urutan sama dengan MILK) per jumlah hati 1–5. */
+const S_IDX = MILK.length - 1;
+/** Peluang tiap level (urutan sama dengan MILK) per jumlah hati 1–5. */
 export const MILK_TABLE: Record<number, number[]> = {
-  1: [0.7, 0.3, 0, 0, 0, 0],
-  2: [0.3, 0.5, 0.2, 0, 0, 0],
-  3: [0, 0.35, 0.45, 0.2, 0, 0],
-  4: [0, 0, 0.35, 0.45, 0.2, 0],
-  5: [0, 0, 0, 0.35, 0.57, 0.08],
+  1: [1, 0, 0, 0],
+  2: [0.8, 0.2, 0, 0],
+  3: [0.35, 0.65, 0, 0],
+  4: [0, 0.8, 0.2, 0],
+  5: [0, 0.35, 0.57, 0.08],
 };
 /** Jaminan Grade S: setelah sekian hari memenuhi syarat tanpa S, panen berikutnya pasti S. */
 export const S_PITY_DAYS = 7;
@@ -61,8 +60,8 @@ export const STAGES = [
 ] as const;
 export const START_KG = 50;
 export const MIN_KG = 50;
-/** Berat maksimal — bisa dicapai pemain yang rajin (Konsentrat Supernova 2× sehari ± 15 hari). */
-export const MAX_KG = 400;
+/** Tidak ada berat maksimal. FULL_KG hanya acuan visual: sprite Dewasa mencapai ukuran tubuh penuh di berat ini. */
+export const FULL_KG = 400;
 export const START_AFF = 30;
 
 /** Peluang sakit per jadwal makan menurut tumpukan kotoran (0–3), dikali faktor pakan. */
@@ -165,7 +164,7 @@ function log(f: FarmState, at: number, text: string, tone: LogEntry["tone"] = "i
 
 function norm(f: FarmState) {
   f.affection = clamp(Math.round(f.affection), 0, 100);
-  f.kg = Math.min(MAX_KG, Math.max(MIN_KG, Math.round(f.kg * 10) / 10));
+  f.kg = Math.max(MIN_KG, Math.round(f.kg * 10) / 10);
   f.dirt = clamp(f.dirt, 0, MAX_DIRT);
 }
 
@@ -268,13 +267,13 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
       if (stock > 0) f.s.inv = { ...f.s.inv, [a.feed]: stock - 1 };
       else pay(feed.price);
       const spent = stock > 0 ? 0 : feed.price;
-      const gain = Math.round(Math.min(feed.kg, MAX_KG - f.kg) * 10) / 10;
+      const gain = feed.kg;
       f.s.fed = { ...(f.s.fed ?? {}), [key]: a.feed };
       f.kg += gain;
       f.affection += feed.aff;
       f.dirt = Math.min(MAX_DIRT, f.dirt + 1);
-      r = { spent, earned: 0, note: gain ? `Makan ${feed.name} (+${gain} kg)` : `Makan ${feed.name} (berat sudah maksimal)` };
-      log(f, now, gain ? `${feed.emoji} Sapi melahap ${feed.name} — berat +${gain} kg.` : `${feed.emoji} Sapi melahap ${feed.name} — berat sudah maksimal ${MAX_KG} kg, tetap kenyang & senang.`, "good");
+      r = { spent, earned: 0, note: `Makan ${feed.name} (+${gain} kg)` };
+      log(f, now, `${feed.emoji} Sapi melahap ${feed.name} — berat +${gain} kg.`, "good");
       break;
     }
     case "buyFeed": {
@@ -324,9 +323,9 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
       const fedToday = [1, 2].map((s) => f.s.fed?.[slotKey(day, s)]);
       const sEligible = h === 5 && cap === 950 && fedToday.every((x) => x === "supernova");
       const probs = [...MILK_TABLE[h]];
-      if (!sEligible) probs[5] = 0;
+      if (!sEligible) probs[S_IDX] = 0;
       let idx: number;
-      if (sEligible && (f.s.pity ?? 0) >= S_PITY_DAYS) idx = 5;
+      if (sEligible && (f.s.pity ?? 0) >= S_PITY_DAYS) idx = S_IDX;
       else {
         const sum = probs.reduce((x, y) => x + y, 0);
         let roll = rand(`milk:${day}`) * sum;
@@ -384,8 +383,6 @@ export type Mood = "senang" | "sedih" | "sakit";
 /** Lapar = jadwal makan terakhir yang sudah lewat tidak diisi, atau jadwal sekarang belum diisi. */
 export function isHungry(f: FarmState, now: number) {
   const day = wibDayOf(now);
-  const w = currentWindow(now);
-  if (w?.kind === "feed" && !f.s.fed?.[slotKey(day, w.slot)]) return true;
   const passed = [
     { d: day, s: 2 },
     { d: day, s: 1 },
@@ -436,7 +433,7 @@ const MOOD_IDX: Record<Mood, number> = { senang: 0, sedih: 1, sakit: 2 };
 export function spriteOf(f: Pick<FarmState, "kg">, mood: Mood, wear?: OutfitKey | null) {
   const st = stageOf(f.kg);
   const idx = STAGES.findIndex((s) => s.key === st.key);
-  const next = STAGES[idx + 1]?.minKg ?? MAX_KG;
+  const next = STAGES[idx + 1]?.minKg ?? FULL_KG;
   const within = clamp((f.kg - st.minKg) / (next - st.minKg), 0, 1);
   const look = `${st.key}-${SPRITE_MOOD[mood]}`;
   const costume = wear && wear in OUTFITS ? wear : null;

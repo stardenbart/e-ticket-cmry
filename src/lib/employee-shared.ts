@@ -1,14 +1,17 @@
 // Aturan NIK karyawan, nama, dan ukuran baju — dipakai server dan form di browser.
 
-export type EmployeeCategory = "CMD" | "OS";
+export type EmployeeCategory = "CMD" | "OS" | "VIP";
+export const EMPLOYEE_CATEGORIES: EmployeeCategory[] = ["CMD", "OS", "VIP"];
 
-/** CMD: 04.xxxx — OS (outsourcing): A1.xx.xxxx. x = angka, jumlah digit boleh berbeda. */
-export const NIK_PATTERNS: Record<EmployeeCategory, RegExp> = {
-  CMD: /^04\.\d{1,8}$/,
+/** CMD: 00.xxxx–04.xxxx — OS (outsourcing): A1.xx.xxxx. x = angka, jumlah digit boleh berbeda. VIP: format bebas. */
+export const NIK_PATTERNS: Record<Exclude<EmployeeCategory, "VIP">, RegExp> = {
+  CMD: /^0[0-4]\.\d{1,8}$/,
   OS: /^A1\.\d{1,4}\.\d{1,8}$/,
 };
+/** NIK karyawan VIP: huruf/angka (boleh titik, garis miring, tanda hubung), maks. 30 karakter. */
+export const VIP_NIK_PATTERN = /^[A-Z0-9][A-Z0-9./\-]{0,29}$/;
 
-export const NIK_HINT = "Format NIK: 04.xxxx untuk karyawan CMD, A1.xx.xxxx untuk karyawan OS (x = angka; jumlah digit boleh berbeda).";
+export const NIK_HINT = "Format NIK: 00.xxxx–04.xxxx untuk karyawan CMD, A1.xx.xxxx untuk karyawan OS (x = angka; jumlah digit boleh berbeda). VIP: bebas.";
 
 /** Ukuran yang bisa dipilih saat klaim (mulai S). Tiket lama berukuran 2S–XS tetap sah di database. */
 export const SHIRT_SIZES = ["S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL"] as const;
@@ -18,12 +21,13 @@ export type ShirtSize = (typeof SHIRT_SIZES)[number];
 export const KTP_PATTERN = /^\d{16}$/;
 
 export type IdentityInput =
-  | { ok: true; kind: "NIK"; nik: string; category: EmployeeCategory }
+  /** category null = format bebas (mis. NIK VIP) — dicocokkan langsung ke daftar karyawan */
+  | { ok: true; kind: "NIK"; nik: string; category: EmployeeCategory | null }
   | { ok: true; kind: "KTP"; ktp: string }
   | { ok: false; message: string };
 
 /**
- * Input "NIK" peserta: boleh Nomor Induk Karyawan (04.xxxx / A1.xx.xxxx) ATAU NIK KTP (16 digit).
+ * Input "NIK" peserta: boleh Nomor Induk Karyawan (00–04.xxxx / A1.xx.xxxx / NIK VIP) ATAU NIK KTP (16 digit).
  * Cukup salah satu; sistem mencari karyawannya dari yang diisi.
  */
 export function parseIdentity(raw: string): IdentityInput {
@@ -34,6 +38,7 @@ export function parseIdentity(raw: string): IdentityInput {
   const category = nikCategory(v);
   if (category) return { ok: true, kind: "NIK", nik: v, category };
   if (/^\d+$/.test(ktp)) return { ok: false, message: `NIK tidak sesuai format: NIK KTP harus 16 digit (Anda mengisi ${ktp.length} digit), NIK karyawan memakai titik (04.xxxx / A1.xx.xxxx).` };
+  if (VIP_NIK_PATTERN.test(v)) return { ok: true, kind: "NIK", nik: v, category: null };
   return { ok: false, message: `NIK tidak sesuai format. Isi Nomor Induk Karyawan (04.xxxx / A1.xx.xxxx) atau NIK KTP 16 digit.` };
 }
 
@@ -47,11 +52,18 @@ export function validatePhone(raw: string): { ok: true; phone: string } | { ok: 
   return { ok: true, phone: v };
 }
 
+/** NIK untuk ditampilkan di tiket/email: NIK KTP (16 digit) disamarkan, NIK karyawan apa adanya. */
+export function displayNik(nik: string | null | undefined): string {
+  if (!nik) return "-";
+  return /^\d{16}$/.test(nik) ? `KTP ••••${nik.slice(-4)}` : nik;
+}
+
 /** Rapikan input NIK: huruf besar, tanpa spasi. Tidak menebak titik yang hilang. */
 export function cleanNik(raw: string): string {
   return raw.toUpperCase().replace(/\s+/g, "");
 }
 
+/** Kategori dari format NIK (CMD / OS). NIK VIP tidak berformat → null. */
 export function nikCategory(nik: string): EmployeeCategory | null {
   if (NIK_PATTERNS.CMD.test(nik)) return "CMD";
   if (NIK_PATTERNS.OS.test(nik)) return "OS";

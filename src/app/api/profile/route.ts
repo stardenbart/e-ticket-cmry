@@ -28,8 +28,8 @@ export const PUT = route(async (req) => {
   const emp = elig.employee;
   try {
     await sql`
-      UPDATE users SET nik = ${emp.nik}, full_name = ${emp.name}, id_type = 'NIK',
-        identity_hash = ${nikIdentityHash(emp.nik)}, id_last4 = ${emp.nik.slice(-4)}
+      UPDATE users SET nik = ${emp.ident}, full_name = ${emp.name}, id_type = 'NIK',
+        identity_hash = ${nikIdentityHash(emp.ident)}, id_last4 = ${emp.ident.slice(-4)}
       WHERE id = ${u.id}`;
   } catch (e) {
     if (pgConstraint(e) === "users_nik_uq")

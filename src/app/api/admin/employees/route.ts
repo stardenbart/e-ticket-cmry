@@ -3,7 +3,7 @@ import { sql } from "@/lib/db";
 import { body, clientIp, json, route, ApiError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { assertKtpFree, employeeEvents, employeeStats, normalizeEmployee, queryEmployees, saveEmployee } from "@/lib/admin/employees";
+import { assertIdentityFree, employeeEvents, employeeStats, normalizeEmployee, queryEmployees, saveEmployee } from "@/lib/admin/employees";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +34,7 @@ export const POST = route(async (req) => {
   const d = await body(req, schema);
   const n = normalizeEmployee(d);
   if (!n.ok) throw new ApiError(400, "VALIDATION", n.errors.join("; "));
-  const [exists] = await sql`SELECT 1 FROM employees WHERE nik = ${n.value.nik}`;
-  if (exists) throw new ApiError(409, "DUPLICATE", "NIK ini sudah ada di daftar karyawan.");
-  await assertKtpFree(n.value.nik_ktp, n.value.nik);
+  await assertIdentityFree(n.value, null);
   await saveEmployee(n.value, { actorId: u.id, ip: clientIp(req) });
   return json({ ok: true, employee: n.value }, { status: 201 });
 });

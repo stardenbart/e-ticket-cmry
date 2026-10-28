@@ -3,7 +3,7 @@ import { body, json, route, ApiError } from "@/lib/http";
 import { requireUser } from "@/lib/auth";
 import { claimTicket } from "@/lib/claim";
 import { rateLimit } from "@/lib/rate-limit";
-import { checkEligibility } from "@/lib/employees";
+import { assertCategoryAllowed, checkEligibility } from "@/lib/employees";
 import { SHIRT_SIZES, validatePhone } from "@/lib/employee-shared";
 import { sql } from "@/lib/db";
 
@@ -42,12 +42,14 @@ export const POST = route(async (req) => {
   if (!elig.ok) {
     throw new ApiError(elig.code === "NOT_ELIGIBLE" ? 403 : 400, elig.code, elig.message, { fields: [{ path: elig.field, message: elig.message }] });
   }
-  if (u.nik !== elig.employee.nik) {
+  if (u.nik !== elig.employee.ident) {
     const message = u.nik
       ? "NIK yang diisi bukan milik akun Anda. Isi NIK karyawan atau NIK KTP Anda sendiri."
       : "Akun Anda belum tertaut ke NIK karyawan. Tautkan dulu di halaman Profil.";
     throw new ApiError(400, u.nik ? "NIK_MISMATCH" : "PROFILE_INCOMPLETE", message, { fields: [{ path: "nik", message }] });
   }
+
+  await assertCategoryAllowed(d.categoryId, elig.employee.category);
 
   const ph = validatePhone(d.phone);
   if (!ph.ok) throw new ApiError(400, "INVALID_PHONE", ph.message, { fields: [{ path: "phone", message: ph.message }] });
@@ -58,7 +60,7 @@ export const POST = route(async (req) => {
     categoryId: d.categoryId,
     admissionToken: d.admissionToken,
     idempotencyKey: d.idempotencyKey,
-    biodata: { nik: elig.employee.nik, name: elig.employee.name, dept: elig.employee.dept, shirtSize: d.shirtSize },
+    biodata: { nik: elig.employee.ident, name: elig.employee.name, dept: elig.employee.dept, shirtSize: d.shirtSize },
   });
   return json(r, { status: STATUS[r.code] ?? 200 });
 });

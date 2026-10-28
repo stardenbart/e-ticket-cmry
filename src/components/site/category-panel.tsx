@@ -23,6 +23,10 @@ export type PanelCategory = {
   /** Terkunci sampai kuota kategori `lockedAfter` habis (kategori berantai). */
   locked: boolean;
   lockedAfter: string | null;
+  /** "Khusus CMD & VIP" bila kategori dibatasi untuk kategori karyawan tertentu. */
+  onlyFor?: string | null;
+  /** false = akun ini tidak termasuk kategori karyawan yang boleh klaim. */
+  allowedForMe?: boolean | null;
 };
 
 type Status = "LOCKED" | "UPCOMING" | "OPEN" | "SOLD_OUT" | "CLOSED";
@@ -134,6 +138,7 @@ export function CategoryPanel(props: {
                 <span className="truncate">{c.name}</span>
               </p>
               {c.description && <p className="mt-0.5 text-sm text-muted">{c.description}</p>}
+              {c.onlyFor && <p className="mt-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">👥 {c.onlyFor}</p>}
             </div>
             <StatusBadge status={c.status} />
           </div>
@@ -253,6 +258,12 @@ function CategoryAction({ c, queueCategoryId, onJoin }: { c: PanelCategory & { s
       </Button>
     );
   if (c.status === "SOLD_OUT") return <Button disabled className="w-full">Kuota habis</Button>;
+  if (c.allowedForMe === false)
+    return (
+      <Button disabled variant="secondary" className="w-full">
+        {c.onlyFor} — bukan untuk akun Anda
+      </Button>
+    );
   if (!c.queueOpen) {
     return (
       <Button disabled variant="secondary" className="w-full">

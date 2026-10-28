@@ -1,13 +1,13 @@
 "use client";
 
-// Panduan "Grow your Cow, Grow your Country" (dibuka saat memberi nama sapi & dari tombol Panduan).
+// Panduan "Grow your Cow, Grow your Farm, Grow your Money" (dibuka saat memberi nama sapi & dari tombol Panduan).
 type Catalog = {
   feeds: Record<string, { name: string; grade: string; price: number; kg: number; emoji: string; desc: string }>;
   medicine: { name: string; price: number; emoji: string; desc: string };
   outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
   milk: readonly { ml: number; grade: string; price: number }[];
   schedule: string[];
-  maxKg?: number;
+  fullKg?: number;
 };
 
 export function GuideContent({ catalog }: { catalog: Catalog }) {
@@ -33,7 +33,7 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
       <p className="mt-1 text-white/70">Lewat jadwal makan = sapi kelaparan: berat −2 kg dan afeksi turun.</p>
       <H>Pakan & lumbung</H>
       <p className="mt-1">
-        Beli pakan kapan saja di <b>Lumbung Pakan</b> — stok dipakai otomatis saat memberi makan. Kalau stok habis, pakan dibeli langsung saat memberi makan. Berat maksimal sapi {catalog.maxKg ?? 400} kg, bisa dicapai kalau rajin memberi pakan terbaik.
+        Beli pakan kapan saja di <b>Lumbung Pakan</b> — stok dipakai otomatis saat memberi makan. Kalau stok habis, pakan dibeli langsung saat memberi makan. Tidak ada batas berat — makin rajin memberi pakan terbaik, makin berat sapimu.
       </p>
       <ul className="mt-1 space-y-1">
         {Object.values(catalog.feeds).map((f) => (
@@ -57,9 +57,11 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
       </ul>
       <H>Susu</H>
       <p className="mt-1">Makin banyak hati, makin tinggi grade susu. Pedet maksimal 250 ml, Remaja 750 ml, Dewasa (≥ 300 kg) bisa sampai 950 ml.</p>
-      <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-xs sm:grid-cols-6">
+      <div className="mt-2 grid grid-cols-4 gap-1.5 text-center text-xs">
         {catalog.milk.map((m) => (
           <div key={m.ml} className={`rounded-lg border p-1.5 ${m.grade === "S" ? "border-[#ff2e9f] text-[#ffb3dc]" : "border-white/15"}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/images/ternak/susu-${m.ml}.webp`} alt="" className="mx-auto mb-1 h-12 w-auto" />
             <b className="block text-base">{m.grade}</b>
             {m.ml} ml
             <span className="block text-white/60">🪙 {m.price}</span>

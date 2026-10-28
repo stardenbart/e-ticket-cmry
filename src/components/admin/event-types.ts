@@ -45,6 +45,8 @@ export type AdminCategory = {
   ticket_count: number;
   opens_after_category_id: string | null;
   unlocked_at: string | null;
+  /** Kosong = semua kategori karyawan boleh klaim. */
+  allowed_employee_categories: string[];
 };
 
 export type AdminStaff = { user_id: string; gates: string[]; valid_until: string; email: string; full_name: string; pending: boolean };

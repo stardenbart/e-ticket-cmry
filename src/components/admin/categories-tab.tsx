@@ -20,7 +20,14 @@ type Form = {
   admit_batch: number;
   admit_interval_sec: number;
   opens_after_category_id: string | null;
+  allowed_employee_categories: string[];
 };
+
+const EMP_CATS = [
+  { key: "CMD", label: "Karyawan CMD" },
+  { key: "OS", label: "Karyawan OS" },
+  { key: "VIP", label: "VIP" },
+];
 
 const LOCK_MS = 10 * 60 * 1000;
 
@@ -95,6 +102,9 @@ export function CategoriesTab({ data, reload, toast, onConflict }: { data: Event
                   <p className="text-xs text-muted">
                     Antrean: {c.admit_batch} orang / {c.admit_interval_sec} detik · urutan {c.sort_order}
                   </p>
+                  <p className="mt-1 text-xs font-semibold text-cimory-blue">
+                    👥 {c.allowed_employee_categories?.length ? `Hanya bisa diklaim: ${c.allowed_employee_categories.join(", ")}` : "Bisa diklaim semua karyawan (CMD, OS, VIP)"}
+                  </p>
                   {c.opens_after_category_id && (
                     <p className="mt-1 text-xs font-semibold text-warn">
                       🔗 Dibuka otomatis setelah <b>{data.categories.find((p) => p.id === c.opens_after_category_id)?.name ?? "kategori lain"}</b> habis
@@ -158,6 +168,7 @@ function toForm(c: AdminCategory, tz: string): Form {
     admit_batch: c.admit_batch,
     admit_interval_sec: c.admit_interval_sec,
     opens_after_category_id: c.opens_after_category_id,
+    allowed_employee_categories: c.allowed_employee_categories ?? [],
   };
 }
 
@@ -192,6 +203,7 @@ function CategoryModal({
           admit_batch: 50,
           admit_interval_sec: 5,
           opens_after_category_id: null,
+          allowed_employee_categories: [],
         },
   );
   const [busy, setBusy] = useState(false);
@@ -293,6 +305,25 @@ function CategoryModal({
               ))}
           </select>
         </Field>
+        <fieldset>
+          <legend className="text-sm font-semibold">Siapa yang boleh klaim tiket ini?</legend>
+          <p className="mt-0.5 text-xs text-muted">Centang kategori karyawan yang boleh klaim. Tidak dicentang semua = semua kategori boleh.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {EMP_CATS.map((o) => {
+              const on = f.allowed_employee_categories.includes(o.key);
+              return (
+                <label key={o.key} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm ${on ? "border-cimory-blue bg-cimory-blue/5 font-semibold" : "border-line"}`}>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => set("allowed_employee_categories", on ? f.allowed_employee_categories.filter((x) => x !== o.key) : [...f.allowed_employee_categories, o.key])}
+                  />
+                  {o.label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-4">
           <Field label="Urutan tampil" htmlFor="c-sort">
             <Input id="c-sort" type="number" min={0} value={f.sort_order} onChange={(x) => set("sort_order", Number(x.target.value) || 0)} />

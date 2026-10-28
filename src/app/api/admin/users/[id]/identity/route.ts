@@ -29,9 +29,9 @@ export const POST = route<{ id: string }>(async (req, ctx) => {
   const res = await sql.begin(async (tx) => {
     const [u] = await tx<{ full_name: string; nik: string | null }[]>`SELECT full_name, nik FROM users WHERE id = ${id} FOR UPDATE`;
     if (!u) throw new ApiError(404, "NOT_FOUND", "Pengguna tidak ditemukan.");
-    const hash = nikIdentityHash(emp.nik);
+    const hash = nikIdentityHash(emp.ident);
     try {
-      await tx`UPDATE users SET nik = ${emp.nik}, full_name = ${emp.name}, id_type = 'NIK', identity_hash = ${hash}, id_last4 = ${emp.nik.slice(-4)} WHERE id = ${id}`;
+      await tx`UPDATE users SET nik = ${emp.ident}, full_name = ${emp.name}, id_type = 'NIK', identity_hash = ${hash}, id_last4 = ${emp.ident.slice(-4)} WHERE id = ${id}`;
     } catch (err) {
       if (pgConstraint(err) === "users_nik_uq") throw new ApiError(409, "NIK_TAKEN", "NIK ini sudah terhubung ke akun lain.");
       throw err;
@@ -40,8 +40,8 @@ export const POST = route<{ id: string }>(async (req, ctx) => {
     if (d.applyToTickets) {
       try {
         const r = await tx`
-          UPDATE tickets SET holder_name = ${emp.name}, nik = ${emp.nik}, dept = ${emp.dept}, id_type = 'NIK',
-            id_last4 = ${emp.nik.slice(-4)}, identity_hash = ${hash}
+          UPDATE tickets SET holder_name = ${emp.name}, nik = ${emp.ident}, dept = ${emp.dept}, id_type = 'NIK',
+            id_last4 = ${emp.ident.slice(-4)}, identity_hash = ${hash}
           WHERE user_id = ${id} AND status = 'ACTIVE'`;
         ticketsUpdated = r.count;
       } catch (err) {
@@ -56,7 +56,7 @@ export const POST = route<{ id: string }>(async (req, ctx) => {
         entity: "user",
         entityId: id,
         before: { full_name: u.full_name, nik: u.nik },
-        after: { full_name: emp.name, nik: emp.nik, reason: d.reason, applied_to_tickets: ticketsUpdated },
+        after: { full_name: emp.name, nik: emp.ident, reason: d.reason, applied_to_tickets: ticketsUpdated },
         ip: clientIp(req),
       },
       tx,

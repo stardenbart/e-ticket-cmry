@@ -7,7 +7,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { NameField, NikField, PhoneField, checkBiodata } from "@/components/site/nik-fields";
 import { validatePhone } from "@/lib/employee-shared";
 
-type Linked = { nik: string; name: string; dept: string | null; category: "CMD" | "OS" | null; eligible: boolean };
+type Linked = { nik: string; name: string; dept: string | null; category: "CMD" | "OS" | "VIP" | null; eligible: boolean };
 
 /**
  * Profil karyawan: tampilkan data NIK yang tertaut, atau form menautkan NIK (akun lama / akun Google yang
@@ -51,8 +51,8 @@ export function ProfileForm({ linked, locked, next }: { linked: Linked | null; l
           </Alert>
         )}
         <dl className="grid gap-4 sm:grid-cols-2">
-          <Item label="NIK" value={<span className="font-mono">{linked.nik}</span>} />
-          <Item label="Kategori" value={linked.category === "CMD" ? "Karyawan CMD" : linked.category === "OS" ? "Karyawan OS" : "—"} />
+          <Item label={/^\d{16}$/.test(linked.nik) ? "NIK KTP" : "NIK"} value={<span className="font-mono">{linked.nik}</span>} />
+          <Item label="Kategori" value={linked.category === "CMD" ? "Karyawan CMD" : linked.category === "OS" ? "Karyawan OS" : linked.category === "VIP" ? "VIP" : "—"} />
           <Item label="Nama" value={linked.name} />
           <Item label="Departemen" value={linked.dept || "—"} />
         </dl>

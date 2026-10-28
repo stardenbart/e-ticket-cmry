@@ -343,7 +343,7 @@ function ActionModal({ action, onClose, onDone }: { action: NonNullable<Action>;
         {action.kind === "nik" && (
           <>
             <Alert tone="blue">Tautkan akun ke karyawan lain di Data Karyawan. Nama akun mengikuti data karyawan. Perubahan tercatat di audit log.</Alert>
-            <Field label="NIK karyawan atau NIK KTP" htmlFor="pa-nik" hint="04.xxxx (CMD), A1.xx.xxxx (OS), atau NIK KTP 16 digit.">
+            <Field label="NIK karyawan atau NIK KTP" htmlFor="pa-nik" hint="00–04.xxxx (CMD), A1.xx.xxxx (OS), NIK VIP, atau NIK KTP 16 digit.">
               <Input id="pa-nik" value={nik} onChange={(e) => setNik(e.target.value.toUpperCase().replace(/\s+/g, ""))} autoComplete="off" className="font-mono" />
             </Field>
             {r.tickets_active > 0 && (

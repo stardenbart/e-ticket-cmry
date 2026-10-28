@@ -1,6 +1,6 @@
 "use client";
 
-// Kandang "Grow your Cow, Grow your Country". Layar kandang (Barn) menampilkan sapi yang bergerak sendiri
+// Kandang "Grow your Cow, Grow your Farm, Grow your Money". Layar kandang (Barn) menampilkan sapi yang bergerak sendiri
 // sesuai kondisinya; setiap interaksi (beri makan, elus, bersihkan pup, obat, perah susu, aksesori) memicu
 // reaksi sapi di kandang. Di bawahnya: statistik, pesan "yang perlu dilakukan", dan tombol aksi besar.
 import Link from "next/link";
@@ -19,7 +19,7 @@ type Catalog = {
   outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
   milk: readonly { ml: number; grade: string; price: number }[];
   schedule: string[];
-  maxKg: number;
+  fullKg: number;
   maxStock: number;
 };
 type Milk = { ml: number; grade: string; price: number };
@@ -114,11 +114,9 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
     const stock = farm.inv[k as keyof typeof farm.inv];
     if (!stock && farm.coins < f.price) return say(`Stok ${f.name} habis dan Moo-coins kurang (${f.price}). Main games dulu!`);
     setFeedOpen(false);
-    const kg0 = farm.kg;
     const r = await run(`feed:${k}`, { type: "feed", feed: k });
     if (r) {
-      const gain = Math.round(Math.min(f.kg, catalog.maxKg - kg0) * 10) / 10;
-      barn.current?.feed(f.emoji, gain ? `+${gain} kg` : "Berat maksimal!");
+      barn.current?.feed(f.emoji, `+${f.kg} kg`);
       if (r.spent) barn.current?.float(`−${r.spent} ${COIN}`, "coin");
     }
   }
@@ -215,8 +213,8 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   const todoTone = { ok: "bg-emerald-50 text-emerald-800 ring-emerald-200", warn: "bg-[#fffbeb] text-[#78350f] ring-[#fde68a]", bad: "bg-rose-50 text-rose-800 ring-rose-200" }[todo.tone];
 
   const stageKey = farm.sprite.stage.key as StageKey;
-  const nx = stageKey === "dewasa" ? { kg: catalog.maxKg, label: "berat maksimal" } : NEXT_STAGE[stageKey];
-  const maxed = farm.kg >= catalog.maxKg;
+  const nx = stageKey === "dewasa" ? { kg: catalog.fullKg, label: "ukuran tubuh penuh" } : NEXT_STAGE[stageKey];
+  const maxed = stageKey === "dewasa" && farm.kg >= catalog.fullKg;
   const growth = Math.min(100, Math.max(0, ((farm.kg - STAGE_FROM[stageKey]) / (nx.kg - STAGE_FROM[stageKey])) * 100));
   const affColor = farm.hearts >= 4 ? "bg-rose-500" : farm.hearts >= 2 ? "bg-pink-400" : "bg-gray-400";
 
@@ -288,18 +286,26 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
               </span>
             </Tile>
             <Tile label="Susu terbaik" tone="amber">
-              {farm.bestMilk ? `${farm.bestMilk} ml` : "–"}
+              {farm.bestMilk ? (
+                <span className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/images/ternak/susu-${farm.bestMilk}.webp`} alt="" className="h-9 w-auto" onError={(e) => (e.currentTarget.style.display = "none")} />
+                  {farm.bestMilk} ml
+                </span>
+              ) : (
+                "–"
+              )}
             </Tile>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Bar label="Afeksi" right={`${farm.hearts} ♥`} pct={farm.affection} color={affColor} hint="Naik: makan tepat waktu, elus, bersih, main game." />
             <Bar
-              label={maxed ? "Berat maksimal tercapai! 🏆" : `Menuju ${nx.label}`}
-              right={`${farm.kg.toLocaleString("id-ID")} / ${nx.kg} kg`}
+              label={maxed ? "Ukuran tubuh penuh! Berat terus bisa naik 🏆" : `Menuju ${nx.label}`}
+              right={maxed ? `${farm.kg.toLocaleString("id-ID")} kg` : `${farm.kg.toLocaleString("id-ID")} / ${nx.kg} kg`}
               pct={growth}
               color={maxed ? "bg-amber-400" : "bg-sky-500"}
-              hint={stageKey === "dewasa" ? "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S." : `Pakan lebih bagus = tumbuh lebih cepat. Berat maksimal ${catalog.maxKg} kg.`}
+              hint={stageKey === "dewasa" ? "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S." : "Pakan lebih bagus = tumbuh lebih cepat. Tidak ada batas berat — makin rajin, makin berat."}
             />
           </div>
 
@@ -421,7 +427,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
                 className={`rounded-xl border p-3 text-left transition disabled:opacity-45 ${wearing ? "border-[#ff2e9f] bg-[#ff2e9f]/10" : "border-white/15 bg-[#07031a] enabled:hover:border-[#9d4dff]"} ${!owned && farm.coins < o.price ? "opacity-60" : ""}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/images/ternak/kostum/${k}-${farm.sprite.look}.webp`} alt="" loading="lazy" className="mx-auto mb-2 h-20 w-auto object-contain sm:h-24" />
+                <img src={`/images/ternak/kostum/${k}-${farm.sprite.stage.key}-sehat.webp`} alt="" loading="lazy" className="mx-auto mb-2 h-20 w-auto object-contain sm:h-24" />
                 <p className="font-bold leading-tight">{o.name}</p>
                 <p className="text-xs text-[#d9c2ff]">{owned ? (wearing ? "Sedang dipakai · ketuk untuk lepas" : "Dimiliki · ketuk untuk pakai") : `${COIN} ${o.price.toLocaleString("id-ID")} · +${o.aff} afeksi`}</p>
               </button>
@@ -514,12 +520,16 @@ function BigBtn({ color, title, hint, off, active, busy, pulse, onClick }: { col
   );
 }
 
+/** Tinggi gambar kemasan susu: makin besar level, makin tinggi kemasannya. */
+const MILK_H: Record<number, string> = { 125: "h-16", 250: "h-20", 750: "h-24", 950: "h-32" };
+
 function MilkReveal({ milk, onClose }: { milk: Milk; onClose: () => void }) {
   const s = milk.grade === "S";
   return (
     <button type="button" onClick={onClose} className="absolute inset-0 z-10 grid place-items-center rounded-2xl bg-black/35" aria-label="Tutup hasil perah">
       <div className={`mx-4 rounded-2xl px-6 py-4 text-center shadow-2xl ${s ? "bg-gradient-to-b from-amber-100 to-yellow-300 ring-4 ring-amber-400" : "bg-[#fff]"}`} style={{ animation: "ffMilk 4.2s ease-out both" }}>
-        <p className="text-5xl">🥛</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/images/ternak/susu-${milk.ml}.webp`} alt={`Susu ${milk.ml} ml`} className={`mx-auto w-auto drop-shadow-[0_6px_10px_rgba(0,0,0,.35)] ${MILK_H[milk.ml] ?? "h-24"}`} />
         <p className="mt-1 text-2xl font-black text-gray-900">Grade {milk.grade}</p>
         <p className="text-sm font-bold text-gray-700">
           {milk.ml} ml · +{milk.price} {COIN}

@@ -1,6 +1,6 @@
 "use client";
 
-// Input biodata karyawan: NIK (karyawan 04.xxxx / A1.xx.xxxx atau NIK KTP 16 digit), nama HURUF KAPITAL, nomor HP.
+// Input biodata karyawan: NIK (karyawan 00–04.xxxx / A1.xx.xxxx / NIK VIP atau NIK KTP 16 digit), nama HURUF KAPITAL, nomor HP.
 import { Field, Input, Select } from "@/components/ui";
 import { SHIRT_SIZES, apostropheToSpace, parseIdentity, validateName, validatePhone } from "@/lib/employee-shared";
 
@@ -10,7 +10,11 @@ export function NikField({ value, onChange, error, id = "nik" }: { value: string
     parsed?.ok && parsed.kind === "KTP"
       ? "NIK KTP"
       : parsed?.ok && parsed.kind === "NIK"
-        ? `NIK karyawan ${parsed.category === "CMD" ? "CMD" : "OS (outsourcing)"}`
+        ? parsed.category === "CMD"
+          ? "NIK karyawan CMD"
+          : parsed.category === "OS"
+            ? "NIK karyawan OS (outsourcing)"
+            : "NIK (VIP / lainnya)"
         : null;
   return (
     <Field
@@ -22,7 +26,7 @@ export function NikField({ value, onChange, error, id = "nik" }: { value: string
           <span className="text-ok">✓ Terbaca sebagai {detected}</span>
         ) : (
           <>
-            Cukup isi <b>salah satu</b>: Nomor Induk Karyawan (<b>04.xxxx</b> / <b>A1.xx.xxxx</b>) atau NIK KTP (<b>16 digit</b>).
+            Cukup isi <b>salah satu</b>: Nomor Induk Karyawan (mis. <b>04.xxxx</b> / <b>A1.xx.xxxx</b>) atau NIK KTP (<b>16 digit</b>).
           </>
         )
       }
@@ -36,7 +40,7 @@ export function NikField({ value, onChange, error, id = "nik" }: { value: string
         autoCapitalize="characters"
         spellCheck={false}
         inputMode="text"
-        maxLength={20}
+        maxLength={30}
         className="font-mono tracking-wider"
       />
     </Field>

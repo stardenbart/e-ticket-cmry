@@ -7,11 +7,12 @@ import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } 
 import { Modal, Stat, Td, Th, useToast } from "./kit";
 
 type Row = {
-  nik: string;
+  ident: string;
+  nik: string | null;
   nik_ktp: string | null;
   name: string;
   dept: string;
-  category: "CMD" | "OS";
+  category: "CMD" | "OS" | "VIP";
   user_id: string | null;
   user_email: string | null;
   user_phone: string | null;
@@ -30,6 +31,7 @@ type Stats = {
   total: number;
   cmd: number;
   os: number;
+  vip?: number;
   with_ktp: number;
   registered: number;
   belum_daftar: number;
@@ -98,9 +100,9 @@ export function Employees() {
   };
 
   async function remove(r: Row) {
-    if (!confirm(`Hapus ${r.name} (${r.nik}) dari daftar karyawan eligible?${r.user_id ? "\nAkunnya tetap ada tetapi tidak bisa memesan tiket." : ""}`)) return;
+    if (!confirm(`Hapus ${r.name} (${r.ident}) dari daftar karyawan eligible?${r.user_id ? "\nAkunnya tetap ada tetapi tidak bisa memesan tiket." : ""}`)) return;
     try {
-      await api(`/api/admin/employees/${encodeURIComponent(r.nik)}`, { method: "DELETE" });
+      await api(`/api/admin/employees/${encodeURIComponent(r.ident)}`, { method: "DELETE" });
       toast({ tone: "ok", text: "Karyawan dihapus." });
       load();
     } catch (e) {
@@ -151,7 +153,7 @@ export function Employees() {
         </Select>
         {s && (
           <p className="text-sm text-muted">
-            {fmtNumber(s.total)} karyawan · CMD {fmtNumber(s.cmd)} · OS {fmtNumber(s.os)} · NIK KTP terisi {fmtNumber(s.with_ktp)}
+            {fmtNumber(s.total)} karyawan · CMD {fmtNumber(s.cmd)} · OS {fmtNumber(s.os)} · VIP {fmtNumber(s.vip ?? 0)} · NIK KTP terisi {fmtNumber(s.with_ktp)}
           </p>
         )}
       </Card>
@@ -179,6 +181,7 @@ export function Employees() {
           <option value="">Semua kategori</option>
           <option value="CMD">CMD</option>
           <option value="OS">OS</option>
+          <option value="VIP">VIP</option>
         </Select>
         <Select value={filters.dept} onChange={(e) => set("dept", e.target.value)} aria-label="Departemen">
           <option value="">Semua dept</option>
@@ -221,9 +224,9 @@ export function Employees() {
               </tr>
             )}
             {data?.rows.map((r) => (
-              <tr key={r.nik} className="hover:bg-slate-50">
+              <tr key={r.ident} className="hover:bg-slate-50">
                 <Td className="whitespace-nowrap font-mono">
-                  {r.nik}
+                  {r.nik ?? "NIK —"}
                   <p className="text-xs text-muted">{r.nik_ktp ?? "KTP —"}</p>
                 </Td>
                 <Td className="font-semibold">{r.name}</Td>
@@ -341,7 +344,7 @@ function EditModal({ row, onClose, onSaved }: { row: Row | null; onClose: () => 
     setBusy(true);
     setErr(null);
     try {
-      if (row) await api(`/api/admin/employees/${encodeURIComponent(row.nik)}`, { method: "PUT", json: f });
+      if (row) await api(`/api/admin/employees/${encodeURIComponent(row.ident)}`, { method: "PUT", json: f });
       else await api("/api/admin/employees", { json: f });
       onSaved(row ? "Data karyawan diperbarui." : "Karyawan ditambahkan.");
     } catch (e) {
@@ -360,7 +363,7 @@ function EditModal({ row, onClose, onSaved }: { row: Row | null; onClose: () => 
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button onClick={save} disabled={busy || !f.nik || !f.name}>
+          <Button onClick={save} disabled={busy || (!f.nik && !f.nik_ktp) || !f.name}>
             {busy && <Spinner />} Simpan
           </Button>
         </>
@@ -368,25 +371,27 @@ function EditModal({ row, onClose, onSaved }: { row: Row | null; onClose: () => 
     >
       <div className="space-y-4">
         {err && <Alert tone="red">{err}</Alert>}
-        {row?.user_id && <Alert tone="blue">Karyawan ini sudah punya akun ({row.user_email}). Nama akun ikut diperbarui; NIK tidak bisa diganti.</Alert>}
-        <Field label="NIK" htmlFor="e-nik" hint="04.xxxx untuk CMD, A1.xx.xxxx untuk OS.">
-          <Input id="e-nik" value={f.nik} disabled={!!row?.user_id} onChange={(e) => setF({ ...f, nik: e.target.value.toUpperCase().replace(/\s+/g, "") })} className="font-mono" />
+        {row?.user_id && <Alert tone="blue">Karyawan ini sudah punya akun ({row.user_email}). Nama akun ikut diperbarui; bila NIK diubah, akun & tiketnya ikut pindah.</Alert>}
+        <p className="text-sm text-muted">Isi NIK karyawan atau NIK KTP — cukup salah satu (boleh keduanya).</p>
+        <Field label="NIK karyawan" htmlFor="e-nik" hint="00.xxxx–04.xxxx untuk CMD, A1.xx.xxxx untuk OS, VIP bebas. Boleh kosong bila NIK KTP diisi.">
+          <Input id="e-nik" value={f.nik ?? ""} onChange={(e) => setF({ ...f, nik: e.target.value.toUpperCase().replace(/\s+/g, "") })} className="font-mono" />
         </Field>
-        <Field label="NIK KTP" htmlFor="e-ktp" hint="16 digit (boleh kosong). Peserta bisa daftar/klaim memakai NIK ini.">
+        <Field label="NIK KTP" htmlFor="e-ktp" hint="16 digit. Boleh kosong bila NIK karyawan diisi. Peserta bisa daftar/klaim memakai NIK ini.">
           <Input id="e-ktp" value={f.nik_ktp} inputMode="numeric" maxLength={16} onChange={(e) => setF({ ...f, nik_ktp: e.target.value.replace(/\D/g, "") })} className="font-mono" />
         </Field>
         <Field label="Nama Pegawai (sesuai Kartu Karyawan)" htmlFor="e-name" hint="Disimpan dalam huruf kapital.">
           <Input id="e-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value.toUpperCase() })} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Dept" htmlFor="e-dept">
+          <Field label="Dept" htmlFor="e-dept" hint="Bebas diisi.">
             <Input id="e-dept" value={f.dept} onChange={(e) => setF({ ...f, dept: e.target.value })} />
           </Field>
-          <Field label="Kategori" htmlFor="e-cat" hint="Kosongkan = ikut format NIK.">
+          <Field label="Kategori" htmlFor="e-cat" hint="Otomatis hanya untuk NIK CMD/OS.">
             <Select id="e-cat" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
               <option value="">Otomatis dari NIK</option>
               <option value="CMD">CMD</option>
               <option value="OS">OS</option>
+              <option value="VIP">VIP</option>
             </Select>
           </Field>
         </div>

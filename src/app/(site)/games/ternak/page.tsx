@@ -15,7 +15,7 @@ export default async function TernakPage() {
       <Link href="/games" className="text-sm font-semibold text-[#19e6ff] hover:underline">
         ← Semua game
       </Link>
-      <h1 className="mv-title mb-1 mt-1 text-2xl sm:text-3xl">Grow your Cow, Grow your Country</h1>
+      <h1 className="mv-title mb-1 mt-1 text-2xl sm:text-3xl">Grow your Cow, Grow your Farm, Grow your Money</h1>
       <p className="mb-4 text-sm text-[#dbe4ff]">Rawat sapimu dengan Moo-coins hasil main games.</p>
       <FarmApp initial={farm} catalog={CATALOG} ended={ended} notStarted={notStarted} />
     </div>

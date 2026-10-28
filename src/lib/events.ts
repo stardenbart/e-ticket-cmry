@@ -50,7 +50,21 @@ export type CategoryRow = {
   /** Kategori prasyarat: kategori ini baru terbuka setelah kuota prasyarat habis. */
   opens_after_category_id: string | null;
   unlocked_at: Date | null;
+  /** Hanya kategori karyawan ini yang boleh klaim (CMD / OS / VIP). Kosong = semua. */
+  allowed_employee_categories: string[];
 };
+
+/** Boleh klaim kategori tiket ini? `allowed` kosong = semua kategori karyawan boleh. */
+export function categoryAllows(allowed: readonly string[] | null | undefined, employeeCategory: string | null | undefined) {
+  return !allowed?.length || (!!employeeCategory && allowed.includes(employeeCategory));
+}
+
+/** "Khusus CMD & VIP" — label pembatasan kategori karyawan (null bila tidak dibatasi). */
+export function allowedLabel(allowed: readonly string[] | null | undefined) {
+  if (!allowed?.length) return null;
+  const order = ["CMD", "OS", "VIP"].filter((x) => allowed.includes(x));
+  return `Khusus ${order.length > 1 ? `${order.slice(0, -1).join(", ")} & ${order.at(-1)}` : order[0]}`;
+}
 
 /** Status kategori untuk UI. Sisa kuota hanya informasi; penentu klaim tetap transaksi DB. */
 export type CategoryStatus = "LOCKED" | "UPCOMING" | "OPEN" | "SOLD_OUT" | "CLOSED";

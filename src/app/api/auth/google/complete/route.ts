@@ -38,7 +38,7 @@ export const POST = route(async (req) => {
   try {
     const [u] = await sql<{ id: string }[]>`
       INSERT INTO users (email, password_hash, full_name, nik, phone, id_type, identity_hash, id_last4, google_sub, terms_accepted_at, email_verified_at)
-      VALUES (${pending.email}, NULL, ${emp.name}, ${emp.nik}, ${ph.phone}, 'NIK', ${nikIdentityHash(emp.nik)}, ${emp.nik.slice(-4)}, ${pending.sub}, now(), now())
+      VALUES (${pending.email}, NULL, ${emp.name}, ${emp.ident}, ${ph.phone}, 'NIK', ${nikIdentityHash(emp.ident)}, ${emp.ident.slice(-4)}, ${pending.sub}, now(), now())
       RETURNING id`;
     userId = u.id;
   } catch (e) {

@@ -4,14 +4,17 @@ import { Readable } from "node:stream";
 import { sql, type Tx } from "../db";
 import { audit } from "../audit";
 import { ApiError } from "../http";
-import { apostropheToSpace, nameKey, nikCategory, type EmployeeCategory } from "../employee-shared";
+import { EMPLOYEE_CATEGORIES, NIK_PATTERNS, VIP_NIK_PATTERN, apostropheToSpace, nameKey, nikCategory, type EmployeeCategory } from "../employee-shared";
+import { nikIdentityHash } from "../employees";
 
 /** Status karyawan untuk satu event: belum tautkan akun → belum klaim → belum check-in → sudah check-in. */
 export type EmployeeAccountStatus = "BELUM_DAFTAR" | "BELUM_KLAIM" | "BELUM_CHECKIN" | "SUDAH_CHECKIN";
 export const EMPLOYEE_STATUSES: EmployeeAccountStatus[] = ["BELUM_DAFTAR", "BELUM_KLAIM", "BELUM_CHECKIN", "SUDAH_CHECKIN"];
 
 export type EmployeeRow = {
-  nik: string;
+  /** kunci karyawan = NIK karyawan, atau NIK KTP bila NIK karyawan kosong */
+  ident: string;
+  nik: string | null;
   nik_ktp: string | null;
   name: string;
   dept: string;
@@ -47,7 +50,7 @@ function filterSql(f: EmployeeFilter) {
   return sql`
     WHERE TRUE
       ${like ? sql`AND (e.nik ILIKE ${like} OR e.nik_ktp ILIKE ${like} OR e.name ILIKE ${like} OR e.dept ILIKE ${like} OR u.email ILIKE ${like} OR u.phone ILIKE ${like})` : sql``}
-      ${f.category === "CMD" || f.category === "OS" ? sql`AND e.category = ${f.category}` : sql``}
+      ${EMPLOYEE_CATEGORIES.includes(f.category as EmployeeCategory) ? sql`AND e.category = ${f.category!}` : sql``}
       ${f.dept ? sql`AND e.dept = ${f.dept}` : sql``}
       ${EMPLOYEE_STATUSES.includes(f.status as EmployeeAccountStatus) ? sql`AND ${statusExpr()} = ${f.status!}` : sql``}`;
 }
@@ -55,18 +58,18 @@ function filterSql(f: EmployeeFilter) {
 /** Tiket karyawan di event terpilih (tanpa event: tiket terbaru di event mana pun). */
 const baseFrom = (eventId?: string | null) => sql`
   FROM employees e
-  LEFT JOIN users u ON u.nik = e.nik
+  LEFT JOIN users u ON u.nik = e.ident
   LEFT JOIN LATERAL (
     SELECT t.id, t.status, t.shirt_size, t.issued_at, t.checked_in_at, c.name AS category_name
     FROM tickets t JOIN ticket_categories c ON c.id = t.category_id
-    WHERE t.nik = e.nik AND t.status IN ('ACTIVE','CHECKED_IN')
+    WHERE t.nik = e.ident AND t.status IN ('ACTIVE','CHECKED_IN')
       ${eventId ? sql`AND t.event_id = ${eventId}` : sql``}
     ORDER BY t.issued_at DESC LIMIT 1
   ) t ON TRUE`;
 
 export async function queryEmployees(f: EmployeeFilter) {
   const rows = await sql<EmployeeRow[]>`
-    SELECT e.nik, e.nik_ktp, e.name, e.dept, e.category, e.updated_at,
+    SELECT e.ident, e.nik, e.nik_ktp, e.name, e.dept, e.category, e.updated_at,
            u.id AS user_id, u.email AS user_email, u.phone AS user_phone, u.created_at AS user_registered_at, (u.google_sub IS NOT NULL) AS user_google,
            t.id AS ticket_id, t.status AS ticket_status, t.category_name AS ticket_category, t.shirt_size,
            t.issued_at AS ticket_issued_at, t.checked_in_at,
@@ -82,11 +85,12 @@ export async function queryEmployees(f: EmployeeFilter) {
 /** Ringkasan per event: jumlah karyawan di tiap status (untuk kartu statistik & tombol filter cepat). */
 export async function employeeStats(eventId?: string | null) {
   const [s] = await sql<
-    { total: number; cmd: number; os: number; with_ktp: number; registered: number; belum_daftar: number; belum_klaim: number; belum_checkin: number; sudah_checkin: number }[]
+    { total: number; cmd: number; os: number; vip: number; with_ktp: number; registered: number; belum_daftar: number; belum_klaim: number; belum_checkin: number; sudah_checkin: number }[]
   >`
     SELECT count(*)::int AS total,
            count(*) FILTER (WHERE e.category = 'CMD')::int AS cmd,
            count(*) FILTER (WHERE e.category = 'OS')::int AS os,
+           count(*) FILTER (WHERE e.category = 'VIP')::int AS vip,
            count(e.nik_ktp)::int AS with_ktp,
            count(u.id)::int AS registered,
            count(*) FILTER (WHERE ${statusExpr()} = 'BELUM_DAFTAR')::int AS belum_daftar,
@@ -104,38 +108,68 @@ export async function employeeEvents() {
     SELECT id, name, status FROM events ORDER BY (status = 'DRAFT'), start_at DESC`;
 }
 
-/** NIK KTP harus unik antar-karyawan. */
-export async function assertKtpFree(ktp: string | null, ownNik: string) {
-  if (!ktp) return;
-  const [other] = await sql<{ nik: string }[]>`SELECT nik FROM employees WHERE nik_ktp = ${ktp} AND nik <> ${ownNik}`;
-  if (other) throw new ApiError(409, "DUPLICATE_KTP", `NIK KTP ini sudah dipakai karyawan ${other.nik}.`);
+/** NIK karyawan & NIK KTP harus unik antar-karyawan. `own` = kunci karyawan yang sedang diubah (null = karyawan baru). */
+export async function assertIdentityFree(v: Pick<EmployeeInput, "nik" | "nik_ktp">, own: string | null) {
+  if (v.nik) {
+    const [other] = await sql<{ name: string }[]>`SELECT name FROM employees WHERE (nik = ${v.nik} OR nik_ktp = ${v.nik}) AND ident IS DISTINCT FROM ${own}`;
+    if (other) throw new ApiError(409, "DUPLICATE", `NIK ${v.nik} sudah dipakai karyawan ${other.name}.`);
+  }
+  if (v.nik_ktp) {
+    const [other] = await sql<{ name: string }[]>`SELECT name FROM employees WHERE (nik_ktp = ${v.nik_ktp} OR nik = ${v.nik_ktp}) AND ident IS DISTINCT FROM ${own}`;
+    if (other) throw new ApiError(409, "DUPLICATE_KTP", `NIK KTP ini sudah dipakai karyawan ${other.name}.`);
+  }
+}
+
+/** Kunci karyawan: NIK karyawan bila ada, kalau tidak NIK KTP. */
+export const identOf = (v: Pick<EmployeeInput, "nik" | "nik_ktp">) => (v.nik ?? v.nik_ktp)!;
+
+/** Kunci karyawan berubah (mis. karyawan yang tadinya hanya punya NIK KTP kini diisi NIK karyawan) → akun & tiketnya ikut. */
+async function moveIdent(tx: Tx | typeof sql, from: string, to: string) {
+  if (from === to) return;
+  const hash = nikIdentityHash(to);
+  await tx`UPDATE users SET nik = ${to}, identity_hash = ${hash}, id_last4 = ${to.slice(-4)} WHERE nik = ${from}`;
+  await tx`UPDATE tickets SET nik = ${to}, identity_hash = ${hash}, id_last4 = ${to.slice(-4)} WHERE nik = ${from}`;
 }
 
 // ---------------------------------------------------------------------------
 // Validasi satu baris (dipakai impor, tambah, dan edit)
 // ---------------------------------------------------------------------------
-/** nik_ktp: null = kosong. Saat impor, sel kosong tidak menghapus NIK KTP yang sudah tersimpan. */
-export type EmployeeInput = { nik: string; nik_ktp: string | null; name: string; dept: string; category: EmployeeCategory };
+/**
+ * NIK karyawan & NIK KTP boleh kosong (null), tapi minimal salah satu terisi.
+ * Saat impor, sel NIK KTP kosong tidak menghapus NIK KTP yang sudah tersimpan.
+ */
+export type EmployeeInput = { nik: string | null; nik_ktp: string | null; name: string; dept: string; category: EmployeeCategory };
 
 export function normalizeEmployee(raw: { nik: unknown; nik_ktp?: unknown; name: unknown; dept: unknown; category: unknown }): { ok: true; value: EmployeeInput } | { ok: false; errors: string[] } {
   const errors: string[] = [];
-  const nik = normalizeNikCell(raw.nik);
+  const nik = normalizeNikCell(raw.nik) || null;
   const ktp = normalizeKtpCell(raw.nik_ktp);
   if (!ktp.ok) errors.push(ktp.error);
   const name = apostropheToSpace(String(raw.name ?? "")).replace(/\s+/g, " ").trim().toUpperCase();
-  const dept = String(raw.dept ?? "").replace(/\s+/g, " ").trim();
+  // Dept bebas sesuai isian (tidak ada daftar baku).
+  const dept = String(raw.dept ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
   const catRaw = String(raw.category ?? "").trim().toUpperCase();
-  const fromNik = nikCategory(nik);
-  if (!nik) errors.push("NIK kosong");
-  else if (!fromNik) errors.push(`NIK "${nik}" tidak sesuai format 04.xxxx (CMD) / A1.xx.xxxx (OS)`);
+  if (!nik && ktp.ok && !ktp.value) errors.push("NIK karyawan atau NIK KTP wajib diisi (cukup salah satu)");
   if (!name) errors.push("Nama kosong");
   else if (name.length > 150) errors.push("Nama terlalu panjang");
   else if (!/^[A-Z0-9 .,'\-]+$/.test(name)) errors.push("Nama mengandung karakter tidak valid");
   let category: EmployeeCategory | null = null;
-  if (!catRaw) category = fromNik;
-  else if (catRaw === "CMD" || catRaw === "OS") category = catRaw;
-  else errors.push(`Kategori "${catRaw}" harus CMD atau OS`);
-  if (category && fromNik && category !== fromNik) errors.push(`Kategori ${category} tidak cocok dengan format NIK (${fromNik})`);
+  if (catRaw) {
+    if (EMPLOYEE_CATEGORIES.includes(catRaw as EmployeeCategory)) category = catRaw as EmployeeCategory;
+    else errors.push(`Kategori "${catRaw}" harus CMD, OS, atau VIP`);
+  } else if (nik) {
+    category = nikCategory(nik);
+    if (!category) errors.push(`NIK "${nik}" tidak sesuai format 00–04.xxxx (CMD) / A1.xx.xxxx (OS). Untuk tamu VIP, isi Kategori dengan VIP`);
+  } else errors.push("Kategori wajib diisi (CMD / OS / VIP) bila NIK karyawan kosong");
+  if (nik && category) {
+    if (category === "VIP") {
+      if (/^\d{16}$/.test(nik)) errors.push("Nomor 16 digit adalah NIK KTP — isi di kolom NIK KTP");
+      else if (!VIP_NIK_PATTERN.test(nik)) errors.push(`NIK VIP "${nik}" hanya boleh huruf/angka, titik, garis miring, atau tanda hubung (maks. 30 karakter)`);
+    } else if (!NIK_PATTERNS[category].test(nik)) {
+      const fromNik = nikCategory(nik);
+      errors.push(fromNik ? `Kategori ${category} tidak cocok dengan format NIK (${fromNik})` : `NIK "${nik}" tidak sesuai format ${category === "CMD" ? "00–04.xxxx (CMD)" : "A1.xx.xxxx (OS)"}`);
+    }
+  }
   if (errors.length || !category) return { ok: false, errors: errors.length ? errors : ["Kategori tidak valid"] };
   return { ok: true, value: { nik, nik_ktp: ktp.ok ? ktp.value : null, name, dept, category } };
 }
@@ -156,11 +190,11 @@ function normalizeKtpCell(v: unknown): { ok: true; value: string | null } | { ok
 }
 
 /**
- * NIK dari sel Excel. Bila Excel mengubah "04.0018" jadi angka 4.0018, kembalikan dengan menambah "0" di depan.
+ * NIK dari sel Excel. Bila Excel mengubah "04.0018" jadi angka 4.0018 (atau 01.0018 jadi 1.0018), kembalikan dengan menambah "0" di depan.
  * (Nol di akhir yang sudah dibuang Excel, mis. 04.0010 → 4.001, tidak bisa ditebak — format kolom NIK sebagai Teks.)
  */
 function normalizeNikCell(v: unknown): string {
-  if (typeof v === "number" && v >= 4 && v < 5) return `0${String(v)}`;
+  if (typeof v === "number" && v >= 0 && v < 5) return `0${String(v)}`;
   if (v && typeof v === "object" && "text" in (v as Record<string, unknown>)) v = (v as { text: unknown }).text;
   if (v && typeof v === "object" && "result" in (v as Record<string, unknown>)) v = (v as { result: unknown }).result;
   return String(v ?? "").toUpperCase().replace(/\s+/g, "");
@@ -182,6 +216,8 @@ export type ImportPreview = {
   errors: { row: number; nik: string; messages: string[] }[];
   stats: { total: number; valid: number; invalid: number; inserts: number; updates: number; unchanged: number };
 };
+
+const label = (v: Pick<EmployeeInput, "nik" | "nik_ktp">) => v.nik ?? v.nik_ktp ?? "";
 
 export async function parseEmployeeFile(buf: Buffer, filename: string): Promise<ImportPreview> {
   const wb = new ExcelJS.Workbook();
@@ -210,12 +246,12 @@ export async function parseEmployeeFile(buf: Buffer, filename: string): Promise<
         if (!found[key] && aliases.includes(h)) found[key] = col;
       }
     });
-    if (found.nik && found.name) {
+    if ((found.nik || found.nik_ktp) && found.name) {
       headerRow = r;
       Object.assign(cols, found);
     }
   }
-  if (!headerRow) throw new Error('Header tidak ditemukan. Baris judul harus berisi kolom "NIK" dan "Nama Pegawai" (lihat template).');
+  if (!headerRow) throw new Error('Header tidak ditemukan. Baris judul harus berisi kolom "NIK" (atau "NIK KTP") dan "Nama Pegawai" (lihat template).');
 
   const rows: EmployeeInput[] = [];
   const errors: ImportPreview["errors"] = [];
@@ -228,52 +264,62 @@ export async function parseEmployeeFile(buf: Buffer, filename: string): Promise<
     if ([raw.nik, raw.nik_ktp, raw.name, raw.dept, raw.category].every((v) => v == null || String(v).trim() === "")) continue;
     const n = normalizeEmployee({ ...raw, name: textOf(raw.name), dept: textOf(raw.dept), category: textOf(raw.category) });
     if (!n.ok) {
-      errors.push({ row: r, nik: normalizeNikCell(raw.nik), messages: n.errors });
+      errors.push({ row: r, nik: normalizeNikCell(raw.nik) || normalizeNikCell(raw.nik_ktp), messages: n.errors });
       continue;
     }
-    const dup = seen.get(n.value.nik);
-    if (dup) {
-      errors.push({ row: r, nik: n.value.nik, messages: [`NIK duplikat dengan baris ${dup}`] });
-      continue;
+    if (n.value.nik) {
+      const dup = seen.get(n.value.nik);
+      if (dup) {
+        errors.push({ row: r, nik: label(n.value), messages: [`NIK duplikat dengan baris ${dup}`] });
+        continue;
+      }
     }
     if (n.value.nik_ktp) {
       const dupKtp = seenKtp.get(n.value.nik_ktp);
       if (dupKtp) {
-        errors.push({ row: r, nik: n.value.nik, messages: [`NIK KTP duplikat dengan baris ${dupKtp}`] });
+        errors.push({ row: r, nik: label(n.value), messages: [`NIK KTP duplikat dengan baris ${dupKtp}`] });
         continue;
       }
       seenKtp.set(n.value.nik_ktp, r);
     }
-    seen.set(n.value.nik, r);
+    if (n.value.nik) seen.set(n.value.nik, r);
     rows.push(n.value);
-  }
-  // NIK KTP yang sudah dipakai karyawan LAIN di database.
-  const ktps = rows.filter((x) => x.nik_ktp).map((x) => x.nik_ktp!);
-  if (ktps.length) {
-    const taken = await sql<{ nik: string; nik_ktp: string }[]>`SELECT nik, nik_ktp FROM employees WHERE nik_ktp IN ${sql(ktps)}`;
-    const owner = new Map(taken.map((t) => [t.nik_ktp, t.nik]));
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const x = rows[i];
-      const o = x.nik_ktp ? owner.get(x.nik_ktp) : undefined;
-      if (o && o !== x.nik) {
-        errors.push({ row: seen.get(x.nik) ?? 0, nik: x.nik, messages: [`NIK KTP sudah dipakai karyawan ${o}`] });
-        rows.splice(i, 1);
-      }
-    }
   }
   if (rows.length + errors.length > 20000) throw new Error("Maksimal 20.000 baris per impor.");
 
-  const existing = rows.length
-    ? await sql<{ nik: string; nik_ktp: string | null; name: string; dept: string; category: string }[]>`
-        SELECT nik, nik_ktp, name, dept, category FROM employees WHERE nik IN ${sql(rows.map((x) => x.nik))}`
-    : [];
-  const byNik = new Map(existing.map((e) => [e.nik, e]));
+  // Cocokkan dengan database: lewat NIK karyawan, atau lewat NIK KTP (karyawan yang tadinya hanya punya NIK KTP).
+  const niks = rows.filter((x) => x.nik).map((x) => x.nik!);
+  const ktps = rows.filter((x) => x.nik_ktp).map((x) => x.nik_ktp!);
+  const existing =
+    niks.length || ktps.length
+      ? await sql<{ ident: string; nik: string | null; nik_ktp: string | null; name: string; dept: string; category: string }[]>`
+          SELECT ident, nik, nik_ktp, name, dept, category FROM employees
+          WHERE ${niks.length ? sql`nik IN ${sql(niks)}` : sql`FALSE`} OR ${ktps.length ? sql`nik_ktp IN ${sql(ktps)}` : sql`FALSE`}`
+      : [];
+  const byNik = new Map(existing.filter((e) => e.nik).map((e) => [e.nik!, e]));
+  const byKtp = new Map(existing.filter((e) => e.nik_ktp).map((e) => [e.nik_ktp!, e]));
+  const rowOf = (x: EmployeeInput) => (x.nik ? seen.get(x.nik) : x.nik_ktp ? seenKtp.get(x.nik_ktp) : 0) ?? 0;
+  const match = new Map<EmployeeInput, (typeof existing)[number]>();
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const x = rows[i];
+    const a = x.nik ? byNik.get(x.nik) : undefined;
+    const b = x.nik_ktp ? byKtp.get(x.nik_ktp) : undefined;
+    // NIK KTP milik karyawan lain (yang NIK karyawannya berbeda) → tolak.
+    if (b && b !== a && (a || (b.nik && b.nik !== x.nik))) {
+      errors.push({ row: rowOf(x), nik: label(x), messages: [`NIK KTP sudah dipakai karyawan ${b.name}`] });
+      rows.splice(i, 1);
+      continue;
+    }
+    const e = a ?? b;
+    if (e) match.set(x, e);
+  }
   let inserts = 0;
   let updates = 0;
   let unchanged = 0;
   for (const x of rows) {
-    const e = byNik.get(x.nik);
+    const e = match.get(x);
     if (!e) inserts++;
+    else if (identOf(x) !== e.ident) updates++;
     else if (e.name !== x.name || e.dept !== x.dept || e.category !== x.category || (x.nik_ktp && x.nik_ktp !== e.nik_ktp)) updates++;
     else unchanged++;
   }
@@ -296,11 +342,22 @@ function textOf(v: unknown): string {
 export async function commitEmployeeImport(rows: EmployeeInput[], opts: { actorId: string; replace: boolean; ip?: string; filename?: string }) {
   return sql.begin(async (tx) => {
     let upserted = 0;
+    // Karyawan yang tadinya hanya punya NIK KTP dan kini diisi NIK karyawan: isi NIK-nya dulu (akun & tiket ikut).
+    const lift = rows.filter((r) => r.nik && r.nik_ktp);
+    if (lift.length) {
+      const old = await tx<{ ident: string; nik_ktp: string }[]>`
+        SELECT ident, nik_ktp FROM employees WHERE nik IS NULL AND nik_ktp IN ${tx(lift.map((r) => r.nik_ktp!))}`;
+      for (const o of old) {
+        const r = lift.find((x) => x.nik_ktp === o.nik_ktp)!;
+        await tx`UPDATE employees SET nik = ${r.nik} WHERE ident = ${o.ident}`;
+        await moveIdent(tx, o.ident, r.nik!);
+      }
+    }
     for (let i = 0; i < rows.length; i += 500) {
       const chunk = rows.slice(i, i + 500).map((r) => ({ ...r, name_key: nameKey(r.name), updated_by: opts.actorId }));
       const res = await tx`
         INSERT INTO employees ${tx(chunk, "nik", "nik_ktp", "name", "name_key", "dept", "category", "updated_by")}
-        ON CONFLICT (nik) DO UPDATE SET name = EXCLUDED.name, name_key = EXCLUDED.name_key, dept = EXCLUDED.dept,
+        ON CONFLICT (ident) DO UPDATE SET name = EXCLUDED.name, name_key = EXCLUDED.name_key, dept = EXCLUDED.dept,
           category = EXCLUDED.category, updated_by = EXCLUDED.updated_by,
           nik_ktp = COALESCE(EXCLUDED.nik_ktp, employees.nik_ktp)
         WHERE (employees.name, employees.dept, employees.category, employees.nik_ktp)
@@ -310,16 +367,16 @@ export async function commitEmployeeImport(rows: EmployeeInput[], opts: { actorI
     let removed = 0;
     let kept = 0;
     if (opts.replace) {
-      const niks = rows.map((r) => r.nik);
-      const keep = await tx<{ nik: string }[]>`
-        SELECT e.nik FROM employees e
-        WHERE ${niks.length ? tx`e.nik NOT IN ${tx(niks)}` : tx`TRUE`}
-          AND EXISTS (SELECT 1 FROM tickets t WHERE t.nik = e.nik AND t.status IN ('ACTIVE','CHECKED_IN'))`;
+      const idents = rows.map(identOf);
+      const keep = await tx<{ ident: string }[]>`
+        SELECT e.ident FROM employees e
+        WHERE ${idents.length ? tx`e.ident NOT IN ${tx(idents)}` : tx`TRUE`}
+          AND EXISTS (SELECT 1 FROM tickets t WHERE t.nik = e.ident AND t.status IN ('ACTIVE','CHECKED_IN'))`;
       kept = keep.length;
       const del = await tx`
         DELETE FROM employees e
-        WHERE ${niks.length ? tx`e.nik NOT IN ${tx(niks)}` : tx`TRUE`}
-          AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.nik = e.nik AND t.status IN ('ACTIVE','CHECKED_IN'))`;
+        WHERE ${idents.length ? tx`e.ident NOT IN ${tx(idents)}` : tx`TRUE`}
+          AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.nik = e.ident AND t.status IN ('ACTIVE','CHECKED_IN'))`;
       removed = del.count;
     }
     await audit(
@@ -330,22 +387,31 @@ export async function commitEmployeeImport(rows: EmployeeInput[], opts: { actorI
   });
 }
 
-export async function saveEmployee(v: EmployeeInput, opts: { actorId: string; originalNik?: string; ip?: string }, tx: Tx | typeof sql = sql) {
-  const before = opts.originalNik ? (await tx`SELECT nik, nik_ktp, name, dept, category FROM employees WHERE nik = ${opts.originalNik}`)[0] : null;
-  if (opts.originalNik && !before) return { notFound: true as const };
-  if (opts.originalNik && opts.originalNik !== v.nik) {
-    // Ganti NIK hanya bila NIK lama belum dipakai akun.
-    const [linked] = await tx`SELECT 1 FROM users WHERE nik = ${opts.originalNik}`;
-    if (linked) return { error: "NIK ini sudah tertaut ke akun; NIK tidak bisa diganti. Hapus/ubah tautan akun dulu." };
-    await tx`DELETE FROM employees WHERE nik = ${opts.originalNik}`;
+/** Tambah / ubah satu karyawan. `original` = kunci karyawan yang diubah (ident). */
+export async function saveEmployee(v: EmployeeInput, opts: { actorId: string; original?: string; ip?: string }, tx: Tx | typeof sql = sql) {
+  const ident = identOf(v);
+  if (opts.original) {
+    const [before] = await tx`SELECT ident, nik, nik_ktp, name, dept, category FROM employees WHERE ident = ${opts.original}`;
+    if (!before) return { notFound: true as const };
+    if (opts.original !== ident) {
+      // Kunci berubah (NIK diganti / NIK karyawan baru diisi): akun & tiket yang tertaut ikut pindah — kecuali sudah ada akun lain di kunci baru.
+      const [clash] = await tx`SELECT 1 FROM users WHERE nik = ${ident}`;
+      const [linked] = await tx`SELECT 1 FROM users WHERE nik = ${opts.original}`;
+      if (clash && linked) return { error: "NIK baru sudah tertaut ke akun lain." };
+    }
+    await tx`
+      UPDATE employees SET nik = ${v.nik}, nik_ktp = ${v.nik_ktp}, name = ${v.name}, name_key = ${nameKey(v.name)}, dept = ${v.dept},
+        category = ${v.category}, updated_by = ${opts.actorId}
+      WHERE ident = ${opts.original}`;
+    await moveIdent(tx, opts.original, ident);
+    await audit({ actorId: opts.actorId, action: "employee.update", entity: "employee", entityId: ident, before, after: v, ip: opts.ip }, tx);
+    return { ok: true as const, ident };
   }
   await tx`
     INSERT INTO employees (nik, nik_ktp, name, name_key, dept, category, updated_by)
-    VALUES (${v.nik}, ${v.nik_ktp}, ${v.name}, ${nameKey(v.name)}, ${v.dept}, ${v.category}, ${opts.actorId})
-    ON CONFLICT (nik) DO UPDATE SET nik_ktp = EXCLUDED.nik_ktp, name = EXCLUDED.name, name_key = EXCLUDED.name_key, dept = EXCLUDED.dept,
-      category = EXCLUDED.category, updated_by = EXCLUDED.updated_by`;
-  await audit({ actorId: opts.actorId, action: opts.originalNik ? "employee.update" : "employee.create", entity: "employee", entityId: v.nik, before, after: v, ip: opts.ip }, tx);
-  return { ok: true as const };
+    VALUES (${v.nik}, ${v.nik_ktp}, ${v.name}, ${nameKey(v.name)}, ${v.dept}, ${v.category}, ${opts.actorId})`;
+  await audit({ actorId: opts.actorId, action: "employee.create", entity: "employee", entityId: ident, after: v, ip: opts.ip }, tx);
+  return { ok: true as const, ident };
 }
 
 // ---------------------------------------------------------------------------
@@ -397,7 +463,7 @@ export async function exportEmployeesXlsx(rows: EmployeeRow[]) {
   const d = (x: Date | null) => (x ? new Date(x) : null);
   for (const r of rows) {
     ws.addRow({
-      nik: r.nik,
+      nik: r.nik ?? "",
       nik_ktp: r.nik_ktp ?? "",
       name: r.name,
       dept: r.dept,
@@ -426,15 +492,17 @@ export async function templateXlsx() {
   styleHeader(ws);
   ws.addRow({ nik: "04.12345", nik_ktp: "3201010101900001", name: "MUHAMMAD RIZKI PRATAMA", dept: "Production", category: "CMD" });
   ws.addRow({ nik: "A1.23.4567", nik_ktp: "3271015505950002", name: "SITI NURHALIZA", dept: "Warehouse", category: "OS" });
+  ws.addRow({ nik: "", nik_ktp: "3174012208800003", name: "BUDI SANTOSO", dept: "Tamu Direksi", category: "VIP" });
   const help = wb.addWorksheet("Petunjuk");
   help.getColumn(1).width = 110;
   [
-    "Isi sheet \"Data Karyawan\" mulai baris 2 (hapus 2 baris contoh). Kolom wajib: NIK, Nama Pegawai, Dept, Kategori. NIK KTP disarankan (boleh kosong).",
-    "NIK karyawan CMD: 04.xxxx (contoh 04.0018 atau 04.12345). NIK karyawan OS: A1.xx.xxxx (contoh A1.23.4567). x = angka, jumlah digit boleh berbeda.",
+    "Isi sheet \"Data Karyawan\" mulai baris 2 (hapus 3 baris contoh). Kolom wajib: Nama Pegawai, Kategori, dan NIK atau NIK KTP (cukup salah satu, boleh keduanya).",
+    "NIK karyawan CMD: 00.xxxx sampai 04.xxxx (contoh 01.0018 atau 04.12345). NIK karyawan OS: A1.xx.xxxx (contoh A1.23.4567). x = angka, jumlah digit boleh berbeda.",
+    "Kategori VIP: NIK boleh format apa saja atau dikosongkan (cukup NIK KTP). Dept diisi bebas sesuai kebutuhan.",
     "Kolom NIK dan NIK KTP sudah berformat Teks — jangan diubah ke angka, agar \"04.\" tidak hilang dan 16 digit KTP tidak terpotong (Excel hanya menyimpan 15 digit angka).",
     "NIK KTP: 16 digit angka. Peserta boleh daftar & klaim memakai NIK karyawan ATAU NIK KTP. Sel NIK KTP yang kosong saat impor tidak menghapus NIK KTP yang sudah tersimpan.",
     "Nama Pegawai: nama lengkap sesuai Kartu Karyawan. Disimpan dalam HURUF KAPITAL; peserta harus mengetik nama yang sama saat daftar & pemesanan.",
-    "Kategori: CMD atau OS (boleh dikosongkan — akan diisi otomatis dari format NIK).",
+    "Kategori: CMD, OS, atau VIP. Untuk CMD/OS boleh dikosongkan bila NIK diisi — diisi otomatis dari format NIK.",
     "File hasil Ekspor dari menu Data Karyawan juga bisa diimpor ulang; kolom selain 5 kolom di atas diabaikan.",
   ].forEach((t) => help.addRow([t]));
   return Buffer.from(await wb.xlsx.writeBuffer());

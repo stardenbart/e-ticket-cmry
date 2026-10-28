@@ -38,7 +38,7 @@ export default async function GamesPage() {
   };
   return (
     <div className="mx-auto max-w-5xl px-4 pb-16 sm:pt-4">
-      <PageHero title="Mooniverse Games" subtitle="Grow your Cow, Grow your Country — kumpulkan poin, tukar jadi Moo-coins, rawat sapimu!" />
+      <PageHero title="Mooniverse Games" subtitle="Grow your Cow, Grow your Farm, Grow your Money — kumpulkan poin, tukar jadi Moo-coins, rawat sapimu!" />
       <GamesLockNotice lock={lock} />
       {!u && (
         <p className="mb-6 rounded-xl border border-[#19e6ff]/40 bg-[#0f0730]/80 p-4 text-sm text-white">

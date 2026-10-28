@@ -75,7 +75,7 @@ export function GamesLock() {
       {toastNode}
       <PageTitle
         title="Games"
-        subtitle="Atur periode Grow your Cow, Grow your Country. Di luar periode, games & kandang tertutup. Setelah berakhir, kondisi sapi dibekukan dan leaderboard/pemenang hanya bisa dilihat admin."
+        subtitle="Atur periode Grow your Cow, Grow your Farm, Grow your Money. Di luar periode, games & kandang tertutup. Setelah berakhir, kondisi sapi dibekukan dan leaderboard/pemenang hanya bisa dilihat admin."
       />
       <Card className="p-5">
         {err && (
