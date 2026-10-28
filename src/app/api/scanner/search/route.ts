@@ -4,6 +4,7 @@ import { clientIp, json, route } from "@/lib/http";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireEventAccess, requireScannerUser } from "@/lib/scanner/access";
+import { displayNik } from "@/lib/employee-shared";
 
 export const dynamic = "force-dynamic";
 
@@ -40,5 +41,5 @@ export const GET = route(async (req) => {
     after: { manual: true, query: d.q, results: rows.map((r) => r.id) },
     ip: clientIp(req),
   });
-  return json({ results: rows }, { headers: { "cache-control": "no-store" } });
+  return json({ results: rows.map((r) => ({ ...r, nik: r.nik && displayNik(r.nik) })) }, { headers: { "cache-control": "no-store" } });
 });

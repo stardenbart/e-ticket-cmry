@@ -61,6 +61,9 @@ export async function issueTicketByAdmin(opts: {
         WHERE c.id = ${opts.categoryId} AND c.event_id = ${opts.eventId} FOR UPDATE OF c`;
       if (!cat) throw new ApiError(404, "NOT_FOUND", "Kategori tiket tidak ditemukan di event ini.");
       if (cat.status === "CANCELLED") throw new ApiError(409, "CANCELLED", "Event ini sudah dibatalkan.");
+      const [held] = await tx`
+        SELECT 1 FROM tickets WHERE event_id = ${opts.eventId} AND user_id = ${u.id} AND status IN ('ACTIVE','CHECKED_IN') LIMIT 1`;
+      if (held) throw new ApiError(409, "ALREADY_HAS_TICKET", "Peserta ini sudah memegang tiket aktif di event ini.");
       // Jadwal/antrean/tutup dilewati. Kuota penuh → dinaikkan 1 agar slot tetap tercatat konsisten.
       const [c] = await tx<{ quota: number; claimed: number }[]>`
         UPDATE ticket_categories SET quota = GREATEST(quota, claimed + 1), claimed = claimed + 1, version = version + 1

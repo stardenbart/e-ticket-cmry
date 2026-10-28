@@ -3,6 +3,7 @@ import { json, route, ApiError } from "@/lib/http";
 import { serverNowMs } from "@/lib/redis";
 import { publicKeys } from "@/lib/qr";
 import { requireEventAccess, requireScannerUser } from "@/lib/scanner/access";
+import { displayNik } from "@/lib/employee-shared";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,8 @@ export const GET = route<{ id: string }>(async (req, ctx) => {
         end_at: e.end_at,
         valid_until: e.valid_until,
       },
-      tickets,
+      // NIK KTP (peserta tanpa NIK karyawan) disamarkan: KTP ••••1234.
+      tickets: tickets.map((t) => ({ ...t, nik: t.nik && displayNik(t.nik) })),
     },
     { headers: { "cache-control": "no-store" } },
   );

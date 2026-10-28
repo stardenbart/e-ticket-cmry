@@ -53,7 +53,7 @@ function TicketFacts({ t, showId }: { t: ManifestTicket; showId: boolean }) {
           t.nik ? (
             <>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wider opacity-80">NIK (cek Kartu Karyawan)</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wider opacity-80">{t.nik.startsWith("KTP") ? "NIK KTP (cek KTP)" : "NIK (cek Kartu Karyawan)"}</dt>
                 <dd className="font-mono text-3xl font-bold tracking-wider">{t.nik}</dd>
               </div>
               {t.dept && (
