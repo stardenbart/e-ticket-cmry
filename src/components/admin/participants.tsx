@@ -248,7 +248,8 @@ export function Participants({ id }: { id: string }) {
 }
 
 type ManualTarget = {
-  user: { id: string; email: string; full_name: string; phone: string | null; nik: string | null; email_verified: boolean; disabled: boolean };
+  /** null = karyawan belum mendaftar akun — tiket tetap bisa diterbitkan, tertaut & email QR terkirim otomatis saat ia daftar. */
+  user: { id: string; email: string; full_name: string; phone: string | null; nik: string | null; email_verified: boolean; disabled: boolean } | null;
   employee: { ident: string; nik: string | null; nik_ktp: string | null; name: string; dept: string; category: string } | null;
   ticket: { id: string; status: string; category: string } | null;
 };
@@ -278,7 +279,7 @@ function ManualTicketModal({
     try {
       const t = await api<ManualTarget>(`/api/admin/events/${eventId}/tickets?lookup=${encodeURIComponent(lookup.trim())}`);
       setTarget(t);
-      setF((p) => ({ ...p, phone: t.user.phone ?? "" }));
+      setF((p) => ({ ...p, phone: t.user?.phone ?? "" }));
     } catch (e) {
       setErr(e instanceof ClientApiError ? e.message : "Gagal mencari akun.");
     } finally {
@@ -291,7 +292,9 @@ function ManualTicketModal({
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ message: string }>(`/api/admin/events/${eventId}/tickets`, { json: { userId: target.user.id, ...f } });
+      const r = await api<{ message: string }>(`/api/admin/events/${eventId}/tickets`, {
+        json: target.user ? { userId: target.user.id, ...f } : { ident: target.employee!.ident, ...f },
+      });
       onDone(r.message);
     } catch (e) {
       setErr(e instanceof ClientApiError ? e.message : "Gagal menerbitkan tiket.");
@@ -302,7 +305,7 @@ function ManualTicketModal({
   const cat = categories.find((c) => c.id === f.categoryId);
   const allowed = cat?.allowed_employee_categories ?? [];
   const restricted = !!target?.employee && allowed.length > 0 && !allowed.includes(target.employee.category);
-  const blocked = !target || !target.employee || !!target.ticket || target.user.disabled;
+  const blocked = !target || !target.employee || !!target.ticket || !!target.user?.disabled;
   const ready = !blocked && !!f.categoryId && !!f.shirtSize && f.reason.trim().length >= 5;
 
   return (
@@ -327,7 +330,7 @@ function ManualTicketModal({
           dibuat sama seperti klaim biasa dan tercatat di audit log.
         </Alert>
         {err && <Alert tone="red">{err}</Alert>}
-        <Field label="Cari akun peserta" htmlFor="m-lookup" hint="Email, NIK karyawan, atau NIK KTP akun peserta.">
+        <Field label="Cari peserta" htmlFor="m-lookup" hint="Email / NIK karyawan / NIK KTP akun peserta — atau NIK karyawan / NIK KTP bila belum punya akun.">
           <div className="flex gap-2">
             <Input
               id="m-lookup"
@@ -346,11 +349,15 @@ function ManualTicketModal({
         </Field>
         {target && (
           <div className="rounded-xl border border-line bg-slate-50 p-3">
-            <p className="font-bold">{target.employee?.name ?? target.user.full_name}</p>
-            <p className="text-muted">
-              {target.user.email}
-              {!target.user.email_verified && " (email belum diverifikasi)"}
-            </p>
+            <p className="font-bold">{target.employee?.name ?? target.user?.full_name}</p>
+            {target.user ? (
+              <p className="text-muted">
+                {target.user.email}
+                {!target.user.email_verified && " (email belum diverifikasi)"}
+              </p>
+            ) : (
+              <p className="text-muted">Belum punya akun — QR dikirim otomatis saat karyawan ini mendaftar.</p>
+            )}
             {target.employee ? (
               <p className="mt-1">
                 <span className="font-mono">{target.employee.nik ?? target.employee.nik_ktp}</span> · {target.employee.dept || "—"} · <b>{target.employee.category}</b>
@@ -359,7 +366,7 @@ function ManualTicketModal({
               <p className="mt-1 font-semibold text-cimory-red-dark">Akun belum tertaut ke data karyawan — tautkan NIK-nya dulu di Akun Peserta.</p>
             )}
             {target.ticket && <p className="mt-1 font-semibold text-cimory-red-dark">Sudah memegang tiket di event ini ({target.ticket.category}).</p>}
-            {target.user.disabled && <p className="mt-1 font-semibold text-cimory-red-dark">Akun ini dinonaktifkan.</p>}
+            {target.user?.disabled && <p className="mt-1 font-semibold text-cimory-red-dark">Akun ini dinonaktifkan.</p>}
           </div>
         )}
         {target && !blocked && (
