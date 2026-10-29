@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { useGameFocus } from "./game-focus";
+import { MooCoin } from "@/components/site/moo-coin";
 
 export type ArcadeHooks = {
   /** Panggil saat ronde dimulai. */
@@ -94,7 +95,7 @@ export function ArcadeShell({
         </div>
         <div className="rounded-xl border border-[#19e6ff]/40 bg-[#0f0730]/80 px-4 py-2 text-right">
           <p className="font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-[#19e6ff]">Moo-coins</p>
-          <p className="font-digits text-2xl font-black tabular-nums text-white">🪙 {earn ? earn.coins.toLocaleString("id-ID") : "–"}</p>
+          <p className="font-digits text-2xl font-black tabular-nums text-white"><MooCoin /> {earn ? earn.coins.toLocaleString("id-ID") : "–"}</p>
           {earn?.today[game] && (
             <p className="text-[11px] text-white/60">
               Poin hari ini {earn.today[game].used.toLocaleString("id-ID")}

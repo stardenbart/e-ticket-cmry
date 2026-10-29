@@ -9,6 +9,7 @@ import { gamesLockStatus } from "@/lib/games/lock";
 import { moordleRun } from "@/lib/games/moordle";
 import { earnings } from "@/lib/ternak/service";
 import { ARCADE_RATE, rateText, type ArcadeKey } from "@/lib/ternak/earn";
+import { MooCoin } from "@/components/site/moo-coin";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Games" };
@@ -60,7 +61,11 @@ export default async function GamesPage() {
           <p className="text-sm text-[#dbe4ff]">
             {earn?.cowName ? `Kandang ${earn.cowName} menunggumu.` : "Beri nama pedetmu, beri makan siang & sore, perah susu tiap malam."}
           </p>
-          {earn && <p className="mt-1 font-digits text-lg font-black">🪙 {earn.coins.toLocaleString("id-ID")} Moo-coins</p>}
+          {earn && (
+            <p className="mt-1 font-digits text-lg font-black">
+              <MooCoin /> {earn.coins.toLocaleString("id-ID")} Moo-coins
+            </p>
+          )}
           <p className="font-hud mt-1 text-sm font-bold uppercase tracking-[0.14em] text-[#ff2e9f] group-hover:underline">Ke kandang →</p>
         </div>
       </Link>
@@ -75,7 +80,9 @@ export default async function GamesPage() {
           >
             <h3 className="mv-title text-xl">{g.title}</h3>
             <p className="mt-1 text-sm text-[#dbe4ff]">{g.desc}</p>
-            <p className="mt-2 text-xs font-semibold text-[#ffb3dc]">🪙 {"rate" in g ? g.rate : `${rateText(g.key as ArcadeKey)} · tanpa batas harian`}</p>
+            <p className="mt-2 text-xs font-semibold text-[#ffb3dc]">
+              <MooCoin /> {"rate" in g ? g.rate : `${rateText(g.key as ArcadeKey)} · tanpa batas harian`}
+            </p>
             {label(g.key) && <p className="mt-1 text-xs font-semibold text-[#19e6ff]">{label(g.key)}</p>}
             <p className="font-hud mt-3 text-sm font-bold uppercase tracking-[0.14em] text-[#ff2e9f] group-hover:underline">Main →</p>
           </Link>

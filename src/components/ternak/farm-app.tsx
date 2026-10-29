@@ -6,6 +6,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import type { FarmView } from "@/lib/ternak/service";
 import { Farm, FarmKeyframes } from "./farm";
 import { GuideContent } from "./guide";
+import { MooCoin } from "@/components/site/moo-coin";
 
 type Catalog = Parameters<typeof Farm>[0]["catalog"];
 
@@ -58,7 +59,7 @@ export function FarmApp({ initial, catalog, ended, notStarted }: { initial: Farm
         )}
         {err && <p className="mt-2 text-sm font-semibold text-amber-300">{err}</p>}
         <p className="mt-3 text-sm">
-          Saldo awal: <b>🪙 {farm.coins.toLocaleString("id-ID")}</b>
+          Saldo awal: <b><MooCoin /> {farm.coins.toLocaleString("id-ID")}</b>
         </p>
       </section>
       <section className="rounded-xl border border-[#19e6ff]/30 bg-[#0f0730]/85 p-5">

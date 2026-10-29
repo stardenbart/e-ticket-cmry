@@ -5,7 +5,7 @@ import { FEEDS, MAX_STOCK, STAGES, underweight, MEDICINE, OUTFITS, OUTFIT_KEYS, 
 import { ARCADE_RATE, arcadeCoins, moordleCoins, ttsCoins } from "@/lib/ternak/earn";
 
 const T = (s: string) => Date.parse(s);
-const noLuck = () => 0.999; // tidak pernah sakit, susu grade terendah yang mungkin
+const noLuck = () => 0.999; // tidak pernah sakit, kuantitas susu terendah yang mungkin
 const day = wibDayOf(T("2026-11-02T12:00:00+07:00"));
 
 const DAYMS = 86_400_000;
@@ -203,20 +203,21 @@ describe("Ternak sapi", () => {
     expect([125, 250, 750, 950]).toContain(r.milk!.ml);
     expect(() => act(f, { type: "harvest" }, T("2026-11-02T21:00:00+07:00"), noLuck)).toThrow(/sudah diperah/);
   });
-  it("Grade S: hanya sapi Dewasa 5♥ dengan 2× Konsentrat Supernova; dijamin setelah 7 hari", () => {
+  it("950 ml (kuantitas tertinggi): hanya sapi Dewasa 5♥ dengan 2× Konsentrat Supernova; dijamin setelah 7 hari", () => {
     const f = aged(farm(10_000), 7);
     f.kg = 400;
     f.affection = 100;
     f.s.fed = { [`${day}-1`]: "supernova", [`${day}-2`]: "supernova" };
     f.s.pity = 7;
     const r = act(f, { type: "harvest" }, T("2026-11-02T20:00:00+07:00"), () => 0);
-    expect(r.milk!.grade).toBe("S");
+    expect(r.milk!.ml).toBe(950);
+    expect(r.note).not.toContain("Grade");
     const g = aged(farm(10_000), 7);
     g.kg = 400;
     g.affection = 100;
     g.s.fed = { [`${day}-1`]: "nebula", [`${day}-2`]: "supernova" };
     g.s.pity = 7;
-    expect(act(g, { type: "harvest" }, T("2026-11-02T20:00:00+07:00"), () => 0.9999).milk!.grade).not.toBe("S");
+    expect(act(g, { type: "harvest" }, T("2026-11-02T20:00:00+07:00"), () => 0.9999).milk!.ml).not.toBe(950);
   });
   it("simulasi tidak berjalan sebelum periode dimulai", () => {
     const f = farm();

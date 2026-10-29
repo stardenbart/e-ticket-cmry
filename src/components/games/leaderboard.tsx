@@ -14,7 +14,6 @@ type Row = {
   hearts: number;
   kg: number;
   stage: string;
-  bestGrade: string | null;
   bestMilk: number;
   milkTotal: number;
   title: { name: string; emoji: string };
@@ -51,6 +50,8 @@ export function Leaderboard() {
     };
   }, []);
 
+  const topBestMilk = Math.max(0, ...(rows?.map((x) => x.bestMilk) ?? []));
+
   return (
     <section id="leaderboard" aria-labelledby="lb-title" className="scroll-mt-24">
       <h2 id="lb-title" className="mv-title text-2xl">
@@ -70,7 +71,7 @@ export function Leaderboard() {
                 <th className="px-3 py-2">Sapi</th>
                 <th className="px-3 py-2 text-center">Afeksi</th>
                 <th className="px-3 py-2 text-right">Berat</th>
-                <th className="px-3 py-2 text-center">Susu terbaik</th>
+                <th className="px-3 py-2 text-center">Kuantitas terbaik</th>
                 <th className="px-3 py-2 text-right">Total susu</th>
               </tr>
             </thead>
@@ -120,7 +121,7 @@ export function Leaderboard() {
                     <span className="text-white/20">{"♥".repeat(5 - r.hearts)}</span>
                   </td>
                   <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.kg.toLocaleString("id-ID")} kg</td>
-                  <td className="px-3 py-2 text-center">{r.bestGrade ? <b className={r.bestGrade === "S" ? "text-[#ffb3dc]" : ""}>{r.bestGrade}</b> : <span className="text-white/40">–</span>}</td>
+                  <td className="px-3 py-2 text-center">{r.bestMilk ? <b className={r.bestMilk === topBestMilk ? "text-[#ffb3dc]" : ""}>{r.bestMilk} ml</b> : <span className="text-white/40">–</span>}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{fmtLiters(r.milkTotal)}</td>
                 </tr>
               ))}

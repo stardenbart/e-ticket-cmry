@@ -42,7 +42,7 @@ export function Podium({ rows, final }: { rows: FarmRank[]; final: boolean }) {
                     </p>
                     <p className="text-xs text-[#ff2e9f]">{"♥".repeat(w.hearts)}</p>
                     <p className="text-[11px] text-white/80 sm:text-xs">
-                      {w.kg.toLocaleString("id-ID")} kg · {w.bestGrade ? `Grade ${w.bestGrade}` : "–"} · {fmtLiters(w.milkTotal)}
+                      {w.kg.toLocaleString("id-ID")} kg · {w.bestMilk ? `${w.bestMilk} ml` : "–"} · {fmtLiters(w.milkTotal)}
                     </p>
                   </div>
                 ) : (

@@ -8,6 +8,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { useServerNow } from "@/components/site/use-server-now";
 import { useGameFocus } from "./game-focus";
 import { ttsCoins } from "@/lib/ternak/earn";
+import { MooCoin } from "@/components/site/moo-coin";
 
 type Entry = { key: string; num: number; dir: "A" | "D"; row: number; col: number; length: number; clue: string };
 type Puzzle = { rows: number; cols: number; open: boolean[][]; numbers: Record<string, number>; entries: Entry[]; maxScore: number };
@@ -256,7 +257,9 @@ export function TtsGame({ puzzle, initialRun }: { puzzle: Puzzle; initialRun: Ru
           <p className="font-bold">{STATUS[run.status] ?? "Selesai"}</p>
           <p className="mt-1 text-sm text-[#dbe4ff]">
             Hasil akhir: <b>{run.score}</b> poin dalam <b>{fmtDuration(run.durationMs ?? 0)}</b> → modal awal{" "}
-            <b className="text-[#ffd76a]">🪙 {ttsCoins(run.score, run.durationMs, run.status === "FINISHED")} Moo-coins</b>.
+            <b className="text-[#ffd76a]">
+              <MooCoin /> {ttsCoins(run.score, run.durationMs, run.status === "FINISHED")} Moo-coins
+            </b>.
           </p>
         </div>
       )}

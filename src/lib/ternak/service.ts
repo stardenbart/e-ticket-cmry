@@ -6,13 +6,13 @@ import { ApiError } from "../http";
 import { gamesPeriod, isLockedAt, notStartedAt } from "../games/lock";
 import {
   FEEDS,
+  MILK,
   STAGES,
   STAGE_DAYS,
   nextStageAt,
   underweight,
   MAX_STOCK,
   MEDICINE,
-  MILK,
   OUTFITS,
   SCHEDULE_TEXT,
   FarmError,
@@ -277,7 +277,6 @@ export type FarmRank = {
   kg: number;
   stage: string;
   bestMilk: number;
-  bestGrade: string | null;
   milkTotal: number;
   title: { name: string; emoji: string };
   sprite: string;
@@ -300,7 +299,6 @@ export async function farmLeaderboard(opts: { limit?: number; userId?: string } 
   const list = rows.map((r) => {
     const f = advance(toState(r), t.now, randFor(r.user_id), start);
     const mood = moodOf(f, t.now);
-    const best = MILK.find((m) => m.ml === f.bestMilk);
     return {
       user_id: r.user_id,
       name: r.name,
@@ -311,7 +309,6 @@ export async function farmLeaderboard(opts: { limit?: number; userId?: string } 
       kg: f.kg,
       stage: stageOf(f).name,
       bestMilk: f.bestMilk,
-      bestGrade: best?.grade ?? null,
       milkTotal: f.milkTotal,
       title: titleOf(f),
       sprite: spriteOf(f, mood, f.s.wear).src,

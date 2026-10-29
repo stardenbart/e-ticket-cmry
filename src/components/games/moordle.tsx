@@ -10,6 +10,7 @@ import { useServerNow } from "@/components/site/use-server-now";
 import { fmtDuration } from "./tts";
 import { useGameFocus } from "./game-focus";
 import { moordleCoins } from "@/lib/ternak/earn";
+import { MooCoin } from "@/components/site/moo-coin";
 
 type Mark = "c" | "p" | "a";
 type Today = {
@@ -168,7 +169,15 @@ export function MoordleGame({ initial, initialStats, lock }: { initial: Today; i
         <div className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#19e6ff]/40 bg-[#0f0730]/90 px-4 py-2">
           <div>
             <p className="font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-[#19e6ff]">Koin hari ini</p>
-            <p className="font-digits text-xl font-black tabular-nums">{done ? `🪙 ${moordleCoins(today.won, today.guesses.length, today.durationMs ?? 0)}` : "–"}</p>
+            <p className="font-digits text-xl font-black tabular-nums">
+              {done ? (
+                <>
+                  <MooCoin /> {moordleCoins(today.won, today.guesses.length, today.durationMs ?? 0)}
+                </>
+              ) : (
+                "–"
+              )}
+            </p>
           </div>
           <div className="text-right">
             <p className="font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-[#19e6ff]">Waktu</p>

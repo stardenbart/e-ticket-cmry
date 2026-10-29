@@ -16,7 +16,7 @@ type Row = {
   hearts: number;
   kg: number;
   stage: string;
-  bestGrade: string | null;
+  bestMilk: number;
   milkTotal: number;
   title: { name: string; emoji: string };
   sick: boolean;
@@ -165,7 +165,7 @@ export function GamesLock() {
                     </Td>
                     <Td className="text-center text-cimory-red">{"♥".repeat(r.hearts)}</Td>
                     <Td className="text-right tabular-nums">{r.kg.toLocaleString("id-ID")} kg</Td>
-                    <Td className="text-center">{r.bestGrade ?? "–"}</Td>
+                    <Td className="text-center">{r.bestMilk ? `${r.bestMilk} ml` : "–"}</Td>
                     <Td className="text-right tabular-nums">{(r.milkTotal / 1000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} L</Td>
                   </tr>
                 ))

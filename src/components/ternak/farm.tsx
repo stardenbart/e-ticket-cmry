@@ -9,6 +9,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { useServerNow } from "@/components/site/use-server-now";
 import { fmtDuration } from "@/components/games/tts";
 import type { FarmView } from "@/lib/ternak/service";
+import { MooCoin } from "@/components/site/moo-coin";
 import { Barn, type BarnHandle, type StageKey } from "./barn";
 import { FarmGuide } from "./guide";
 
@@ -17,13 +18,13 @@ type Catalog = {
   feeds: Record<string, Feed>;
   medicine: { name: string; price: number; emoji: string; desc: string };
   outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
-  milk: readonly { ml: number; grade: string; price: number }[];
+  milk: readonly { ml: number; price: number }[];
   schedule: string[];
   stages: readonly { key: string; name: string; day: number; idealKg: number }[];
   stageDays: number;
   maxStock: number;
 };
-type Milk = { ml: number; grade: string; price: number };
+type Milk = { ml: number; price: number };
 type Result = { note: string; spent: number; earned: number; milk?: Milk };
 
 const COIN = "🪙";
@@ -208,7 +209,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
     : notStarted
       ? { tone: "warn", text: "Peternakan belum dibuka. Sapi mulai dipelihara saat periode games dimulai." }
       : farm.sick
-        ? { tone: "bad", text: <>Sapi sakit 🤒 — tidak mau makan & tidak menghasilkan susu. Tekan <b>Beri Obat</b> ({COIN} {catalog.medicine.price}).{farm.coins < catalog.medicine.price && " Koinmu belum cukup, main games dulu ya!"}</> }
+        ? { tone: "bad", text: <>Sapi sakit 🤒 — tidak mau makan & tidak menghasilkan susu. Tekan <b>Beri Obat</b> (<MooCoin /> {catalog.medicine.price}).{farm.coins < catalog.medicine.price && " Koinmu belum cukup, main games dulu ya!"}</> }
         : feeding && !farm.fedNow
           ? { tone: "warn", text: <>Waktunya <b>{winLabel.toLowerCase()}</b>! Tekan <b>Beri Makan</b>, pilih pakan, lalu <b>pakai stok</b> atau <b>beli & beri</b>{totalStock ? "" : " (lumbungmu kosong)"} (sisa {left(win?.end)}).</> }
           : farm.growth.underweight
@@ -228,6 +229,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
   // Umur: progres menuju tahap berikutnya (3 hari per tahap).
   const g = farm.growth;
   const stageMs = catalog.stageDays * 86_400_000;
+  const topMilkMl = Math.max(...catalog.milk.map((m) => m.ml));
   const agePct = !g.next ? 100 : !now ? 0 : Math.min(100, Math.max(0, 100 - ((new Date(g.next.at).getTime() - now) / stageMs) * 100));
   // Berat: dibanding berat ideal tahap sekarang (Pedet: target ideal Remaja).
   const targetKg = g.idealKg || g.next?.idealKg || 0;
@@ -241,7 +243,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
         <div>
           <p className="font-hud text-[11px] font-bold uppercase tracking-[0.16em] text-[#19e6ff]">Moo-coins</p>
           <p className="font-digits text-2xl font-black tabular-nums">
-            {COIN} {farm.coins.toLocaleString("id-ID")}
+            <MooCoin /> {farm.coins.toLocaleString("id-ID")}
           </p>
         </div>
         <div className="text-right">
@@ -281,7 +283,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
               onPoop={scoop}
               onMilkTap={milkTap}
             />
-            {milkResult && <MilkReveal milk={milkResult} onClose={() => setMilkResult(null)} />}
+            {milkResult && <MilkReveal milk={milkResult} topMl={topMilkMl} onClose={() => setMilkResult(null)} />}
           </div>
 
           {/* Statistik */}
@@ -321,7 +323,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
               right={g.next ? (now ? `${ageLeft(g.next.at, now)} lagi` : "–") : "bisa diperah 🥛"}
               pct={agePct}
               color="bg-violet-500"
-              hint={g.next ? `Sapi naik tahap otomatis tiap ${catalog.stageDays} hari. Susu bisa diperah saat Dewasa.` : "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S."}
+              hint={g.next ? `Sapi naik tahap otomatis tiap ${catalog.stageDays} hari. Susu bisa diperah saat Dewasa.` : `Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu ${topMilkMl} ml (kuantitas tertinggi).`}
             />
             <Bar
               className="sm:col-span-2"
@@ -347,18 +349,18 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
             <BigBtn color="emerald" off={!!blockFeed} active={feedOpen} onClick={() => (blockFeed ? say(blockFeed) : setFeedOpen((o) => !o))} title="Beri Makan" hint={farm.fedNow ? "Sudah makan ✓" : feeding ? "Pilih pakan" : "Siang & sore"} />
             <BigBtn color="sky" off={!!blockMilk} active={!!milking} onClick={() => (milking ? setMilking(null) : startMilk())} title={milking ? "Batal Perah" : "Perah Susu"} hint={farm.harvestedToday ? "Sudah diperah ✓" : "19.00–23.59"} />
             <BigBtn color="amber" off={!!blockClean} onClick={clean} title="Bersihkan" hint={farm.dirt ? `${farm.dirt} pup 💩` : "Sudah bersih ✓"} busy={busy === "clean"} />
-            <BigBtn color="rose" off={!!blockMed} onClick={medicine} title="Beri Obat" hint={`${catalog.medicine.emoji} ${COIN} ${catalog.medicine.price}`} busy={busy === "medicine"} pulse={farm.sick && !frozen} />
+            <BigBtn color="rose" off={!!blockMed} onClick={medicine} title="Beri Obat" hint={<>{catalog.medicine.emoji} <MooCoin /> {catalog.medicine.price}</>} busy={busy === "medicine"} pulse={farm.sick && !frozen} />
           </div>
 
           {feedOpen && !blockFeed && (
             <div className="rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
               <p className="mb-2 text-sm font-bold text-emerald-900">Pilih pakan untuk {winLabel.toLowerCase()}:</p>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {Object.entries(catalog.feeds).map(([k, f]) => {
+              <div className="grid gap-2 sm:grid-cols-2">
+                {Object.entries(catalog.feeds).map(([k, f], i) => {
                   const stock = farm.inv[k as keyof typeof farm.inv];
                   const poor = farm.coins < f.price;
                   return (
-                    <div key={k} className="rounded-xl bg-[#fff] p-3 text-left shadow-sm ring-1 ring-emerald-200">
+                    <div key={k} className={`rounded-xl bg-[#fff] p-3 text-left shadow-sm ring-1 ring-emerald-200 ${i === 2 ? "sm:col-span-2" : ""}`}>
                       <p className="font-extrabold text-gray-900">
                         {f.emoji} {f.name}
                       </p>
@@ -382,7 +384,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
                           aria-disabled={poor}
                           className={`rounded-lg px-2 py-1.5 text-xs font-bold ring-1 transition active:translate-y-px ${poor ? "text-gray-400 ring-gray-200" : "text-emerald-800 ring-emerald-400 hover:bg-emerald-50"}`}
                         >
-                          Beli & beri · {COIN} {f.price}
+                          Beli & beri · <MooCoin /> {f.price}
                         </button>
                       </div>
                     </div>
@@ -414,11 +416,11 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
           <p className="text-xs text-white/60">Beli kapan saja · maks {catalog.maxStock} per jenis</p>
         </div>
         <p className="mt-1 text-xs text-white/60">Stok dipakai otomatis saat kamu menekan Beri Makan di jadwal makan.</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          {Object.entries(catalog.feeds).map(([k, f]) => {
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {Object.entries(catalog.feeds).map(([k, f], i) => {
             const stock = farm.inv[k as keyof typeof farm.inv];
             return (
-              <div key={k} className="rounded-xl border border-white/15 bg-[#07031a] p-3">
+              <div key={k} className={`rounded-xl border border-white/15 bg-[#07031a] p-3 ${i === 2 ? "sm:col-span-2" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-bold">
                     {f.emoji} {f.name}
@@ -426,7 +428,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${stock ? "bg-[#19e6ff]/20 text-[#19e6ff]" : "bg-white/10 text-white/60"}`}>Stok {stock}</span>
                 </div>
                 <p className="text-xs text-[#19e6ff]">
-                  {f.grade} · +{f.kg} kg · {COIN} {f.price}/porsi
+                  {f.grade} · +{f.kg} kg · <MooCoin /> {f.price}/porsi
                 </p>
                 <p className="mt-1 text-xs text-white/60">{f.desc}</p>
                 <div className="mt-2 flex gap-2">
@@ -438,7 +440,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
                       onClick={() => buyFeed(k, q)}
                       className={`flex-1 rounded-full border px-2 py-1.5 text-xs font-bold transition disabled:opacity-40 ${farm.coins < f.price * q ? "border-white/15 text-white/50" : "border-[#ff2e9f]/70 text-white enabled:hover:bg-[#ff2e9f]/20"}`}
                     >
-                      {busy === `buy:${k}:${q}` ? "…" : `Beli ${q} · ${COIN} ${(f.price * q).toLocaleString("id-ID")}`}
+                      {busy === `buy:${k}:${q}` ? "…" : <>Beli {q} · <MooCoin /> {(f.price * q).toLocaleString("id-ID")}</>}
                     </button>
                   ))}
                 </div>
@@ -467,7 +469,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/images/ternak/kostum/${k}-${farm.sprite.stage.key}-sehat.webp`} alt="" loading="lazy" className="mx-auto mb-2 h-20 w-auto object-contain sm:h-24" />
                 <p className="font-bold leading-tight">{o.name}</p>
-                <p className="text-xs text-[#d9c2ff]">{owned ? (wearing ? "Sedang dipakai · ketuk untuk lepas" : "Dimiliki · ketuk untuk pakai") : `${COIN} ${o.price.toLocaleString("id-ID")} · +${o.aff} afeksi`}</p>
+                <p className="text-xs text-[#d9c2ff]">{owned ? (wearing ? "Sedang dipakai · ketuk untuk lepas" : "Dimiliki · ketuk untuk pakai") : <><MooCoin /> {o.price.toLocaleString("id-ID")} · +{o.aff} afeksi</>}</p>
               </button>
             );
           })}
@@ -542,7 +544,7 @@ const BTN = {
   amber: "bg-amber-500 hover:bg-amber-600 focus-visible:outline-amber-500 [&>span]:text-[#fffbeb]",
   rose: "bg-rose-600 hover:bg-rose-700 focus-visible:outline-rose-600 [&>span]:text-rose-100",
 };
-function BigBtn({ color, title, hint, off, active, busy, pulse, onClick }: { color: keyof typeof BTN; title: string; hint: string; off: boolean; active?: boolean; busy?: boolean; pulse?: boolean; onClick: () => void }) {
+function BigBtn({ color, title, hint, off, active, busy, pulse, onClick }: { color: keyof typeof BTN; title: string; hint: React.ReactNode; off: boolean; active?: boolean; busy?: boolean; pulse?: boolean; onClick: () => void }) {
   // Tetap bisa diketuk saat tidak tersedia — ketukan memunculkan alasan di kandang.
   return (
     <button
@@ -561,18 +563,18 @@ function BigBtn({ color, title, hint, off, active, busy, pulse, onClick }: { col
 /** Tinggi gambar kemasan susu: makin besar level, makin tinggi kemasannya. */
 const MILK_H: Record<number, string> = { 125: "h-16", 250: "h-20", 750: "h-24", 950: "h-32" };
 
-function MilkReveal({ milk, onClose }: { milk: Milk; onClose: () => void }) {
-  const s = milk.grade === "S";
+function MilkReveal({ milk, topMl, onClose }: { milk: Milk; topMl: number; onClose: () => void }) {
+  const top = milk.ml === topMl;
   return (
     <button type="button" onClick={onClose} className="absolute inset-0 z-10 grid place-items-center rounded-2xl bg-black/35" aria-label="Tutup hasil perah">
-      <div className={`mx-4 rounded-2xl px-6 py-4 text-center shadow-2xl ${s ? "bg-gradient-to-b from-amber-100 to-yellow-300 ring-4 ring-amber-400" : "bg-[#fff]"}`} style={{ animation: "ffMilk 4.2s ease-out both" }}>
+      <div className={`mx-4 rounded-2xl px-6 py-4 text-center shadow-2xl ${top ? "bg-gradient-to-b from-amber-100 to-yellow-300 ring-4 ring-amber-400" : "bg-[#fff]"}`} style={{ animation: "ffMilk 4.2s ease-out both" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/images/ternak/susu-${milk.ml}.webp`} alt={`Susu ${milk.ml} ml`} className={`mx-auto w-auto drop-shadow-[0_6px_10px_rgba(0,0,0,.35)] ${MILK_H[milk.ml] ?? "h-24"}`} />
-        <p className="mt-1 text-2xl font-black text-gray-900">Grade {milk.grade}</p>
+        <p className="mt-1 text-2xl font-black text-gray-900">{milk.ml} ml</p>
         <p className="text-sm font-bold text-gray-700">
-          {milk.ml} ml · +{milk.price} {COIN}
+          +{milk.price} <MooCoin />
         </p>
-        {s && <p className="mt-1 text-sm font-black text-amber-700">✨ SUSU LANGKA! ✨</p>}
+        {top && <p className="mt-1 text-sm font-black text-amber-700">✨ SUSU LANGKA! ✨</p>}
       </div>
     </button>
   );

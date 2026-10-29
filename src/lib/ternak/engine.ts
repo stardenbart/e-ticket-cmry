@@ -1,7 +1,7 @@
 // Grow your Cow, Grow your Farm, Grow your Money — aturan & simulasi ternak (murni, tanpa database; aman diuji).
 //
 // Waktu dihitung "malas" (lazy): setiap kali peternak membuka kandang / beraksi, simulasi dimajukan dari
-// `tickAt` sampai sekarang (atau sampai akhir periode games). Kejadian acak (sakit, grade susu) memakai
+// `tickAt` sampai sekarang (atau sampai akhir periode games). Kejadian acak (sakit, kuantitas susu) memakai
 // angka acak deterministik per sapi per jadwal, jadi hasilnya tidak berubah walau dihitung ulang.
 
 // ---------------------------------------------------------------------------
@@ -12,7 +12,7 @@ export type FeedKey = "asteroid" | "nebula" | "supernova";
 export const FEEDS: Record<FeedKey, { name: string; grade: string; price: number; kg: number; aff: number; risk: number; emoji: string; desc: string }> = {
   asteroid: { name: "Rumput Asteroid", grade: "Low", price: 20, kg: 6, aff: 2, risk: 1.6, emoji: "🌾", desc: "Murah dan mengenyangkan, tapi sapi lebih mudah sakit." },
   nebula: { name: "Silase Nebula", grade: "Medium", price: 45, kg: 12, aff: 2, risk: 1.0, emoji: "🥬", desc: "Pakan harian seimbang." },
-  supernova: { name: "Konsentrat Supernova", grade: "High", price: 90, kg: 18, aff: 3, risk: 0.5, emoji: "✨", desc: "Berat naik paling banyak, sapi paling jarang sakit. Syarat susu Grade S." },
+  supernova: { name: "Konsentrat Supernova", grade: "High", price: 90, kg: 18, aff: 3, risk: 0.5, emoji: "✨", desc: "Berat naik paling banyak, sapi paling jarang sakit. Syarat peluang susu 950 ml." },
 };
 export const FEED_KEYS = Object.keys(FEEDS) as FeedKey[];
 /** Stok maksimal per jenis pakan di lumbung. */
@@ -36,10 +36,10 @@ export const OUTFIT_KEYS = Object.keys(OUTFITS) as OutfitKey[];
 
 /** Level susu hasil perah (gambar: /images/ternak/susu-{ml}.webp). Makin tinggi hati, makin besar peluang level tinggi. */
 export const MILK = [
-  { ml: 125, grade: "C", price: 25 },
-  { ml: 250, grade: "B", price: 60 },
-  { ml: 750, grade: "A", price: 180 },
-  { ml: 950, grade: "S", price: 400 },
+  { ml: 125, price: 25 },
+  { ml: 250, price: 60 },
+  { ml: 750, price: 180 },
+  { ml: 950, price: 400 },
 ] as const;
 const S_IDX = MILK.length - 1;
 /** Peluang tiap level (urutan sama dengan MILK) per jumlah hati 1–5. */
@@ -50,7 +50,7 @@ export const MILK_TABLE: Record<number, number[]> = {
   4: [0, 0.8, 0.2, 0],
   5: [0, 0.35, 0.57, 0.08],
 };
-/** Jaminan Grade S: setelah sekian hari memenuhi syarat tanpa S, panen berikutnya pasti S. */
+/** Jaminan kuantitas tertinggi: setelah sekian hari memenuhi syarat tanpa dapat 950 ml, panen berikutnya pasti 950 ml. */
 export const S_PITY_DAYS = 7;
 
 /**
@@ -362,12 +362,12 @@ export function act(f: FarmState, a: Action, now: number, rand: Rand): ActionRes
         if (idx < 0) for (let i = probs.length - 1; i >= 0; i--) if (probs[i] > 0) { idx = i; break; }
       }
       const milk = MILK[idx];
-      if (sEligible) f.s.pity = milk.grade === "S" ? 0 : (f.s.pity ?? 0) + 1;
+      if (sEligible) f.s.pity = idx === S_IDX ? 0 : (f.s.pity ?? 0) + 1;
       f.milkTotal += milk.ml;
       f.bestMilk = Math.max(f.bestMilk, milk.ml);
       f.coins += milk.price;
-      r = { spent: 0, earned: milk.price, note: `Perah susu ${milk.ml} ml (Grade ${milk.grade})`, milk };
-      log(f, now, `🥛 Perah ${milk.ml} ml — Grade ${milk.grade}${milk.grade === "S" ? " ✨ LANGKA!" : ""} (+${milk.price} koin).`, "good");
+      r = { spent: 0, earned: milk.price, note: `Perah susu ${milk.ml} ml`, milk };
+      log(f, now, `🥛 Perah ${milk.ml} ml${idx === S_IDX ? " — ✨ JARANG! Kuantitas tertinggi" : ""} (+${milk.price} koin).`, "good");
       break;
     }
     case "buyOutfit": {

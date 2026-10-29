@@ -2,22 +2,26 @@
 
 // Panduan "Grow your Cow, Grow your Farm, Grow your Money" (dibuka saat memberi nama sapi & dari tombol Panduan).
 import { createPortal } from "react-dom";
+import { MooCoin } from "@/components/site/moo-coin";
 type Catalog = {
   feeds: Record<string, { name: string; grade: string; price: number; kg: number; emoji: string; desc: string }>;
   medicine: { name: string; price: number; emoji: string; desc: string };
   outfits: Record<string, { name: string; price: number; aff: number; emoji: string }>;
-  milk: readonly { ml: number; grade: string; price: number }[];
+  milk: readonly { ml: number; price: number }[];
   schedule: string[];
   stageDays?: number;
   stages?: readonly { name: string; day: number; idealKg: number }[];
 };
 
 export function GuideContent({ catalog }: { catalog: Catalog }) {
+  const topMl = Math.max(...catalog.milk.map((m) => m.ml));
   const H = ({ children }: { children: React.ReactNode }) => <h3 className="font-hud mt-4 text-sm font-bold uppercase tracking-[0.14em] text-[#19e6ff]">{children}</h3>;
   return (
     <div className="text-sm leading-relaxed text-[#e6ecff]">
       <p>
-        Main games → kumpulkan <b>poin</b> → poin jadi <b>🪙 Moo-coins</b> → rawat sapimu sampai jadi sapi paling bahagia, paling berat, dan penghasil susu terbaik se-Mooniverse!
+        Main games → kumpulkan <b>poin</b> → poin jadi <b>
+        <MooCoin /> Moo-coins
+      </b> → rawat sapimu sampai jadi sapi paling bahagia, paling berat, dan penghasil susu terbaik se-Mooniverse!
       </p>
       <H>Sumber Moo-coins</H>
       <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -40,7 +44,7 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
       <ul className="mt-1 space-y-1">
         {Object.values(catalog.feeds).map((f) => (
           <li key={f.name}>
-            {f.emoji} <b>{f.name}</b> ({f.grade}) — 🪙 {f.price}, +{f.kg} kg. {f.desc}
+            {f.emoji} <b>{f.name}</b> ({f.grade}) — <MooCoin /> {f.price}, +{f.kg} kg. {f.desc}
           </li>
         ))}
       </ul>
@@ -59,7 +63,7 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
         <li>Setiap makan, sapi pup 💩. Makin lama dibiarkan, makin mudah sakit — ketuk pupnya di kandang (atau tombol Bersihkan), gratis kapan saja.</li>
         <li>Sapi sakit 🤒 tidak mau makan, tidak menghasilkan susu, dan beratnya turun lebih cepat (−4 kg per jadwal).</li>
         <li>
-          {catalog.medicine.emoji} <b>{catalog.medicine.name}</b> — 🪙 {catalog.medicine.price}. {catalog.medicine.desc}
+          {catalog.medicine.emoji} <b>{catalog.medicine.name}</b> — <MooCoin /> {catalog.medicine.price}. {catalog.medicine.desc}
         </li>
       </ul>
       <H>Afeksi (1–5 ♥)</H>
@@ -68,26 +72,32 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
         <li>Turun: kelaparan, sakit, kandang penuh kotoran, dan rindu (−1 tiap hari).</li>
       </ul>
       <H>Susu</H>
-      <p className="mt-1">Susu hanya bisa diperah saat sapi sudah <b>Dewasa</b>. Makin banyak hati, makin tinggi level susu.</p>
+      <p className="mt-1">
+        Susu hanya bisa diperah saat sapi sudah <b>Dewasa</b>. Kualitasnya selalu yang terbaik — yang beda cuma <b>kuantitasnya (ml)</b>. Makin banyak hati, makin besar peluang kuantitas yang keluar banyak.
+      </p>
       <div className="mt-2 grid grid-cols-4 gap-1.5 text-center text-xs">
         {catalog.milk.map((m) => (
-          <div key={m.ml} className={`rounded-lg border p-1.5 ${m.grade === "S" ? "border-[#ff2e9f] text-[#ffb3dc]" : "border-white/15"}`}>
+          <div key={m.ml} className={`rounded-lg border p-1.5 ${m.ml === topMl ? "border-[#ff2e9f] text-[#ffb3dc]" : "border-white/15"}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/images/ternak/susu-${m.ml}.webp`} alt="" className="mx-auto mb-1 h-12 w-auto" />
-            <b className="block text-base">{m.grade}</b>
-            {m.ml} ml
-            <span className="block text-white/60">🪙 {m.price}</span>
+            <b className="block text-base">{m.ml} ml</b>
+            <span className="block text-white/60">
+              <MooCoin /> {m.price}
+            </span>
           </div>
         ))}
       </div>
       <p className="mt-2 text-white/80">
-        ✨ <b>Grade S (950 ml)</b> sangat langka: sapi Dewasa, 5 ♥, sehat, dan makan Konsentrat Supernova dua kali hari itu. Tetap adil — setelah 7 hari memenuhi syarat tanpa S, panen berikutnya pasti S.
+        ✨ <b>{topMl} ml</b> (kuantitas tertinggi) sangat jarang keluar: syaratnya sapi Dewasa, 5 ♥, sehat, dan makan Konsentrat Supernova dua kali hari itu. Tetap adil — setelah 7 hari memenuhi syarat tanpa dapat {topMl} ml, panen berikutnya pasti dapat {topMl} ml.
       </p>
       <H>Butik Aksesori</H>
       <p className="mt-1">
-        {Object.values(catalog.outfits)
-          .map((o) => `${o.emoji} ${o.name} (🪙 ${o.price.toLocaleString("id-ID")}, +${o.aff} afeksi)`)
-          .join(" · ")}
+        {Object.values(catalog.outfits).map((o, i) => (
+          <span key={o.name}>
+            {i > 0 && " · "}
+            {o.emoji} {o.name} (<MooCoin /> {o.price.toLocaleString("id-ID")}, +{o.aff} afeksi)
+          </span>
+        ))}
         . Dipakai satu per satu dan bisa diganti kapan saja. Mahal — jangan sampai tidak bisa beli obat!
       </p>
       <H>Juara</H>
