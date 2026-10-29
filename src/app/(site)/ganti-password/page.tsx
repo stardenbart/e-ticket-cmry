@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ganti Password" };
 
 export default async function GantiPasswordPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requirePageUser();
+  await requirePageUser(undefined, "/login", { skipPasswordGate: true });
   const sp = await searchParams;
   const next = safeNext(sp.next, "/tiket-saya");
   return (

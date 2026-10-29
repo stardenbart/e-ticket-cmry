@@ -33,8 +33,10 @@ export const POST = route(async (req) => {
   await assertNotLimited(`login:ip:${ip}`, 100);
   await assertNotLimited(`login:acct:${key}`, 10);
 
-  const [u] = await sql<{ id: string; email: string; full_name: string; password_hash: string | null; role: Role; email_verified_at: Date | null; disabled_at: Date | null }[]>`
-    SELECT id, email, full_name, password_hash, role, email_verified_at, disabled_at FROM users
+  const [u] = await sql<
+    { id: string; email: string; full_name: string; password_hash: string | null; role: Role; email_verified_at: Date | null; disabled_at: Date | null; must_change_password: boolean }[]
+  >`
+    SELECT id, email, full_name, password_hash, role, email_verified_at, disabled_at, must_change_password FROM users
     WHERE ${where}`;
   const ok = await verifyPassword(d.password, u?.password_hash ?? null);
   if (!u || !ok || u.disabled_at) {
@@ -65,5 +67,5 @@ export const POST = route(async (req) => {
   await createSession(u.id, u.role, { ip, userAgent: req.headers.get("user-agent") ?? undefined });
   await ensureAutoTickets(u.id);
   if (isStaffRole(u.role)) await audit({ actorId: u.id, action: "auth.login", entity: "user", entityId: u.id, ip });
-  return json({ ok: true, role: u.role });
+  return json({ ok: true, role: u.role, mustChangePassword: u.must_change_password });
 });

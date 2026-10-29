@@ -86,14 +86,17 @@ export async function requireUser(roles?: Role[]): Promise<SessionUser> {
 export const requireAdmin = () => requireUser(["EVENT_ADMIN", "SUPER_ADMIN"]);
 export const requireSuperAdmin = () => requireUser(["SUPER_ADMIN"]);
 
-/** Untuk server component: redirect ke login bila belum login / tidak berhak. */
-export async function requirePageUser(roles?: Role[], loginPath = "/login"): Promise<SessionUser> {
+/**
+ * Untuk server component: redirect ke login bila belum login / tidak berhak.
+ * Akun yang wajib ganti password (lihat must_change_password) digiring ke /ganti-password dulu —
+ * kecuali halaman itu sendiri (`skipPasswordGate`, hindari halaman itu redirect ke dirinya sendiri).
+ */
+export async function requirePageUser(roles?: Role[], loginPath = "/login", opts?: { skipPasswordGate?: boolean }): Promise<SessionUser> {
   const u = await currentUser();
-  if (!u) {
-    const h = await headers();
-    const next = h.get("x-pathname") ?? "/";
-    redirect(`${loginPath}?next=${encodeURIComponent(next)}`);
-  }
+  const h = await headers();
+  const next = h.get("x-pathname") ?? "/";
+  if (!u) redirect(`${loginPath}?next=${encodeURIComponent(next)}`);
   if (roles && !roles.includes(u.role)) redirect("/");
+  if (u.must_change_password && !opts?.skipPasswordGate) redirect(`/ganti-password?next=${encodeURIComponent(next)}`);
   return u;
 }

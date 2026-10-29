@@ -8,7 +8,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { PasswordInput } from "@/components/site/password-input";
 import { OtpInput } from "@/components/site/otp-input";
 
-type LoginRes = { ok: boolean; role?: string; needVerify?: boolean; needOtp?: boolean; challengeId?: string; email?: string; message?: string };
+type LoginRes = { ok: boolean; role?: string; needVerify?: boolean; needOtp?: boolean; challengeId?: string; email?: string; message?: string; mustChangePassword?: boolean };
 
 function destination(role: string | undefined, next: string) {
   if (role === "EVENT_ADMIN" || role === "SUPER_ADMIN") return next.startsWith("/admin") || next.startsWith("/scanner") ? next : "/admin";
@@ -42,7 +42,8 @@ export function LoginForm({ next }: { next: string }) {
         setBusy(false);
         return;
       }
-      router.push(destination(r.role, next));
+      const dest = destination(r.role, next);
+      router.push(r.mustChangePassword ? `/ganti-password?next=${encodeURIComponent(dest)}` : dest);
       router.refresh();
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Gagal masuk. Coba lagi.");
