@@ -42,7 +42,7 @@ export function GamesLock() {
   };
   const load = () => {
     api<Lock>("/api/admin/games-lock").then(apply).catch((e) => setErr(e.message));
-    api<{ rows: Row[] }>("/api/games/leaderboard")
+    api<{ rows: Row[] }>("/api/games/leaderboard?limit=50")
       .then((r) => setRows(r.rows))
       .catch(() => setRows([]));
   };

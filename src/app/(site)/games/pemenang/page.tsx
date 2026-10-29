@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Pemenang Games", robots: { index: fa
 export default async function WinnersPage() {
   const u = await currentUser();
   if (!u || !isAdminRole(u.role)) notFound();
-  const [rows, lock] = await Promise.all([farmLeaderboard({ limit: 10 }), gamesLockStatus()]);
+  const [{ rows }, lock] = await Promise.all([farmLeaderboard({ limit: 10 }), gamesLockStatus()]);
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-24 sm:pt-28">
       <Link href="/games" className="text-sm font-semibold text-[#19e6ff] hover:underline">

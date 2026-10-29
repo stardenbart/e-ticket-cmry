@@ -26,16 +26,18 @@ export const fmtLiters = (ml: number) => `${(ml / 1000).toLocaleString("id-ID", 
 
 export function Leaderboard() {
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [me, setMe] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     const load = () =>
-      api<{ rows: Row[]; me: string | null }>("/api/games/leaderboard")
+      api<{ rows: Row[]; total: number; me: string | null }>("/api/games/leaderboard")
         .then((r) => {
           if (!alive) return;
           setRows(r.rows);
+          setTotal(r.total);
           setMe(r.me);
           setHidden(null);
         })
@@ -50,13 +52,20 @@ export function Leaderboard() {
     };
   }, []);
 
-  const topBestMilk = Math.max(0, ...(rows?.map((x) => x.bestMilk) ?? []));
+  const top10 = rows?.filter((r) => r.rank <= 10) ?? null;
+  const myRow = rows?.find((r) => r.user_id === me) ?? null;
+  const topBestMilk = Math.max(0, ...(top10?.map((x) => x.bestMilk) ?? []));
 
   return (
     <section id="leaderboard" aria-labelledby="lb-title" className="scroll-mt-24">
       <h2 id="lb-title" className="mv-title text-2xl">
         Leaderboard Peternak
       </h2>
+      {!hidden && myRow && (
+        <p className="mt-4 rounded-xl border border-[#ff2e9f]/40 bg-[#0f0730]/85 px-4 py-3 text-center text-sm text-white">
+          Peringkat kamu: <b className="text-[#ff2e9f]">#{myRow.rank}</b> dari <b>{total}</b> peternak
+        </p>
+      )}
       {hidden ? (
         <p className="mt-4 rounded-xl border border-[#ff2e9f]/50 bg-[#0f0730]/90 p-5 text-center text-white">
           🏆 {hidden}
@@ -76,21 +85,21 @@ export function Leaderboard() {
               </tr>
             </thead>
             <tbody>
-              {rows === null && (
+              {top10 === null && (
                 <tr>
                   <td colSpan={7} className="px-3 py-4 text-center text-white/60">
                     Memuat…
                   </td>
                 </tr>
               )}
-              {rows?.length === 0 && (
+              {top10?.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-3 py-4 text-center text-white/60">
                     Belum ada peternak. Jadilah yang pertama!
                   </td>
                 </tr>
               )}
-              {rows?.map((r) => (
+              {top10?.map((r) => (
                 <tr key={r.user_id} className={`border-t border-white/10 ${r.user_id === me ? "bg-[#ff2e9f]/15" : ""}`}>
                   <td className="px-3 py-2 font-bold">{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</td>
                   <td className="px-3 py-2">

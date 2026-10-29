@@ -289,7 +289,7 @@ export type FarmRank = {
  * Kondisi tiap sapi dimajukan dulu sampai sekarang (atau akhir periode) supaya peternak yang
  * lama tidak merawat ikut turun walau tidak membuka kandang.
  */
-export async function farmLeaderboard(opts: { limit?: number; userId?: string } = {}): Promise<FarmRank[]> {
+export async function farmLeaderboard(opts: { limit?: number; userId?: string } = {}): Promise<{ rows: FarmRank[]; total: number }> {
   const t = await simNow();
   const rows = await sql<(FarmRow & { name: string; dept: string | null })[]>`
     SELECT f.*, u.full_name AS name, e.dept FROM farms f
@@ -320,7 +320,6 @@ export async function farmLeaderboard(opts: { limit?: number; userId?: string } 
   list.sort((a, b) => b.hearts - a.hearts || b.kg - a.kg || b.milkTotal - a.milkTotal || a.reached - b.reached);
   const ranked = list.map((x, i) => ({ ...x, rank: i + 1 }));
   const limit = opts.limit ?? 50;
-  return ranked
-    .filter((x) => x.rank <= limit || x.user_id === opts.userId)
-    .map(({ reached: _r, affection: _a, ...x }) => x);
+  const out = ranked.filter((x) => x.rank <= limit || x.user_id === opts.userId).map(({ reached: _r, affection: _a, ...x }) => x);
+  return { rows: out, total: ranked.length };
 }
