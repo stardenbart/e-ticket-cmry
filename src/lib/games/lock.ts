@@ -31,23 +31,27 @@ export async function assertGamesOpen() {
 
 // ---------------------------------------------------------------------------
 // Jam main harian (WIB): games (arkade, Moordle, TTS) hanya boleh DIMULAI di luar jam kerja —
-// istirahat siang 12.00–13.30, lalu sepulang kerja 17.00 sampai 07.00 pagi. Ini terpisah dari periode
-// di atas dan hanya menahan permulaan sesi baru; sesi yang sudah berjalan (menjawab/menebak lanjutan)
-// tidak diputus paksa saat jendelanya tertutup di tengah jalan.
+// istirahat siang 12.00–13.30, lalu sepulang kerja 17.00 sampai 07.00 pagi. Sabtu & Minggu (WIB)
+// terkecuali — libur, jadi boleh main bebas sepanjang hari. Ini terpisah dari periode di atas dan
+// hanya menahan permulaan sesi baru; sesi yang sudah berjalan (menjawab/menebak lanjutan) tidak
+// diputus paksa saat jendelanya tertutup di tengah jalan.
 // ---------------------------------------------------------------------------
 const WIB_MS = 7 * 3_600_000;
 const DAY_MS = 86_400_000;
-/** [mulai, akhir) dalam menit sejak 00:00 WIB. */
+/** [mulai, akhir) dalam menit sejak 00:00 WIB. Hanya berlaku Senin–Jumat — lihat isWeekendWib. */
 const PLAY_WINDOWS: readonly (readonly [number, number])[] = [
   [12 * 60, 13 * 60 + 30], // 12.00–13.30
   [17 * 60, 24 * 60], // 17.00–24.00
   [0, 7 * 60], // 00.00–07.00
 ];
-export const PLAY_WINDOW_TEXT = "12.00–13.30 dan 17.00–07.00 WIB";
+export const PLAY_WINDOW_TEXT = "12.00–13.30 dan 17.00–07.00 WIB (Sabtu & Minggu bebas sepanjang hari)";
 
 const minuteOfDayWib = (now: number) => Math.floor(((now + WIB_MS) % DAY_MS) / 60_000);
+/** Hari WIB: geser ke zona WIB lalu baca hari-dalam-minggu versi UTC (trik yang sama dipakai minuteOfDayWib). */
+const isWeekendWib = (now: number) => [0, 6].includes(new Date(now + WIB_MS).getUTCDay());
 
 export const isPlayWindowOpenAt = (now = Date.now()) => {
+  if (isWeekendWib(now)) return true; // Sabtu/Minggu: libur, bebas main sepanjang hari
   const m = minuteOfDayWib(now);
   return PLAY_WINDOWS.some(([a, b]) => m >= a && m < b);
 };
