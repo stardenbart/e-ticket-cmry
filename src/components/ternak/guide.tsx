@@ -1,6 +1,7 @@
 "use client";
 
 // Panduan "Grow your Cow, Grow your Farm, Grow your Money" (dibuka saat memberi nama sapi & dari tombol Panduan).
+import { createPortal } from "react-dom";
 type Catalog = {
   feeds: Record<string, { name: string; grade: string; price: number; kg: number; emoji: string; desc: string }>;
   medicine: { name: string; price: number; emoji: string; desc: string };
@@ -96,7 +97,10 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
 }
 
 export function FarmGuide({ catalog, onClose }: { catalog: Catalog; onClose: () => void }) {
-  return (
+  // Portal ke document.body: dialog ini dipakai di dalam <main class="relative z-10"> milik layout situs, yang
+  // membuat stacking context sendiri — z-50 di sini saja tidak akan pernah menang melawan header (z-40) yang jadi
+  // SIBLING dari <main>, berapa pun z-index di dalamnya. Portal memindahkan dialog keluar dari context itu.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(5,2,18,.85)] p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal aria-label="Panduan beternak" className="relative max-h-[88vh] w-full max-w-lg overflow-auto rounded-2xl border-2 border-[#19e6ff] bg-[#150b35] p-5 shadow-[0_0_24px_rgba(25,230,255,.4)]">
         <button type="button" aria-label="Tutup" onClick={onClose} className="absolute right-3 top-2 text-2xl text-white">
@@ -108,6 +112,7 @@ export function FarmGuide({ catalog, onClose }: { catalog: Catalog; onClose: () 
           Siap beternak!
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

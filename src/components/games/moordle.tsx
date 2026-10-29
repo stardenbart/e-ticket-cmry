@@ -4,6 +4,7 @@
 // Tebakan dievaluasi di server; skor harian 60 (tebakan ke-1) … 10 (ke-6), gagal 0. Waktu ikut dihitung.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, ClientApiError } from "@/lib/client-api";
 import { useServerNow } from "@/components/site/use-server-now";
 import { fmtDuration } from "./tts";
@@ -284,19 +285,24 @@ export function MoordleGame({ initial, initialStats, lock }: { initial: Today; i
 
       {toast && <div className="pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2 rounded-[10px] bg-white px-4 py-2 text-center text-sm font-bold text-[#12082b]">{toast}</div>}
 
-      {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(5,2,18,.82)] p-4" onClick={(e) => e.target === e.currentTarget && setModal(null)}>
-          <div role="dialog" aria-modal className="relative max-h-[90vh] w-full max-w-[380px] overflow-auto rounded-2xl border-2 border-[#19e6ff] bg-[#150b35] p-[18px] text-sm leading-[1.45] shadow-[0_0_24px_rgba(25,230,255,.4)]">
-            <button type="button" aria-label="Tutup" onClick={() => setModal(null)} className="absolute right-2.5 top-2 text-2xl">
-              ×
-            </button>
-            {modal === "help" ? <Help /> : <StatsView stats={stats} today={today} />}
-            <button type="button" onClick={() => setModal(null)} className="mt-3 block w-full rounded-[10px] bg-[#ff2e9f] p-[11px] text-[15px] font-extrabold shadow-[0_0_14px_rgba(255,46,159,.6)]">
-              {modal === "help" ? "Mengerti" : "Tutup"}
-            </button>
-          </div>
-        </div>
-      )}
+      {modal &&
+        // Portal ke document.body: komponen ini ada di dalam <main class="relative z-10"> milik layout situs, yang
+        // membuat stacking context sendiri — z-50 di sini saja tidak akan pernah menang melawan header (z-40) yang
+        // jadi SIBLING dari <main>. Portal memindahkan dialog keluar dari context itu.
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(5,2,18,.82)] p-4" onClick={(e) => e.target === e.currentTarget && setModal(null)}>
+            <div role="dialog" aria-modal className="relative max-h-[90vh] w-full max-w-[380px] overflow-auto rounded-2xl border-2 border-[#19e6ff] bg-[#150b35] p-[18px] text-sm leading-[1.45] shadow-[0_0_24px_rgba(25,230,255,.4)]">
+              <button type="button" aria-label="Tutup" onClick={() => setModal(null)} className="absolute right-2.5 top-2 text-2xl">
+                ×
+              </button>
+              {modal === "help" ? <Help /> : <StatsView stats={stats} today={today} />}
+              <button type="button" onClick={() => setModal(null)} className="mt-3 block w-full rounded-[10px] bg-[#ff2e9f] p-[11px] text-[15px] font-extrabold shadow-[0_0_14px_rgba(255,46,159,.6)]">
+                {modal === "help" ? "Mengerti" : "Tutup"}
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )}
       <style>{`
         @keyframes mdFlip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
         @keyframes mdShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
