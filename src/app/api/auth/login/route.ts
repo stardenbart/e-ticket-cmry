@@ -26,10 +26,11 @@ export const POST = route(async (req) => {
   const d = await body(req, schema);
   const { key, byEmail, where } = accountLookup(d.identifier || d.email || "");
   // Hanya PERCOBAAN GAGAL yang mengisi kuota (lihat assertNotLimited) — supaya satu IP kantor (NAT
-  // bersama) yang dipakai banyak karyawan login bersamaan (mis. saat war tiket) tidak saling mengunci
-  // gara-gara login yang benar. 30 kegagalan/15 menit per IP (NAT kantor wajar lebih ramai), 10/15 menit
-  // per akun (brute-force satu akun tetap dibatasi ketat).
-  await assertNotLimited(`login:ip:${ip}`, 30);
+  // bersama) yang dipakai ratusan karyawan login bersamaan (mis. saat war tiket) tidak saling mengunci
+  // gara-gara login yang benar. 100 kegagalan/15 menit per IP (menampung typo massal dari NAT kantor
+  // yang ramai; serangan brute-force sungguhan tetap kena jauh sebelum itu), 10/15 menit per akun
+  // (satu akun tetap dibatasi ketat terlepas dari IP-nya).
+  await assertNotLimited(`login:ip:${ip}`, 100);
   await assertNotLimited(`login:acct:${key}`, 10);
 
   const [u] = await sql<{ id: string; email: string; full_name: string; password_hash: string | null; role: Role; email_verified_at: Date | null; disabled_at: Date | null }[]>`
