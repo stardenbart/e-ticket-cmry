@@ -3,7 +3,7 @@
 import { sql } from "../db";
 import { ApiError } from "../http";
 import { ENTRIES, POINTS_PER_ENTRY, cellsOf, entryKey, findEntry, normalizeAnswer } from "./tts-puzzle";
-import { assertGamesOpen, gamesLockAt, isLockedAt } from "./lock";
+import { assertGamesOpen, assertPlayWindowOpen, gamesLockAt, isLockedAt } from "./lock";
 import { rewardArcade, rewardTts } from "../ternak/service";
 
 export const ARCADE_GAMES = ["snake", "flappy", "dino", "race"] as const;
@@ -83,6 +83,7 @@ export async function ttsStart(userId: string) {
   const existing = await ttsRun(userId);
   if (existing) return existing;
   await assertGamesOpen();
+  await assertPlayWindowOpen();
   await sql`INSERT INTO game_runs (user_id, game) VALUES (${userId}, 'tts') ON CONFLICT (user_id) WHERE game = 'tts' DO NOTHING`;
   return ttsRun(userId);
 }
@@ -164,6 +165,7 @@ const MAX_RATE: Record<ArcadeGame, { perSec: number; slack: number }> = {
 
 export async function arcadeStart(userId: string, game: ArcadeGame) {
   await assertGamesOpen();
+  await assertPlayWindowOpen();
   // Sesi lama yang tidak pernah diselesaikan dibersihkan agar tabel tidak menumpuk.
   await sql`DELETE FROM game_runs WHERE user_id = ${userId} AND game = ${game} AND status = 'ACTIVE' AND started_at < now() - interval '2 hours'`;
   const [r] = await sql<{ id: string }[]>`INSERT INTO game_runs (user_id, game) VALUES (${userId}, ${game}) RETURNING id`;

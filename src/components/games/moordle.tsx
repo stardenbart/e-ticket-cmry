@@ -24,7 +24,7 @@ type Today = {
   answer: { word: string; desc: string } | null;
 };
 type Stats = { played: number; won: number; streak: number; best: number; dist: number[]; points: number };
-type Lock = { lockAt: string | null; locked: boolean; notStarted?: boolean };
+type Lock = { lockAt: string | null; locked: boolean; notStarted?: boolean; playOpen?: boolean; nextPlayAt?: string | null };
 
 const LEN = 5;
 const ROWS = 6;
@@ -55,7 +55,8 @@ export function MoordleGame({ initial, initialStats, lock }: { initial: Today; i
   const zone = useRef<HTMLDivElement>(null);
   useGameFocus(active, zone);
   const done = !!today.status && !active;
-  const closed = (lock.locked || !!lock.notStarted) && !done;
+  const outsidePlayHours = lock.playOpen === false;
+  const closed = (lock.locked || !!lock.notStarted || outsidePlayHours) && !done;
 
   const say = useCallback((t: string, ms = 1500) => {
     setToast(t);
@@ -145,6 +146,7 @@ export function MoordleGame({ initial, initialStats, lock }: { initial: Today; i
 
   const elapsed = today.durationMs ?? (today.startedAt && now ? now - new Date(today.startedAt).getTime() : 0);
   const untilNext = now ? Math.max(0, new Date(today.nextResetAt).getTime() - now) : 0;
+  const untilPlay = now && lock.nextPlayAt ? Math.max(0, new Date(lock.nextPlayAt).getTime() - now) : 0;
 
   return (
     <div ref={zone} className="relative mx-auto flex max-w-[440px] flex-col items-center text-white">
@@ -208,7 +210,16 @@ export function MoordleGame({ initial, initialStats, lock }: { initial: Today; i
       {!today.status && (
         <div className="mt-5 w-full rounded-xl border border-[#19e6ff]/40 bg-[#0f0730]/90 p-4 text-sm">
           {closed ? (
-            <p className="font-semibold text-amber-300">Moordle hanya bisa dimainkan selama periode games.</p>
+            <p className="font-semibold text-amber-300">
+              {outsidePlayHours ? (
+                <>
+                  Moordle hanya bisa dimulai di luar jam kerja — 12.00–13.30 dan 17.00–07.00 WIB. Buka lagi dalam{" "}
+                  <span className="font-digits tabular-nums">{fmtDuration(untilPlay)}</span>.
+                </>
+              ) : (
+                "Moordle hanya bisa dimainkan selama periode games."
+              )}
+            </p>
           ) : (
             <>
               <p className="text-[#dbe4ff]">

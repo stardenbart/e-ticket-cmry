@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { COLS, ENTRIES, MAX_SCORE, ROWS, buildGrid, normalizeAnswer, publicPuzzle } from "@/lib/games/tts-puzzle";
 import { SHIRT_SIZES } from "@/lib/employee-shared";
 import { evaluate, nextResetAt, pointsFor, puzzleNo, wibDay, wordOf } from "@/lib/games/moordle-words";
+import { isPlayWindowOpenAt, nextPlayWindowOpensAt, outsidePlayHoursMessage } from "@/lib/games/lock";
+
+const T = (s: string) => Date.parse(s);
 
 describe("TTS Mooniverse", () => {
   it("grid 13×10, semua persilangan cocok", () => {
@@ -57,5 +60,35 @@ describe("Moordle", () => {
     const words = Array.from({ length: 45 }, (_, i) => wordOf(d + i).word);
     expect(new Set(words).size).toBe(45);
     expect(words.every((w) => w.length === 5)).toBe(true);
+  });
+});
+
+describe("Jam main harian games (di luar jam kerja: 12.00–13.30 dan 17.00–07.00 WIB)", () => {
+  it("terbuka hanya di dua jendela itu", () => {
+    const open = ["12:00", "12:30", "13:29", "17:00", "20:00", "23:59", "00:00", "03:00", "06:59"];
+    const closed = ["07:00", "08:00", "11:59", "13:30", "14:00", "16:59"];
+    for (const t of open) expect(isPlayWindowOpenAt(T(`2026-11-02T${t}+07:00`)), t).toBe(true);
+    for (const t of closed) expect(isPlayWindowOpenAt(T(`2026-11-02T${t}+07:00`)), t).toBe(false);
+  });
+  it("sebelum makan siang → buka jam 12.00 hari yang sama", () => {
+    const opens = nextPlayWindowOpensAt(T("2026-11-02T08:00:00+07:00"));
+    expect(opens?.toISOString()).toBe(new Date(T("2026-11-02T12:00:00+07:00")).toISOString());
+  });
+  it("sore sebelum pulang kerja → buka jam 17.00 hari yang sama", () => {
+    const opens = nextPlayWindowOpensAt(T("2026-11-02T15:00:00+07:00"));
+    expect(opens?.toISOString()).toBe(new Date(T("2026-11-02T17:00:00+07:00")).toISOString());
+  });
+  it("tepat jam 07.00 (mulai jam kerja) → tertutup, buka lagi jam 12.00", () => {
+    expect(isPlayWindowOpenAt(T("2026-11-02T07:00:00+07:00"))).toBe(false);
+    const opens = nextPlayWindowOpensAt(T("2026-11-02T07:00:00+07:00"));
+    expect(opens?.toISOString()).toBe(new Date(T("2026-11-02T12:00:00+07:00")).toISOString());
+  });
+  it("sedang terbuka → null (tidak perlu menunggu)", () => {
+    expect(nextPlayWindowOpensAt(T("2026-11-02T12:30:00+07:00"))).toBeNull();
+  });
+  it("pesan menyebutkan jam buka berikutnya", () => {
+    const opens = nextPlayWindowOpensAt(T("2026-11-02T15:00:00+07:00"))!;
+    expect(outsidePlayHoursMessage(opens)).toContain("17:00");
+    expect(outsidePlayHoursMessage(opens)).toContain("12.00–13.30 dan 17.00–07.00 WIB");
   });
 });

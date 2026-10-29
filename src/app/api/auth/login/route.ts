@@ -7,7 +7,7 @@ import { accountLookup } from "@/lib/account";
 import { verifyPassword } from "@/lib/crypto";
 import { createSession, isStaffRole, type Role } from "@/lib/auth";
 import { issueOtp } from "@/lib/otp";
-import { rateLimit } from "@/lib/rate-limit";
+import { assertNotLimited, recordFailure } from "@/lib/rate-limit";
 import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
@@ -25,15 +25,22 @@ export const POST = route(async (req) => {
   const ip = clientIp(req);
   const d = await body(req, schema);
   const { key, byEmail, where } = accountLookup(d.identifier || d.email || "");
-  // 10 percobaan per 15 menit per akun dan per IP.
-  await rateLimit(`login:ip:${ip}`, 10, 900);
-  await rateLimit(`login:acct:${key}`, 10, 900);
+  // Hanya PERCOBAAN GAGAL yang mengisi kuota (lihat assertNotLimited) — supaya satu IP kantor (NAT
+  // bersama) yang dipakai banyak karyawan login bersamaan (mis. saat war tiket) tidak saling mengunci
+  // gara-gara login yang benar. 30 kegagalan/15 menit per IP (NAT kantor wajar lebih ramai), 10/15 menit
+  // per akun (brute-force satu akun tetap dibatasi ketat).
+  await assertNotLimited(`login:ip:${ip}`, 30);
+  await assertNotLimited(`login:acct:${key}`, 10);
 
   const [u] = await sql<{ id: string; email: string; full_name: string; password_hash: string | null; role: Role; email_verified_at: Date | null; disabled_at: Date | null }[]>`
     SELECT id, email, full_name, password_hash, role, email_verified_at, disabled_at FROM users
     WHERE ${where}`;
   const ok = await verifyPassword(d.password, u?.password_hash ?? null);
-  if (!u || !ok || u.disabled_at) throw new ApiError(401, "INVALID_CREDENTIALS", byEmail ? "Email atau password salah." : "NIK atau password salah.");
+  if (!u || !ok || u.disabled_at) {
+    await recordFailure(`login:ip:${ip}`, 900);
+    await recordFailure(`login:acct:${key}`, 900);
+    throw new ApiError(401, "INVALID_CREDENTIALS", byEmail ? "Email atau password salah." : "NIK atau password salah.");
+  }
 
   if (!u.email_verified_at && !env.EMAIL_VERIFICATION) {
     await sql`UPDATE users SET email_verified_at = now() WHERE id = ${u.id}`;

@@ -42,7 +42,7 @@ export default async function ArcadePage({ params }: { params: Promise<{ game: s
   if (!isArcade(game)) notFound();
   const user = await requirePageUser();
   const lock = await gamesLockStatus();
-  if (lock.locked || lock.notStarted) {
+  if (lock.locked || lock.notStarted || !lock.playOpen) {
     return (
       <div className="mx-auto max-w-3xl px-4 pb-16 pt-24 sm:pt-28">
         <Link href="/games" className="text-sm font-semibold text-[#19e6ff] hover:underline">

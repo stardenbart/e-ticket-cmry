@@ -2,7 +2,7 @@
 // dikirim ke browser setelah permainan hari itu selesai.
 import { sql } from "../db";
 import { ApiError } from "../http";
-import { assertGamesOpen } from "./lock";
+import { assertGamesOpen, assertPlayWindowOpen } from "./lock";
 import { rewardMoordle } from "../ternak/service";
 import { MAX_GUESSES, WORD_LEN, evaluate, nextResetAt, normalizeGuess, pointsFor, puzzleNo, wibDay, wordOf, type Mark } from "./moordle-words";
 
@@ -46,6 +46,7 @@ export function moordleView(run: MoordleRun | undefined, day = wibDay()) {
 
 export async function moordleStart(userId: string) {
   await assertGamesOpen();
+  await assertPlayWindowOpen();
   const day = wibDay();
   await sql`
     INSERT INTO game_runs (user_id, game, state) VALUES (${userId}, 'moordle', ${sql.json({ day, guesses: [] })})

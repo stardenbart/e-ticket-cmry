@@ -51,7 +51,7 @@ export function ArcadeShell({
     runId.current = api<{ runId: string }>(`/api/games/arcade/${game}/start`, { method: "POST", json: {} })
       .then((r) => r.runId)
       .catch((e) => {
-        if (e instanceof ClientApiError && (e.data.code === "GAMES_LOCKED" || e.data.code === "GAMES_NOT_STARTED")) setErr(e.message);
+        if (e instanceof ClientApiError && (e.data.code === "GAMES_LOCKED" || e.data.code === "GAMES_NOT_STARTED" || e.data.code === "OUTSIDE_PLAY_HOURS")) setErr(e.message);
         return null;
       });
   }, [game]);

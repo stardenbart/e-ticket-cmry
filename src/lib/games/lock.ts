@@ -2,7 +2,7 @@
 // & kandang tertutup. Setelah akhir: kondisi sapi dibekukan, leaderboard & pemenang hanya untuk admin.
 import { sql } from "../db";
 import { ApiError } from "../http";
-import { fmtDateTime } from "../format";
+import { fmtDateTime, fmtTime } from "../format";
 
 type Period = { startAt: Date | null; lockAt: Date | null };
 
@@ -29,15 +29,72 @@ export async function assertGamesOpen() {
   return p;
 }
 
-export type LockStatus = { startAt: string | null; lockAt: string | null; locked: boolean; notStarted: boolean };
+// ---------------------------------------------------------------------------
+// Jam main harian (WIB): games (arkade, Moordle, TTS) hanya boleh DIMULAI di luar jam kerja —
+// istirahat siang 12.00–13.30, lalu sepulang kerja 17.00 sampai 07.00 pagi. Ini terpisah dari periode
+// di atas dan hanya menahan permulaan sesi baru; sesi yang sudah berjalan (menjawab/menebak lanjutan)
+// tidak diputus paksa saat jendelanya tertutup di tengah jalan.
+// ---------------------------------------------------------------------------
+const WIB_MS = 7 * 3_600_000;
+const DAY_MS = 86_400_000;
+/** [mulai, akhir) dalam menit sejak 00:00 WIB. */
+const PLAY_WINDOWS: readonly (readonly [number, number])[] = [
+  [12 * 60, 13 * 60 + 30], // 12.00–13.30
+  [17 * 60, 24 * 60], // 17.00–24.00
+  [0, 7 * 60], // 00.00–07.00
+];
+export const PLAY_WINDOW_TEXT = "12.00–13.30 dan 17.00–07.00 WIB";
+
+const minuteOfDayWib = (now: number) => Math.floor(((now + WIB_MS) % DAY_MS) / 60_000);
+
+export const isPlayWindowOpenAt = (now = Date.now()) => {
+  const m = minuteOfDayWib(now);
+  return PLAY_WINDOWS.some(([a, b]) => m >= a && m < b);
+};
+
+/** Waktu absolut untuk menit `m` (0–1439) WIB berikutnya, dimajukan ke besok bila menit itu sudah lewat hari ini. */
+function nextWibMinute(now: number, m: number) {
+  const midnightWib = now - ((now + WIB_MS) % DAY_MS);
+  const t = midnightWib + m * 60_000;
+  return new Date(t <= now ? t + DAY_MS : t);
+}
+
+/** Kapan jendela main berikutnya terbuka. `null` bila sedang terbuka sekarang. */
+export function nextPlayWindowOpensAt(now = Date.now()): Date | null {
+  if (isPlayWindowOpenAt(now)) return null;
+  const m = minuteOfDayWib(now);
+  const todayStart = PLAY_WINDOWS.map(([a]) => a).find((a) => a > m);
+  return nextWibMinute(now, todayStart ?? PLAY_WINDOWS[0][0]);
+}
+
+export const outsidePlayHoursMessage = (opensAt: Date) => `Games hanya bisa dimulai pukul ${PLAY_WINDOW_TEXT} (di luar jam kerja). Main lagi mulai ${fmtTime(opensAt)}.`;
+
+/** Lempar 409 bila di luar jam main harian. Pasang hanya di jalur MEMULAI sesi baru (start). */
+export async function assertPlayWindowOpen() {
+  const opensAt = nextPlayWindowOpensAt();
+  if (opensAt) throw new ApiError(409, "OUTSIDE_PLAY_HOURS", outsidePlayHoursMessage(opensAt));
+}
+
+export type LockStatus = {
+  startAt: string | null;
+  lockAt: string | null;
+  locked: boolean;
+  notStarted: boolean;
+  /** Jam main harian (lihat PLAY_WINDOW_TEXT) — hanya menahan permulaan sesi baru. */
+  playOpen: boolean;
+  nextPlayAt: string | null;
+};
 
 export async function gamesLockStatus(): Promise<LockStatus> {
   const p = await gamesPeriod();
+  const opensAt = nextPlayWindowOpensAt();
   return {
     startAt: p.startAt?.toISOString() ?? null,
     lockAt: p.lockAt?.toISOString() ?? null,
     locked: isLockedAt(p.lockAt),
     notStarted: notStartedAt(p.startAt),
+    playOpen: !opensAt,
+    nextPlayAt: opensAt?.toISOString() ?? null,
   };
 }
 

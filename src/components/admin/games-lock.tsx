@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client-api";
-import { fmtDateTime, utcToZonedLocal, zonedLocalToUtc } from "@/lib/format";
+import { fmtDateTime, fmtTime, utcToZonedLocal, zonedLocalToUtc } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Spinner } from "@/components/ui";
 import { Td, Th, useToast } from "./kit";
 
-type Lock = { startAt: string | null; lockAt: string | null; locked: boolean; notStarted: boolean };
+type Lock = { startAt: string | null; lockAt: string | null; locked: boolean; notStarted: boolean; playOpen: boolean; nextPlayAt: string | null };
 type Row = {
   rank: number;
   user_id: string;
@@ -94,7 +94,16 @@ export function GamesLock() {
           ) : (
             <Badge tone="green">Berlangsung{lock.lockAt ? ` — berakhir ${fmtDateTime(lock.lockAt)}` : ", tanpa batas akhir"}</Badge>
           )}
+          {lock && !lock.locked && !lock.notStarted && (
+            <Badge tone={lock.playOpen ? "green" : "amber"}>
+              {lock.playOpen ? "Jam main: terbuka sekarang" : `Jam main: tertutup — buka lagi ${fmtTime(lock.nextPlayAt!)}`}
+            </Badge>
+          )}
         </div>
+        <p className="mb-4 -mt-2 text-xs text-muted">
+          Di luar periode di atas, games juga hanya bisa <b>dimulai</b> pukul <b>12.00–13.30</b> dan <b>17.00–07.00 WIB</b> (di luar jam kerja) — jadwal tetap, tidak bisa diubah dari sini. Sesi
+          yang sudah berjalan tidak diputus saat jendela ini tertutup.
+        </p>
         <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
           <Field label="Mulai (WIB)" htmlFor="g-start">
             <Input id="g-start" type="datetime-local" value={start} onChange={(x) => setStart(x.target.value)} className="w-60" />
