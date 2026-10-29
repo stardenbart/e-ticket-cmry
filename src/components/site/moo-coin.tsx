@@ -11,7 +11,7 @@ export function MooCoin({ className = "" }: { className?: string }) {
           <stop offset="100%" stopColor="#c6900f" />
         </radialGradient>
         <path id="mc-top" d="M 13,54 A 37,37 0 0 1 87,54" fill="none" />
-        <path id="mc-bottom" d="M 87,58 A 37,37 0 0 1 13,58" fill="none" />
+        <path id="mc-bottom" d="M 13,58 A 37,37 0 0 0 87,58" fill="none" />
       </defs>
       <circle cx="50" cy="50" r="48" fill="url(#mc-face)" stroke="#7a4e05" strokeWidth="3" />
       <circle cx="50" cy="50" r="41" fill="none" stroke="#a9710c" strokeWidth="1.2" />
