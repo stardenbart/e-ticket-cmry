@@ -314,7 +314,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
             </Tile>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Bar label="Afeksi" right={`${farm.hearts} ♥`} pct={farm.affection} color={affColor} hint="Naik: makan tepat waktu, elus, bersih, main game." />
             <Bar
               label={g.next ? `Umur · menuju ${g.next.name}` : "Umur · Dewasa"}
@@ -324,6 +324,7 @@ export function Farm({ initial, catalog, ended, notStarted }: { initial: FarmVie
               hint={g.next ? `Sapi naik tahap otomatis tiap ${catalog.stageDays} hari. Susu bisa diperah saat Dewasa.` : "Sapi Dewasa: 5 ♥ + Konsentrat Supernova 2× sehari = peluang susu Grade S."}
             />
             <Bar
+              className="sm:col-span-2"
               label={g.underweight ? "Berat · KURANG GIZI ⚠️" : g.idealKg ? `Berat · ideal ${farm.stage}` : `Berat · target ideal ${g.next?.name ?? ""}`}
               right={`${farm.kg.toLocaleString("id-ID")} / ${targetKg} kg`}
               pct={weightPct}
@@ -520,10 +521,10 @@ function Tile({ label, tone, children }: { label: string; tone: keyof typeof TIL
   );
 }
 
-function Bar({ label, right, pct, color, hint }: { label: string; right: string; pct: number; color: string; hint: string }) {
+function Bar({ label, right, pct, color, hint, className }: { label: string; right: string; pct: number; color: string; hint: string; className?: string }) {
   return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+    <div className={className}>
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-sm">
         <span className="font-bold text-gray-700">{label}</span>
         <span className="font-bold tabular-nums text-gray-700">{right}</span>
       </div>
