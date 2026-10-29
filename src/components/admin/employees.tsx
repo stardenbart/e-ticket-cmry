@@ -207,6 +207,7 @@ export function Employees() {
               <Th>Akun tertaut</Th>
               <Th>Tiket</Th>
               <Th>Baju</Th>
+              <Th>Kirim Akun/Tiket</Th>
               <Th />
             </tr>
           </thead>
@@ -260,6 +261,9 @@ export function Employees() {
                   )}
                 </Td>
                 <Td className="font-semibold">{r.shirt_size ?? "—"}</Td>
+                <Td className="min-w-48">
+                  <AccountEmailCell row={r} onSent={(msg) => { toast({ tone: "ok", text: msg }); load(); }} />
+                </Td>
                 <Td className="whitespace-nowrap text-right text-sm font-semibold">
                   <button className="text-cimory-blue hover:underline" onClick={() => setEdit(r)}>
                     Ubah
@@ -332,6 +336,85 @@ function StatusTab({ active, onClick, label, value, hint, tone }: { active: bool
       <p className={`mt-1 text-2xl font-bold tabular-nums ${color}`}>{fmtNumber(value)}</p>
       {hint && <p className="text-xs text-muted">{hint}</p>}
     </button>
+  );
+}
+
+/**
+ * Trigger manual kirim email akun/tiket per karyawan (dipakai mis. untuk batch VIP Corporate):
+ *  - belum punya akun: isi email tujuan → akun dibuat (password default digenerate) + email berisi
+ *    login & tiket (bila sudah ada, mis. VIP Pass) terkirim sekaligus.
+ *  - sudah punya akun: pilih mau generate password baru & kirim ulang, atau kirim ulang tiketnya saja.
+ */
+function AccountEmailCell({ row, onSent }: { row: Row; onSent: (msg: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [mode, setMode] = useState<"reset" | "resend_ticket">("reset");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function createAccount() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ message: string }>(`/api/admin/employees/${encodeURIComponent(row.ident)}/account-email`, { json: { email: email.trim() } });
+      onSent(r.message);
+      setEmail("");
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal membuat akun.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function trigger() {
+    if (mode === "resend_ticket") {
+      if (!row.ticket_id) return;
+      setBusy(true);
+      setErr(null);
+      try {
+        const r = await api<{ message: string }>(`/api/admin/tickets/${row.ticket_id}`, { json: { action: "resend" } });
+        onSent(r.message);
+      } catch (e) {
+        setErr(e instanceof ClientApiError ? e.message : "Gagal mengirim.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (!confirm(`Generate password baru untuk ${row.user_email} dan kirim ulang lewat email?`)) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ message: string }>(`/api/admin/employees/${encodeURIComponent(row.ident)}/account-email`, { json: {} });
+      onSent(r.message);
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal mengirim.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!row.user_id) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email tujuan" className="!py-1.5 text-xs" aria-label={`Email untuk ${row.name}`} />
+        <Button className="!px-2 !py-1.5 text-xs" disabled={busy || !email.trim()} onClick={createAccount}>
+          {busy && <Spinner />} Buat akun & kirim
+        </Button>
+        {err && <p className="text-xs text-cimory-red-dark">{err}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} className="!py-1.5 text-xs" aria-label={`Pilihan email untuk ${row.name}`}>
+        <option value="reset">Reset password & kirim ulang</option>
+        {row.ticket_id && <option value="resend_ticket">Kirim ulang tiket saja</option>}
+      </Select>
+      <Button variant="secondary" className="!px-2 !py-1.5 text-xs" disabled={busy} onClick={trigger}>
+        {busy && <Spinner />} Kirim
+      </Button>
+      {err && <p className="text-xs text-cimory-red-dark">{err}</p>}
+    </div>
   );
 }
 

@@ -20,7 +20,7 @@ export const POST = route(async (req) => {
   const hash = await hashPassword(d.password);
   await sql.begin(async (tx) => {
     // Kode reset dikirim ke email → sekaligus membuktikan kepemilikan email.
-    await tx`UPDATE users SET password_hash = ${hash}, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${u.id}`;
+    await tx`UPDATE users SET password_hash = ${hash}, email_verified_at = coalesce(email_verified_at, now()), must_change_password = false WHERE id = ${u.id}`;
     await tx`DELETE FROM sessions WHERE user_id = ${u.id}`;
   });
   return json({ ok: true, message: "Password berhasil diubah. Silakan login." });

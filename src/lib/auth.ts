@@ -21,6 +21,8 @@ export type SessionUser = {
   nik: string | null;
   /** Nomor HP (08xxxxxxxxxx); null untuk akun lama yang belum mengisi. */
   phone: string | null;
+  /** true = akun dibuatkan admin dengan password default; wajib ganti sebelum memakai fitur lain. */
+  must_change_password: boolean;
 };
 
 export const SESSION_COOKIE = "sid";
@@ -67,7 +69,7 @@ export const currentUser = cache(async (): Promise<SessionUser | null> => {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const [u] = await sql<SessionUser[]>`
-    SELECT u.id, u.email, u.full_name, u.role, u.id_type, u.id_last4, u.identity_hash, u.email_verified_at, u.nik, u.phone
+    SELECT u.id, u.email, u.full_name, u.role, u.id_type, u.id_last4, u.identity_hash, u.email_verified_at, u.nik, u.phone, u.must_change_password
     FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ${sha256(token)} AND s.expires_at > now() AND u.disabled_at IS NULL`;
   return u ?? null;

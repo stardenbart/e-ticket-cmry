@@ -8,7 +8,7 @@ import { sql } from "@/lib/db";
 import { redis } from "@/lib/redis";
 import { decrypt } from "@/lib/crypto";
 import { enqueue } from "@/lib/outbox";
-import { MAIL_FROM, mailer, otpEmail, qrCid, simpleEmail, ticketEmail } from "@/lib/email";
+import { MAIL_FROM, mailer, otpEmail, qrCid, simpleEmail, ticketEmail, accountWelcomeEmail } from "@/lib/email";
 import { getTicket, ticketPdf, qrTokenFor } from "@/lib/tickets";
 import { qrPng } from "@/lib/qr";
 import { env } from "@/lib/env";
@@ -60,6 +60,22 @@ async function deliver(row: OutboxRow) {
       await sql`UPDATE tickets SET email_status = 'SENT' WHERE id = ${t.id}`;
       return;
     }
+    case "ACCOUNT_WELCOME": {
+      if (!p.password_enc) return; // sudah dibersihkan (terkirim sebelumnya)
+      const [u] = await sql<{ email: string; full_name: string; disabled_at: Date | null }[]>`SELECT email, full_name, disabled_at FROM users WHERE id = ${String(p.userId)}`;
+      if (!u || u.disabled_at) return;
+      const ticket = p.ticketId ? await getTicket(String(p.ticketId)) : null;
+      const password = decrypt(String(p.password_enc));
+      const attachments = ticket
+        ? [
+            { filename: "qr-tiket.png", content: await qrPng(qrTokenFor(ticket), 480), cid: qrCid(ticket.id), contentType: "image/png", contentDisposition: "inline" as const },
+            { filename: `tiket-${ticket.id.slice(0, 8)}.pdf`, content: Buffer.from(await ticketPdf(ticket)), contentType: "application/pdf" },
+          ]
+        : undefined;
+      await send(u.email, accountWelcomeEmail({ name: u.full_name, email: u.email, password, ticket }), attachments);
+      if (ticket) await sql`UPDATE tickets SET email_status = 'SENT' WHERE id = ${ticket.id}`;
+      return;
+    }
     case "TICKET_CANCELLED": {
       const t = await getTicket(String(p.ticketId));
       if (!t || !t.email) return;
@@ -109,14 +125,14 @@ async function processOne(): Promise<boolean> {
     if (!row) return false;
     try {
       await deliver(row);
-      // Kode OTP plaintext (terenkripsi) dihapus begitu terkirim.
-      await tx`UPDATE outbox SET sent_at = now(), attempts = attempts + 1, last_error = NULL, payload = payload - 'code_enc' WHERE id = ${row.id}`;
+      // Kode OTP / password default (terenkripsi) dihapus begitu terkirim.
+      await tx`UPDATE outbox SET sent_at = now(), attempts = attempts + 1, last_error = NULL, payload = payload - 'code_enc' - 'password_enc' WHERE id = ${row.id}`;
       log("outbox.sent", { id: row.id, type: row.type });
     } catch (e) {
       const attempts = row.attempts + 1;
       const err = e instanceof Error ? e.message : String(e);
       if (attempts >= MAX_ATTEMPTS) {
-        await tx`UPDATE outbox SET attempts = ${attempts}, failed_at = now(), last_error = ${err}, payload = payload - 'code_enc' WHERE id = ${row.id}`;
+        await tx`UPDATE outbox SET attempts = ${attempts}, failed_at = now(), last_error = ${err}, payload = payload - 'code_enc' - 'password_enc' WHERE id = ${row.id}`;
         if (row.payload.ticketId) await tx`UPDATE tickets SET email_status = 'FAILED' WHERE id = ${String(row.payload.ticketId)}`;
         log("outbox.failed", { id: row.id, type: row.type, err });
       } else {

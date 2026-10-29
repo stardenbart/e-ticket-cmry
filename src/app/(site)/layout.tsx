@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import "@/components/site/site.css";
 import "@/components/site/theme.css";
+import { currentUser } from "@/lib/auth";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { StarSky } from "@/components/site/ornaments";
@@ -38,7 +41,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#020A17" };
 
-export default function SiteLayout({ children }: { children: React.ReactNode }) {
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const u = await currentUser();
+  if (u?.must_change_password) {
+    const path = (await headers()).get("x-pathname") ?? "/";
+    if (!path.startsWith("/ganti-password")) redirect(`/ganti-password?next=${encodeURIComponent(path)}`);
+  }
   return (
     <div className={`theme-mooniverse relative flex min-h-dvh flex-col overflow-x-clip ${jakarta.variable} ${orbitron.variable} ${rajdhani.variable} ${quicksand.variable} ${marker.variable}`}>
       <a href="#konten" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#9afcff] focus:px-4 focus:py-2 focus:text-[#020a17]">

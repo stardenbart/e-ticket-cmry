@@ -54,6 +54,28 @@ export function otpEmail(name: string, purpose: string, code: string) {
 /** Content-ID unik berformat nama@domain — paling konsisten dirender Gmail & Outlook. */
 export const qrCid = (ticketId: string) => `qr-${ticketId}@mooniverse.cimory`;
 
+/** Blok QR + info tiket, dipakai bersama oleh ticketEmail() dan accountWelcomeEmail(). */
+function ticketDetailsBlock(t: TicketView) {
+  const when = `${fmtDate(t.start_at, t.timezone)}, ${fmtTime(t.start_at, t.timezone)}`;
+  return `
+<div style="text-align:center;margin:20px 0"><img src="cid:${qrCid(t.id)}" width="240" height="240" alt="QR tiket" style="display:block;margin:0 auto;border:1px solid #E2E8F0;border-radius:12px;background:#fff"/></div>
+<p style="text-align:center;font-size:12px;color:#64748B;margin-top:-8px">QR tidak tampil? Klik "Tampilkan gambar" di email ini, buka lampiran PDF, atau lihat di menu Tiket Saya.</p>
+<table role="presentation" width="100%" style="font-size:14px;border-collapse:collapse">
+<tr><td style="color:#64748B;padding:6px 0;width:38%">Nama pemegang</td><td style="font-weight:600">${esc(t.holder_name)}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">Kategori</td><td style="font-weight:600">${esc(t.category_name)}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">NIK / Dept</td><td style="font-weight:600">${esc([t.nik && displayNik(t.nik), t.dept].filter(Boolean).join(" / ") || "-")}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">Ukuran baju</td><td style="font-weight:600">${esc(t.shirt_size ?? "-")}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">Tanggal</td><td style="font-weight:600">${esc(when)}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">Lokasi</td><td style="font-weight:600">${esc(t.venue)}${t.address ? `<br><span style="font-weight:400;color:#475569">${esc(t.address)}</span>` : ""}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">ID tiket</td><td style="font-family:monospace;font-size:12px">${t.id}</td></tr>
+</table>
+<div style="background:#FEF2F2;border-left:4px solid #E63946;padding:12px 14px;margin:20px 0;border-radius:8px;font-size:14px">
+<b>${t.nik && /^\d{16}$/.test(t.nik) ? "Bawa KTP" : "Bawa Kartu Karyawan"}</b> (${esc(t.nik && /^\d{16}$/.test(t.nik) ? displayNik(t.nik) : `NIK ${t.nik ?? "-"}`)}). Nama dan NIK di tiket dicocokkan di gate. Jangan bagikan foto QR ini.</div>`;
+}
+
+const ctaButton = (label: string, url: string) =>
+  `<p style="text-align:center"><a href="${url}" style="display:inline-block;background:#1B3A6F;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">${esc(label)}</a></p>`;
+
 export function ticketEmail(t: TicketView, kind: "ISSUED" | "RESEND" | "REISSUED" | "REMINDER" | "UPGRADED") {
   const tier = /vip/i.test(t.category_name) ? "VIP" : t.category_name;
   const when = `${fmtDate(t.start_at, t.timezone)}, ${fmtTime(t.start_at, t.timezone)}`;
@@ -76,21 +98,32 @@ export function ticketEmail(t: TicketView, kind: "ISSUED" | "RESEND" | "REISSUED
 <p>Halo ${esc(t.holder_name)},</p>
 <p>${esc(intro)}</p>
 ${t.email_text ? `<p style="color:#334155">${esc(t.email_text)}</p>` : ""}
-<div style="text-align:center;margin:20px 0"><img src="cid:${qrCid(t.id)}" width="240" height="240" alt="QR tiket" style="display:block;margin:0 auto;border:1px solid #E2E8F0;border-radius:12px;background:#fff"/></div>
-<p style="text-align:center;font-size:12px;color:#64748B;margin-top:-8px">QR tidak tampil? Klik "Tampilkan gambar" di email ini, buka lampiran PDF, atau lihat di menu Tiket Saya.</p>
-<table role="presentation" width="100%" style="font-size:14px;border-collapse:collapse">
-<tr><td style="color:#64748B;padding:6px 0;width:38%">Nama pemegang</td><td style="font-weight:600">${esc(t.holder_name)}</td></tr>
-<tr><td style="color:#64748B;padding:6px 0">Kategori</td><td style="font-weight:600">${esc(t.category_name)}</td></tr>
-<tr><td style="color:#64748B;padding:6px 0">NIK / Dept</td><td style="font-weight:600">${esc([t.nik && displayNik(t.nik), t.dept].filter(Boolean).join(" / ") || "-")}</td></tr>
-<tr><td style="color:#64748B;padding:6px 0">Ukuran baju</td><td style="font-weight:600">${esc(t.shirt_size ?? "-")}</td></tr>
-<tr><td style="color:#64748B;padding:6px 0">Tanggal</td><td style="font-weight:600">${esc(when)}</td></tr>
-<tr><td style="color:#64748B;padding:6px 0">Lokasi</td><td style="font-weight:600">${esc(t.venue)}${t.address ? `<br><span style="font-weight:400;color:#475569">${esc(t.address)}</span>` : ""}</td></tr>
-<tr><td style="color:#64748B;padding:6px 0">ID tiket</td><td style="font-family:monospace;font-size:12px">${t.id}</td></tr>
-</table>
-<div style="background:#FEF2F2;border-left:4px solid #E63946;padding:12px 14px;margin:20px 0;border-radius:8px;font-size:14px">
-<b>${t.nik && /^\d{16}$/.test(t.nik) ? "Bawa KTP" : "Bawa Kartu Karyawan"}</b> (${esc(t.nik && /^\d{16}$/.test(t.nik) ? displayNik(t.nik) : `NIK ${t.nik ?? "-"}`)}). Nama dan NIK di tiket dicocokkan di gate. Jangan bagikan foto QR ini.</div>
-<p style="text-align:center"><a href="${ticketUrl}" style="display:inline-block;background:#1B3A6F;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">Buka di Tiket Saya</a></p>`);
+${ticketDetailsBlock(t)}
+${ctaButton("Buka di Tiket Saya", ticketUrl)}`);
   return { subject, html, text: `${intro}\n${t.event_name} — ${when}\n${t.venue}\nKategori: ${t.category_name}\nLihat tiket: ${ticketUrl}` };
+}
+
+/**
+ * Akun dibuatkan admin (mis. batch VIP Corporate) dengan password default digenerate sistem.
+ * Berisi info login + (bila sudah ada) tiket & QR-nya sekaligus — akun wajib ganti password saat login pertama.
+ */
+export function accountWelcomeEmail(opts: { name: string; email: string; password: string; ticket: TicketView | null }) {
+  const { name, email, password, ticket } = opts;
+  const subject = ticket ? `Akun & tiket Anda: ${ticket.event_name}` : "Akun Anda sudah disiapkan — Cimory Employee Gathering 2026";
+  const loginUrl = `${env.APP_URL}/login`;
+  const html = layout("Akun Anda sudah disiapkan", `
+<p>Halo ${esc(name)},</p>
+<p>Akun Anda untuk Cimory Employee Gathering 2026 sudah dibuatkan. Gunakan info berikut untuk masuk:</p>
+<table role="presentation" width="100%" style="font-size:14px;border-collapse:collapse;margin:14px 0">
+<tr><td style="color:#64748B;padding:6px 0;width:30%">Email</td><td style="font-weight:600">${esc(email)}</td></tr>
+<tr><td style="color:#64748B;padding:6px 0">Password</td><td style="font-weight:700;font-family:monospace;font-size:16px;letter-spacing:.03em">${esc(password)}</td></tr>
+</table>
+<div style="background:#FFFBEB;border-left:4px solid #D97706;padding:12px 14px;margin:16px 0;border-radius:8px;font-size:14px">
+Demi keamanan, Anda akan diminta mengganti password ini saat login pertama kali. Jangan teruskan email ini ke orang lain.</div>
+${ctaButton("Login Sekarang", loginUrl)}
+${ticket ? `<p style="margin-top:24px">Tiket Anda untuk <b>${esc(ticket.event_name)}</b>:</p>${ticketDetailsBlock(ticket)}` : ""}`);
+  const text = [`Akun Anda sudah disiapkan.`, `Email: ${email}`, `Password: ${password}`, `Wajib ganti password saat login pertama.`, `Login: ${loginUrl}`].join("\n");
+  return { subject, html, text };
 }
 
 export function simpleEmail(title: string, paragraphs: string[], cta?: { label: string; url: string }) {

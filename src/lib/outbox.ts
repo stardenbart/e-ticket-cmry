@@ -8,6 +8,7 @@ export type OutboxType =
   | "TICKET_UPGRADED"
   | "TICKET_CANCELLED"
   | "EVENT_CANCELLED"
+  | "ACCOUNT_WELCOME"
   | "STAFF_INVITE"
   | "REMINDER_H3"
   | "ADMIN_ALERT";

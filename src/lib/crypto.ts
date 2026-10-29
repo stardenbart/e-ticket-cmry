@@ -44,6 +44,14 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${SCRYPT.N}$${salt.toString("base64")}$${key.toString("base64")}`;
 }
 
+/** Password default yang digenerate sistem — alfabet tanpa karakter yang mirip (0/O, 1/l/I) biar gampang dibaca/diketik ulang. */
+const PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+
+export function generatePassword(length = 12): string {
+  const bytes = crypto.randomBytes(length);
+  return Array.from(bytes, (b) => PASSWORD_ALPHABET[b % PASSWORD_ALPHABET.length]).join("");
+}
+
 export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
   if (!stored) return false;
   const [algo, n, saltB64, keyB64] = stored.split("$");
