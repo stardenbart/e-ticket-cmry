@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
-import { Modal, Td, Th, useToast } from "./kit";
+import { Modal, Stat, Td, Th, useToast } from "./kit";
 
 type Cat = { id: string; name: string; is_grand: boolean; prize: string; sort_order: number; assigned: number; eligible: number; pool: number; winners: number };
 type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; drawn_at: string };
@@ -18,6 +18,7 @@ export function DrawAdmin() {
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<Cat | "new" | null>(null);
   const [filterCat, setFilterCat] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const { toast, toastNode } = useToast();
 
   const load = useCallback(async () => {
@@ -68,6 +69,20 @@ export function DrawAdmin() {
                 Ekspor pemenang
               </a>
             )}
+            {evId && (
+              <a href={`/api/admin/undian/template?eventId=${evId}`} className="inline-flex items-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-cimory-blue hover:bg-slate-50">
+                Unduh template
+              </a>
+            )}
+            <Button
+              variant="secondary"
+              className="!py-2.5 text-sm"
+              onClick={() => setImportOpen(true)}
+              disabled={!data?.categories.length}
+              title={data && !data.categories.length ? "Buat kategori undian dulu" : undefined}
+            >
+              Impor peserta (Excel)
+            </Button>
             <Button className="!py-2.5 text-sm" onClick={() => setEdit("new")} disabled={!evId}>
               + Kategori undian
             </Button>
@@ -204,8 +219,159 @@ export function DrawAdmin() {
           }}
         />
       )}
+      {importOpen && evId && (
+        <DrawImportModal
+          eventId={evId}
+          onClose={() => setImportOpen(false)}
+          onDone={(msg) => {
+            setImportOpen(false);
+            toast({ tone: "ok", text: msg });
+            load();
+          }}
+        />
+      )}
       {toastNode}
     </div>
+  );
+}
+
+type ImportPreview = {
+  token: string;
+  filename: string;
+  stats: { total: number; valid: number; invalid: number; noTicket: number };
+  perCategory: { id: string; name: string; count: number }[];
+  errors: { row: number; nik: string; messages: string[] }[];
+  moreErrors: number;
+};
+
+/** Impor Excel/CSV: NIK (+ nama) → kategori undian. Pratinjau dulu, lalu simpan. */
+function DrawImportModal({ eventId, onClose, onDone }: { eventId: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [replace, setReplace] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function upload(file: File) {
+    setBusy(true);
+    setErr(null);
+    setPreview(null);
+    const form = new FormData();
+    form.append("file", file);
+    form.append("eventId", eventId);
+    try {
+      const res = await fetch("/api/admin/undian/import", { method: "POST", body: form, credentials: "same-origin" });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error?.message ?? "Gagal membaca file.");
+      setPreview(d as ImportPreview);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function commit() {
+    if (!preview) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ added: number; removed: number; rows: number }>("/api/admin/undian/import", { json: { token: preview.token, replace } });
+      onDone(`Impor selesai: ${fmtNumber(r.rows)} karyawan, ${fmtNumber(r.added)} penempatan baru${replace ? `, ${fmtNumber(r.removed)} dilepas` : ""}.`);
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title="Impor peserta undian"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={commit} disabled={busy || !preview || preview.stats.valid === 0}>
+            {busy && <Spinner />} Simpan {preview ? `${fmtNumber(preview.stats.valid)} karyawan` : ""}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        <p>
+          Unggah <b>.xlsx</b>/<b>.csv</b> dengan kolom <b>NIK</b>, <b>Nama</b> (opsional, dicocokkan dengan Data Karyawan), dan <b>Kategori Undian</b> — nama kategori harus sama
+          dengan yang sudah dibuat di halaman ini; lebih dari satu kategori dipisah koma. Lihat{" "}
+          <a className="font-semibold text-cimory-blue underline" href={`/api/admin/undian/template?eventId=${eventId}`}>
+            template
+          </a>
+          . Hanya karyawan yang sudah klaim tiket yang bisa ikut undian.
+        </p>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+          disabled={busy}
+          onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+          className="block w-full rounded-xl border border-dashed border-line p-4"
+        />
+        {busy && !preview && (
+          <p className="flex items-center gap-2 text-muted">
+            <Spinner /> Membaca file…
+          </p>
+        )}
+        {err && <Alert tone="red">{err}</Alert>}
+        {preview && (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Baris di file" value={fmtNumber(preview.stats.total)} />
+              <Stat label="Karyawan valid" value={fmtNumber(preview.stats.valid)} tone="green" />
+              <Stat label="Belum klaim tiket" value={fmtNumber(preview.stats.noTicket)} />
+              <Stat label="Error" value={fmtNumber(preview.stats.invalid)} tone={preview.stats.invalid ? "red" : undefined} />
+            </div>
+            {preview.perCategory.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {preview.perCategory.map((c) => (
+                  <Badge key={c.id} tone="blue">
+                    {c.name}: {fmtNumber(c.count)}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {preview.errors.length > 0 && (
+              <div>
+                <p className="mb-2 font-semibold text-cimory-red-dark">Baris berikut dilewati:</p>
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-line">
+                  <table className="w-full text-xs">
+                    <tbody>
+                      {preview.errors.map((e, i) => (
+                        <tr key={i} className="border-b border-line last:border-0">
+                          <td className="whitespace-nowrap px-3 py-1.5 font-semibold">Baris {e.row}</td>
+                          <td className="whitespace-nowrap px-3 py-1.5 font-mono">{e.nik || "—"}</td>
+                          <td className="px-3 py-1.5">{e.messages.join("; ")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {preview.moreErrors > 0 && <p className="mt-1 text-xs text-muted">…dan {fmtNumber(preview.moreErrors)} lainnya.</p>}
+              </div>
+            )}
+            <label className="flex items-start gap-2 rounded-xl border border-line p-3">
+              <input type="checkbox" className="mt-1" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+              <span>
+                <b>Ganti peserta kategori</b> — untuk kategori yang disebut di file, peserta lama yang tidak ada di file dilepas. Tanpa centang, peserta hanya ditambahkan. Kategori
+                yang tidak disebut di file tidak berubah.
+              </span>
+            </label>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }
 

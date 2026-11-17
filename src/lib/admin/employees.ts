@@ -193,7 +193,7 @@ function normalizeKtpCell(v: unknown): { ok: true; value: string | null } | { ok
  * NIK dari sel Excel. Bila Excel mengubah "04.0018" jadi angka 4.0018 (atau 01.0018 jadi 1.0018), kembalikan dengan menambah "0" di depan.
  * (Nol di akhir yang sudah dibuang Excel, mis. 04.0010 → 4.001, tidak bisa ditebak — format kolom NIK sebagai Teks.)
  */
-function normalizeNikCell(v: unknown): string {
+export function normalizeNikCell(v: unknown): string {
   if (typeof v === "number" && v >= 0 && v < 5) return `0${String(v)}`;
   if (v && typeof v === "object" && "text" in (v as Record<string, unknown>)) v = (v as { text: unknown }).text;
   if (v && typeof v === "object" && "result" in (v as Record<string, unknown>)) v = (v as { result: unknown }).result;
@@ -330,7 +330,7 @@ export async function parseEmployeeFile(buf: Buffer, filename: string): Promise<
   };
 }
 
-function textOf(v: unknown): string {
+export function textOf(v: unknown): string {
   if (v == null) return "";
   if (typeof v === "object" && "richText" in (v as Record<string, unknown>)) return ((v as { richText: { text: string }[] }).richText ?? []).map((p) => p.text).join("");
   if (typeof v === "object" && "text" in (v as Record<string, unknown>)) return String((v as { text: unknown }).text);

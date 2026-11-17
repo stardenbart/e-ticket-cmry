@@ -44,13 +44,16 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   const [jp, setJp] = useState(false);
   const [newId, setNewId] = useState<string | null>(null);
   const [sr, setSr] = useState("");
+  /** pemenang yang sedang ditampilkan di pop-up */
+  const [popup, setPopup] = useState<Winner | null>(null);
+  const popupRef = useRef<Winner | null>(null);
+  popupRef.current = popup;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const reelEls = useRef<(HTMLDivElement | null)[]>([]);
   const stripEls = useRef<(HTMLDivElement | null)[]>([]);
   const reels = useRef<Reel[]>([]);
   const fxRef = useRef<HTMLCanvasElement>(null);
-  const banRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
   const nmRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
@@ -364,7 +367,6 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   }
   function celebrate(grand: boolean) {
     retrig(flashRef.current, s.flashOn);
-    retrig(banRef.current, s.banOn);
     fanfare();
     if (RM.current) return;
     const cab = rootRef.current?.querySelector(`.${s.cab}`)?.getBoundingClientRect();
@@ -385,6 +387,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   // ---------- tarik tuas ----------
   async function pull() {
     if (busyRef.current || !data) return;
+    setPopup(null);
     if (!data.stats.pool) {
       setResult({ kind: "msg", text: data.stats.eligible ? "Semua peserta kategori ini sudah mendapat hadiah" : "Belum ada peserta di kategori ini", err: true });
       return;
@@ -454,6 +457,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
     setPhase("win");
     winT.current = window.setTimeout(() => setPhase("idle"), 6000);
     setResult({ kind: "win", w });
+    setPopup(w);
     setSr(`Pemenang ${w.category_name}: ${w.name}, ${w.dept}${w.prize ? `, hadiah ${w.prize}` : ""}`);
     setJp(true);
     setNewId(w.id);
@@ -469,11 +473,11 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
     setBusy(false);
     celebrate(grand);
   }
-  // Nama di plate di-"decode" setelah plate tampil.
+  // Nama di pop-up di-"decode" setelah pop-up tampil.
   useEffect(() => {
-    if (result.kind === "win") decode(result.w.name);
+    if (popup) decode(popup.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result]);
+  }, [popup]);
 
   async function reset() {
     if (busyRef.current || !data) return;
@@ -496,6 +500,14 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   pullRef.current = pull;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Pop-up pemenang terbuka: Esc / Spasi / Enter menutupnya (tidak langsung mengundi lagi).
+      if (popupRef.current) {
+        if (e.key === "Escape" || e.code === "Space" || e.key === "Enter") {
+          e.preventDefault();
+          setPopup(null);
+        }
+        return;
+      }
       const t = e.target as HTMLElement;
       if (t.closest("input, select, textarea, button, a")) return;
       if (e.code === "Space" || e.key === "Enter") {
@@ -518,13 +530,13 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   };
 
   const cat = data?.category;
-  const tickerText = cat ? (() => {
-    const t = `★ ${cat.name.toUpperCase()} ★ ${cat.is_grand ? "JACKPOT" : "DOORPRIZE"} ★ 777 `;
-    const h = t.repeat(6);
-    return h + h;
-  })() : "";
+  const tickerText = cat
+    ? (() => {
+        const h = `★ MOONIVERSE ★ ${cat.name.toUpperCase()} ★ `.repeat(6);
+        return h + h;
+      })()
+    : "";
   const myWinners = data?.winners.filter((w) => w.category_id === categoryId) ?? [];
-  const banText = cat?.is_grand ? "JACKPOT!" : "WINNER!";
 
   return (
     <div ref={rootRef} className={`${s.stage} ${phase === "spinning" ? s.spinning : ""} ${phase === "win" ? s.win : ""}`}>
@@ -535,9 +547,6 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
       <div className={s.beams} />
       <canvas ref={fxRef} className={s.fx} />
       <div ref={flashRef} className={s.flash} />
-      <div ref={banRef} className={s.ban}>
-        <b data-t={banText}>{banText}</b>
-      </div>
       <div className={s.sr} aria-live="polite">
         {sr}
       </div>
@@ -557,10 +566,8 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
       </div>
 
       <main className={s.main}>
-        <h1 className={s.title}>⚡ {cat?.is_grand ? "Jackpot Grandprize" : "Jackpot Doorprize"} ⚡</h1>
-        <p className={s.sub}>
-          {loadErr ?? (data ? `${cat!.event_name} · ${data.stats.eligible} peserta ${cat!.name}` : "Memuat…")}
-        </p>
+        <h1 className={s.title}>Mooniverse</h1>
+        <p className={s.sub}>{loadErr ?? (data ? `Undian ${cat!.name} · ${data.stats.eligible} peserta` : "Memuat…")}</p>
         {data && data.categories.length > 1 && (
           <select
             className={s.catSelect}
@@ -614,12 +621,9 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
           {result.kind === "msg" ? (
             <div className={`${s.dp} ${result.err ? s.err : ""}`}>{result.text}</div>
           ) : (
-            <div className={s.plate} key={result.w.id}>
-              <div className={s.pz}>🏆 {result.w.prize || `Selamat kepada · ${result.w.category_name}`}</div>
-              <div className={s.nm} ref={nmRef} />
-              <div className={s.dp}>{result.w.dept || "—"}</div>
-              <div className={s.nk}>{result.w.nik}</div>
-            </div>
+            <button className={s.lastWin} onClick={() => setPopup(result.w)}>
+              🏆 {result.w.name} <span>· tampilkan lagi</span>
+            </button>
           )}
         </div>
 
@@ -665,6 +669,29 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
           )}
         </div>
       </main>
+
+      {popup && (
+        <div className={s.modalBack} onClick={() => setPopup(null)}>
+          <div className={s.modal} role="dialog" aria-modal="true" aria-labelledby="win-name" onClick={(e) => e.stopPropagation()} key={popup.id}>
+            <div className={s.modalHead}>
+              <span>Mooniverse · {popup.category_name}</span>
+              <button className={s.modalX} onClick={() => setPopup(null)} aria-label="Tutup">
+                ✕
+              </button>
+            </div>
+            <div className={s.modalBody}>
+              <div className={s.congrats}>🏆 Selamat!</div>
+              {popup.prize && <div className={s.pz}>{popup.prize}</div>}
+              <div className={s.nm} id="win-name" ref={nmRef} />
+              <div className={s.dp}>{popup.dept || "—"}</div>
+              <div className={s.nk}>{popup.nik}</div>
+              <button className={s.b} style={{ marginTop: 18 }} onClick={() => setPopup(null)} autoFocus>
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

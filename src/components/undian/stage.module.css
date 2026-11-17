@@ -621,72 +621,6 @@ main.main {
   text-transform: uppercase;
   margin-bottom: 4px;
 }
-.ban {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 28%;
-  z-index: 45;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-}
-.ban b {
-  position: relative;
-  display: inline-block;
-  font: 900 clamp(2.6rem, 15vw, 8.5rem) var(--orb);
-  letter-spacing: 0.06em;
-  color: #fff;
-  text-shadow: 0 0 10px #fff, 0 0 30px var(--yel), 0 0 60px var(--mag), 0 0 100px var(--mag);
-}
-.ban b::before,
-.ban b::after {
-  content: attr(data-t);
-  position: absolute;
-  left: 0;
-  top: 0;
-  mix-blend-mode: screen;
-  text-shadow: none;
-  animation: jit 0.12s steps(2) infinite;
-}
-.ban b::before {
-  color: var(--cy);
-  transform: translate(-4px, 0);
-}
-.ban b::after {
-  color: var(--mag);
-  transform: translate(4px, 0);
-}
-@keyframes jit {
-  50% {
-    clip-path: inset(30% 0 40% 0);
-    transform: translate(5px, -2px);
-  }
-}
-.banOn {
-  animation: ban 3s ease-out forwards;
-}
-@keyframes ban {
-  0% {
-    opacity: 0;
-    transform: scale(0.2) rotate(-10deg);
-  }
-  10% {
-    opacity: 1;
-    transform: scale(1.2) rotate(3deg);
-  }
-  18% {
-    transform: scale(1) rotate(0);
-  }
-  80% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
 .flash {
   position: fixed;
   inset: 0;
@@ -850,4 +784,88 @@ main.main {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* ---------- pop-up pemenang ---------- */
+.modalBack {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 2, 12, 0.72);
+  backdrop-filter: blur(3px);
+  animation: fadeIn 0.25s ease-out;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+.modal {
+  width: min(640px, 100%);
+  border-radius: 18px;
+  overflow: hidden;
+  background: rgba(10, 4, 26, 0.96);
+  border: 2px solid var(--yel);
+  box-shadow: 0 0 18px var(--yel), 0 0 60px var(--mag), inset 0 0 30px rgba(255, 43, 214, 0.3);
+  animation: plate 0.7s cubic-bezier(0.2, 1.6, 0.4, 1), pg 1s ease-in-out 0.7s infinite alternate;
+}
+.modalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 16px;
+  background: linear-gradient(90deg, rgba(255, 43, 214, 0.35), rgba(0, 240, 255, 0.25));
+  border-bottom: 1px solid rgba(255, 230, 0, 0.6);
+  font: 700 0.8rem var(--orb);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 0 8px var(--mag);
+}
+.modalX {
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: transparent;
+  color: #fff;
+  border-radius: 6px;
+  width: 30px;
+  height: 28px;
+  cursor: pointer;
+}
+.modalX:hover {
+  background: var(--mag);
+}
+.modalBody {
+  padding: 22px 24px 24px;
+  text-align: center;
+}
+.congrats {
+  font: 900 clamp(1.1rem, 4vw, 1.6rem) var(--orb);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--yel);
+  text-shadow: 0 0 10px var(--yel), 0 0 24px var(--mag);
+  margin-bottom: 6px;
+}
+.modal .nm {
+  font-size: clamp(1.5rem, 6vw, 2.8rem);
+  margin: 6px 0 4px;
+}
+.lastWin {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: 700 clamp(1rem, 3.5vw, 1.4rem) var(--orb);
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 0 8px var(--mag), 0 0 20px var(--mag);
+}
+.lastWin span {
+  font: 400 0.8rem var(--mono);
+  color: var(--mut);
+  text-shadow: none;
 }
