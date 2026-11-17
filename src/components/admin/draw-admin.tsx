@@ -1,0 +1,276 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { api, ClientApiError } from "@/lib/client-api";
+import { fmtDateTime, fmtNumber } from "@/lib/format";
+import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
+import { Modal, Td, Th, useToast } from "./kit";
+
+type Cat = { id: string; name: string; is_grand: boolean; prize: string; sort_order: number; assigned: number; eligible: number; pool: number; winners: number };
+type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; drawn_at: string };
+type Res = { events: { id: string; name: string; status: string }[]; eventId: string | null; categories: Cat[]; winners: Winner[] };
+
+/** Kelola kategori undian per event + daftar pemenang. Layar undian dibuka di /admin/layar-undian/:id. */
+export function DrawAdmin() {
+  const [eventId, setEventId] = useState("");
+  const [data, setData] = useState<Res | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Cat | "new" | null>(null);
+  const [filterCat, setFilterCat] = useState("");
+  const { toast, toastNode } = useToast();
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<Res>(`/api/admin/undian/categories${eventId ? `?eventId=${eventId}` : ""}`));
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }, [eventId]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const evId = eventId || data?.eventId || "";
+
+  async function act(fn: () => Promise<unknown>, ok: string) {
+    try {
+      await fn();
+      toast({ tone: "ok", text: ok });
+      load();
+    } catch (e) {
+      toast({ tone: "err", text: e instanceof ClientApiError ? e.message : "Gagal." });
+    }
+  }
+
+  const removeCat = (c: Cat) =>
+    confirm(`Hapus kategori "${c.name}"? Daftar peserta & ${c.winners} pemenang di kategori ini ikut terhapus.`) &&
+    act(() => api(`/api/admin/undian/categories/${c.id}`, { method: "DELETE" }), "Kategori dihapus.");
+  const resetCat = (c: Cat) =>
+    confirm(`Reset ${c.winners} pemenang kategori "${c.name}"? Mereka kembali menjadi peserta undian.`) &&
+    act(() => api("/api/admin/undian/reset", { json: { categoryId: c.id } }), "Pemenang direset.");
+  const removeWinner = (w: Winner) =>
+    confirm(`Batalkan ${w.name} sebagai pemenang ${w.category_name}? Ia kembali menjadi peserta undian.`) &&
+    act(() => api(`/api/admin/undian/winners/${w.id}`, { method: "DELETE" }), "Pemenang dibatalkan.");
+
+  const winners = data?.winners.filter((w) => !filterCat || w.category_id === filterCat) ?? [];
+
+  return (
+    <div>
+      <PageTitle
+        title="Undian Doorprize"
+        subtitle="Buat kategori undian per event, assign peserta (pemegang tiket) lewat menu Data Karyawan, lalu buka layar undian. Satu orang hanya bisa menang satu kali per event."
+        action={
+          <div className="flex flex-wrap gap-2">
+            {evId && (
+              <a href={`/api/admin/undian/winners/export?eventId=${evId}`} className="inline-flex items-center rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-cimory-blue hover:bg-slate-50">
+                Ekspor pemenang
+              </a>
+            )}
+            <Button className="!py-2.5 text-sm" onClick={() => setEdit("new")} disabled={!evId}>
+              + Kategori undian
+            </Button>
+          </div>
+        }
+      />
+
+      <Card className="mb-4 flex flex-wrap items-center gap-3 p-3">
+        <label htmlFor="d-event" className="text-sm font-semibold">
+          Event
+        </label>
+        <Select id="d-event" value={evId} onChange={(e) => setEventId(e.target.value)} className="min-w-64 flex-1 sm:flex-none">
+          {data?.events.map((ev) => (
+            <option key={ev.id} value={ev.id}>
+              {ev.name}
+              {ev.status === "DRAFT" ? " (draft)" : ""}
+            </option>
+          ))}
+        </Select>
+        <Link href="/admin/karyawan" className="text-sm font-semibold text-cimory-blue hover:underline">
+          Assign peserta di Data Karyawan →
+        </Link>
+      </Card>
+
+      {err && <Alert tone="red" className="mb-4">{err}</Alert>}
+      {!data && !err && <Spinner className="text-cimory-blue" />}
+
+      {data && data.categories.length === 0 && (
+        <Alert tone="blue" className="mb-4" title="Belum ada kategori undian">
+          Contoh: Grandprize (gaya grandprize), Doorprize CMD, Doorprize OS, Doorprize Koperasi MBS. Jumlah kategori bebas.
+        </Alert>
+      )}
+
+      <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {data?.categories.map((c) => (
+          <Card key={c.id} className="flex flex-col gap-3 p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-lg font-bold">{c.name}</p>
+                {c.prize && <p className="text-sm text-muted">Hadiah: {c.prize}</p>}
+              </div>
+              {c.is_grand ? <Badge tone="amber">Grandprize</Badge> : <Badge tone="blue">Doorprize</Badge>}
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <Mini label="Peserta" value={c.eligible} hint={c.assigned > c.eligible ? `${c.assigned - c.eligible} tiket batal` : undefined} />
+              <Mini label="Sisa diundi" value={c.pool} />
+              <Mini label="Pemenang" value={c.winners} />
+            </div>
+            <div className="mt-auto flex flex-wrap gap-2">
+              <a
+                href={`/admin/layar-undian/${c.id}`}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex flex-1 items-center justify-center rounded-xl bg-cimory-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-cimory-blue-dark"
+              >
+                🎰 Buka layar undian
+              </a>
+              <Button variant="secondary" className="!px-3 !py-2 text-sm" onClick={() => setEdit(c)}>
+                Ubah
+              </Button>
+              <Button variant="secondary" className="!px-3 !py-2 text-sm" disabled={!c.winners} onClick={() => resetCat(c)}>
+                Reset
+              </Button>
+              <Button variant="ghost" className="!px-3 !py-2 text-sm !text-cimory-red-dark" onClick={() => removeCat(c)}>
+                Hapus
+              </Button>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {data && data.categories.length > 0 && (
+        <>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Pemenang ({fmtNumber(data.winners.length)})</h2>
+            <Select value={filterCat} onChange={(e) => setFilterCat(e.target.value)} aria-label="Filter kategori" className="w-56">
+              <option value="">Semua kategori</option>
+              {data.categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Card className="overflow-x-auto">
+            <table className="w-full min-w-[760px]">
+              <thead>
+                <tr>
+                  <Th>Waktu</Th>
+                  <Th>Kategori</Th>
+                  <Th>NIK</Th>
+                  <Th>Nama</Th>
+                  <Th>Dept</Th>
+                  <Th>Hadiah</Th>
+                  <Th />
+                </tr>
+              </thead>
+              <tbody>
+                {winners.length === 0 && (
+                  <tr>
+                    <Td className="text-muted">Belum ada pemenang.</Td>
+                  </tr>
+                )}
+                {winners.map((w) => (
+                  <tr key={w.id} className="hover:bg-slate-50">
+                    <Td className="whitespace-nowrap">{fmtDateTime(w.drawn_at)}</Td>
+                    <Td>{w.category_name}</Td>
+                    <Td className="whitespace-nowrap font-mono">{w.nik ?? "—"}</Td>
+                    <Td className="font-semibold">{w.name}</Td>
+                    <Td>{w.dept || "—"}</Td>
+                    <Td>{w.prize || "—"}</Td>
+                    <Td className="text-right">
+                      <button className="text-sm font-semibold text-cimory-red-dark hover:underline" onClick={() => removeWinner(w)}>
+                        Batalkan
+                      </button>
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </>
+      )}
+
+      {edit && evId && (
+        <CategoryModal
+          cat={edit === "new" ? null : edit}
+          eventId={evId}
+          onClose={() => setEdit(null)}
+          onSaved={(msg) => {
+            setEdit(null);
+            toast({ tone: "ok", text: msg });
+            load();
+          }}
+        />
+      )}
+      {toastNode}
+    </div>
+  );
+}
+
+function Mini({ label, value, hint }: { label: string; value: number; hint?: string }) {
+  return (
+    <div className="rounded-xl bg-slate-50 px-2 py-2">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="text-xl font-bold tabular-nums text-cimory-blue">{fmtNumber(value)}</p>
+      {hint && <p className="text-[11px] text-warn">{hint}</p>}
+    </div>
+  );
+}
+
+function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; eventId: string; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [f, setF] = useState({ name: cat?.name ?? "", prize: cat?.prize ?? "", is_grand: cat?.is_grand ?? false, sort_order: cat?.sort_order ?? 0 });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function save() {
+    setBusy(true);
+    setErr(null);
+    try {
+      if (cat) await api(`/api/admin/undian/categories/${cat.id}`, { method: "PUT", json: f });
+      else await api("/api/admin/undian/categories", { json: { ...f, sort_order: undefined, eventId } });
+      onSaved(cat ? "Kategori diperbarui." : "Kategori ditambahkan.");
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={cat ? "Ubah kategori undian" : "Kategori undian baru"}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={save} disabled={busy || !f.name.trim()}>
+            {busy && <Spinner />} Simpan
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {err && <Alert tone="red">{err}</Alert>}
+        <Field label="Nama kategori" htmlFor="c-name" hint="Contoh: Grandprize, Doorprize CMD, Doorprize OS, Doorprize Koperasi MBS.">
+          <Input id="c-name" value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </Field>
+        <Field label="Nama hadiah default (opsional)" htmlFor="c-prize" hint="Bisa diganti di layar undian sebelum menarik tuas.">
+          <Input id="c-prize" value={f.prize} maxLength={120} onChange={(e) => setF({ ...f, prize: e.target.value })} />
+        </Field>
+        {cat && (
+          <Field label="Urutan" htmlFor="c-order">
+            <Input id="c-order" type="number" min={0} max={999} value={f.sort_order} onChange={(e) => setF({ ...f, sort_order: Number(e.target.value) || 0 })} />
+          </Field>
+        )}
+        <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+          <input type="checkbox" className="mt-1 size-4" checked={f.is_grand} onChange={(e) => setF({ ...f, is_grand: e.target.checked })} />
+          <span className="text-sm">
+            <b>Gaya grandprize</b> — digit NIK berhenti satu per satu dengan jeda lebih panjang (lebih dramatis). Tanpa centang: doorprize, putaran lebih cepat.
+          </span>
+        </label>
+      </div>
+    </Modal>
+  );
+}

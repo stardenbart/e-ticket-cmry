@@ -4,6 +4,7 @@ import { body, clientIp, json, route, ApiError } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { syncAutoTicketsForEmployee } from "@/lib/admin/manual-ticket";
+import { drawMapFor, listDrawCategories } from "@/lib/admin/lucky-draw";
 import { assertIdentityFree, identOf, employeeEvents, employeeStats, normalizeEmployee, queryEmployees, saveEmployee } from "@/lib/admin/employees";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +25,11 @@ export const GET = route(async (req) => {
   const f = { q: sp.get("q") ?? undefined, category: sp.get("category") ?? undefined, dept: sp.get("dept") ?? undefined, status: sp.get("status") ?? undefined, eventId };
   const [{ rows, total }, stats] = await Promise.all([queryEmployees({ ...f, limit: PAGE, offset: (page - 1) * PAGE }), employeeStats(eventId)]);
   if (page === 1 && f.q) await audit({ actorId: u.id, action: "employees.search", entity: "employees", after: f, ip: clientIp(req) });
-  return json({ rows, total, page, pageSize: PAGE, stats, events, eventId });
+  // Kategori undian event ini + kategori tiap karyawan di halaman ini (kolom "Undian").
+  const [drawCategories, draws] = eventId
+    ? await Promise.all([listDrawCategories(eventId), drawMapFor(eventId, rows.map((r) => r.ident))])
+    : [[], { map: {}, winners: {} }];
+  return json({ rows, total, page, pageSize: PAGE, stats, events, eventId, drawCategories, draws });
 });
 
 const schema = z.object({ nik: z.string(), nik_ktp: z.string().default(""), name: z.string(), dept: z.string().default(""), category: z.string().default("") });

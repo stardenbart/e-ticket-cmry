@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { fmtDateTime, fmtNumber } from "@/lib/format";
-import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner, Textarea } from "@/components/ui";
 import { Modal, Stat, Td, Th, useToast } from "./kit";
 
 type Row = {
@@ -41,7 +41,18 @@ type Stats = {
   depts: string[];
 };
 type EventOpt = { id: string; name: string; status: string };
-type ListRes = { rows: Row[]; total: number; page: number; pageSize: number; stats: Stats; events: EventOpt[]; eventId: string | null };
+type DrawCat = { id: string; name: string; is_grand: boolean; assigned: number; eligible: number; pool: number; winners: number };
+type ListRes = {
+  rows: Row[];
+  total: number;
+  page: number;
+  pageSize: number;
+  stats: Stats;
+  events: EventOpt[];
+  eventId: string | null;
+  drawCategories: DrawCat[];
+  draws: { map: Record<string, string[]>; winners: Record<string, string> };
+};
 type Preview = {
   token: string;
   filename: string;
@@ -65,6 +76,8 @@ export function Employees() {
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [drawEdit, setDrawEdit] = useState<Row | null>(null);
+  const [bulkDraw, setBulkDraw] = useState(false);
   const { toast, toastNode } = useToast();
 
   const qs = useCallback(
@@ -132,6 +145,15 @@ export function Employees() {
             <Button variant="secondary" className="!py-2.5 text-sm" onClick={() => setImportOpen(true)}>
               Impor Excel/CSV
             </Button>
+            <Button
+              variant="secondary"
+              className="!py-2.5 text-sm"
+              onClick={() => setBulkDraw(true)}
+              disabled={!data?.drawCategories.length}
+              title={data && !data.drawCategories.length ? "Buat kategori undian dulu di menu Undian Doorprize" : undefined}
+            >
+              🎰 Assign Undian
+            </Button>
             <Button className="!py-2.5 text-sm" onClick={() => setEdit("new")}>
               + Tambah
             </Button>
@@ -196,7 +218,7 @@ export function Employees() {
       {err && <Alert tone="red" className="mb-4">{err}</Alert>}
 
       <Card className="overflow-x-auto">
-        <table className="w-full min-w-[980px]">
+        <table className="w-full min-w-[1120px]">
           <thead>
             <tr>
               <Th>NIK / NIK KTP</Th>
@@ -207,6 +229,7 @@ export function Employees() {
               <Th>Akun tertaut</Th>
               <Th>Tiket</Th>
               <Th>Baju</Th>
+              <Th>Undian</Th>
               <Th>Kirim Akun/Tiket</Th>
               <Th />
             </tr>
@@ -261,6 +284,9 @@ export function Employees() {
                   )}
                 </Td>
                 <Td className="font-semibold">{r.shirt_size ?? "—"}</Td>
+                <Td className="min-w-40">
+                  <DrawCell row={r} data={data} onEdit={() => setDrawEdit(r)} />
+                </Td>
                 <Td className="min-w-48">
                   <AccountEmailCell row={r} onSent={(msg) => { toast({ tone: "ok", text: msg }); load(); }} />
                 </Td>
@@ -317,8 +343,255 @@ export function Employees() {
           }}
         />
       )}
+      {drawEdit && data?.eventId && (
+        <DrawModal
+          row={drawEdit}
+          eventId={data.eventId}
+          categories={data.drawCategories}
+          current={data.draws.map[drawEdit.ident] ?? []}
+          onClose={() => setDrawEdit(null)}
+          onSaved={() => {
+            setDrawEdit(null);
+            toast({ tone: "ok", text: "Kategori undian disimpan." });
+            load();
+          }}
+        />
+      )}
+      {bulkDraw && data && (
+        <BulkDrawModal
+          categories={data.drawCategories}
+          filters={filters}
+          total={data.total}
+          onClose={() => setBulkDraw(false)}
+          onDone={(msg) => {
+            setBulkDraw(false);
+            toast({ tone: "ok", text: msg });
+            load();
+          }}
+        />
+      )}
       {toastNode}
     </div>
+  );
+}
+
+/** Kolom "Undian": kategori undian karyawan di event terpilih (hanya pemegang tiket yang bisa di-assign). */
+function DrawCell({ row, data, onEdit }: { row: Row; data: ListRes | null; onEdit: () => void }) {
+  if (!data?.drawCategories.length) return <span className="text-xs text-muted">—</span>;
+  const ids = data.draws.map[row.ident] ?? [];
+  const won = data.draws.winners[row.ident];
+  const name = (id: string) => data.drawCategories.find((c) => c.id === id)?.name ?? "?";
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {won && <Badge tone="green" className="whitespace-nowrap">🏆 Menang: {name(won)}</Badge>}
+      <div className="flex flex-wrap gap-1">
+        {ids.map((id) => (
+          <Badge key={id} tone="blue" className="whitespace-nowrap">
+            {name(id)}
+          </Badge>
+        ))}
+      </div>
+      <button
+        className="text-xs font-semibold text-cimory-blue hover:underline disabled:text-muted disabled:no-underline"
+        disabled={!row.ticket_id}
+        title={!row.ticket_id ? "Belum klaim tiket di event ini" : undefined}
+        onClick={onEdit}
+      >
+        {row.ticket_id ? (ids.length ? "Ubah" : "+ Assign") : "Belum klaim tiket"}
+      </button>
+    </div>
+  );
+}
+
+function DrawModal({
+  row,
+  eventId,
+  categories,
+  current,
+  onClose,
+  onSaved,
+}: {
+  row: Row;
+  eventId: string;
+  categories: DrawCat[];
+  current: string[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [sel, setSel] = useState<string[]>(current);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const toggle = (id: string) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  async function save() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api("/api/admin/undian/employee", { method: "PUT", json: { ident: row.ident, eventId, categoryIds: sel } });
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Kategori undian"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={save} disabled={busy}>
+            {busy && <Spinner />} Simpan
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        {err && <Alert tone="red">{err}</Alert>}
+        <p>
+          <b>{row.name}</b> <span className="font-mono text-muted">{row.nik ?? row.nik_ktp}</span>
+        </p>
+        <p className="text-muted">Centang kategori undian yang boleh diikuti. Bila sudah menang di satu kategori, ia otomatis tidak ikut lagi di kategori lain.</p>
+        {categories.map((c) => (
+          <label key={c.id} className="flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-slate-50">
+            <input type="checkbox" checked={sel.includes(c.id)} onChange={() => toggle(c.id)} className="size-4" />
+            <span className="font-semibold">{c.name}</span>
+            {c.is_grand && <Badge tone="amber">Grandprize</Badge>}
+          </label>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function BulkDrawModal({
+  categories,
+  filters,
+  total,
+  onClose,
+  onDone,
+}: {
+  categories: DrawCat[];
+  filters: { q: string; category: string; dept: string; status: string };
+  total: number;
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
+  const [mode, setMode] = useState<"add" | "remove">("add");
+  const [source, setSource] = useState<"list" | "filter">("list");
+  const [list, setList] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [result, setResult] = useState<{ unknown: string[]; unknownCount: number } | null>(null);
+  const activeFilters = [
+    filters.q && `cari "${filters.q}"`,
+    filters.category && `kategori ${filters.category}`,
+    filters.dept && `dept ${filters.dept}`,
+    filters.status && STATUS[filters.status as Status]?.label,
+  ].filter(Boolean);
+  const listCount = list.split(/[\s,;]+/).filter(Boolean).length;
+
+  async function run() {
+    const cat = categories.find((c) => c.id === categoryId);
+    if (source === "filter" && !confirm(`${mode === "add" ? "Assign" : "Lepas"} ${fmtNumber(total)} karyawan (sesuai filter) ${mode === "add" ? "ke" : "dari"} kategori ${cat?.name}?`)) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ matched: number; changed: number; noTicket: number; unknown: string[]; unknownCount: number }>("/api/admin/undian/assign", {
+        json: {
+          categoryId,
+          mode,
+          source,
+          list,
+          filter: { q: filters.q || undefined, category: filters.category || undefined, dept: filters.dept || undefined, status: filters.status || undefined },
+        },
+      });
+      const msg =
+        mode === "add"
+          ? `${fmtNumber(r.changed)} karyawan ditambahkan ke ${cat?.name}.${r.noTicket ? ` ${fmtNumber(r.noTicket)} dilewati (belum klaim tiket).` : ""}`
+          : `${fmtNumber(r.changed)} karyawan dilepas dari ${cat?.name}.`;
+      if (r.unknownCount) {
+        setResult({ unknown: r.unknown, unknownCount: r.unknownCount });
+        setErr(`${msg} ${fmtNumber(r.unknownCount)} NIK tidak ditemukan di Data Karyawan (lihat di bawah).`);
+        setBusy(false);
+        return;
+      }
+      onDone(msg);
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title="Assign peserta undian"
+      footer={
+        <>
+          <Button variant="secondary" onClick={result ? () => onDone("Assign undian selesai.") : onClose}>
+            {result ? "Tutup" : "Batal"}
+          </Button>
+          <Button onClick={run} disabled={busy || !categoryId || (source === "list" && !listCount)}>
+            {busy && <Spinner />} {mode === "add" ? "Assign" : "Lepas"} {source === "list" ? `${fmtNumber(listCount)} NIK` : `${fmtNumber(total)} karyawan`}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        <Alert tone="blue">
+          Hanya karyawan yang sudah <b>klaim tiket</b> di event ini yang bisa ikut undian. NIK yang belum punya tiket otomatis dilewati.
+        </Alert>
+        {err && <Alert tone={result ? "amber" : "red"}>{err}</Alert>}
+        {result && result.unknown.length > 0 && (
+          <p className="max-h-28 overflow-y-auto rounded-xl border border-line p-2 font-mono text-xs">
+            {result.unknown.join(", ")}
+            {result.unknownCount > result.unknown.length && ` …+${result.unknownCount - result.unknown.length}`}
+          </p>
+        )}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Kategori undian" htmlFor="bd-cat">
+            <Select id="bd-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({fmtNumber(c.eligible)} peserta)
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Aksi" htmlFor="bd-mode">
+            <Select id="bd-mode" value={mode} onChange={(e) => setMode(e.target.value as "add" | "remove")}>
+              <option value="add">Tambahkan ke kategori</option>
+              <option value="remove">Lepas dari kategori</option>
+            </Select>
+          </Field>
+        </div>
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2">
+            <input type="radio" checked={source === "list"} onChange={() => setSource("list")} /> Tempel daftar NIK
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" checked={source === "filter"} onChange={() => setSource("filter")} /> Semua hasil filter saat ini ({fmtNumber(total)})
+          </label>
+        </div>
+        {source === "list" ? (
+          <Field label="Daftar NIK karyawan / NIK KTP" htmlFor="bd-list" hint="Salin kolom NIK dari Excel lalu tempel di sini — satu per baris (boleh dipisah koma/spasi).">
+            <Textarea id="bd-list" value={list} onChange={(e) => setList(e.target.value)} className="min-h-40 font-mono text-xs" placeholder={"04.14143\n04.13839\nA1.23.4567"} />
+          </Field>
+        ) : (
+          <p className="rounded-xl border border-line p-3">
+            Filter aktif: <b>{activeFilters.length ? activeFilters.join(" · ") : "tidak ada (semua karyawan)"}</b>. Atur filter di halaman Data Karyawan (mis. Kategori CMD + status
+            &quot;Belum check-in&quot;) lalu buka menu ini lagi. Karyawan tanpa tiket otomatis dilewati.
+          </p>
+        )}
+      </div>
+    </Modal>
   );
 }
 
