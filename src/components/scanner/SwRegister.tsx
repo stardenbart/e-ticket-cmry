@@ -44,7 +44,7 @@ export function SwRegister() {
   if (ready === null) return null;
   return (
     <div
-      className={`pointer-events-none fixed left-2 top-14 z-40 rounded-full px-2.5 py-1 text-[11px] font-semibold ${ready ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}`}
+      className={`pointer-events-none fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${ready ? "bg-emerald-950/80 text-emerald-300" : "bg-amber-950/80 text-amber-300"}`}
       role="status"
     >
       {ready ? "✓ Aplikasi siap offline" : "⚠ Mode offline tidak tersedia di browser/alamat ini"}

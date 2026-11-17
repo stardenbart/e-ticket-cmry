@@ -532,7 +532,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   const cat = data?.category;
   const tickerText = cat
     ? (() => {
-        const h = `★ MOONIVERSE ★ ${cat.name.toUpperCase()} ★ `.repeat(6);
+        const h = `★ MOONIVERSE ★ ${cat.name.toUpperCase()} `.repeat(6);
         return h + h;
       })()
     : "";
