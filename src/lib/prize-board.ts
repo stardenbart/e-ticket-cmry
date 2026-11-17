@@ -11,11 +11,21 @@ async function prizeEventId() {
   return r ?? null;
 }
 
-/** Data papan hadiah. NIK tidak dikirim; `me` = pemenang adalah akun yang sedang login. */
-export async function prizeBoard(userNik: string | null) {
+/**
+ * Data papan hadiah. NIK tidak dikirim; `me` = pemenang adalah akun yang sedang login.
+ * User biasa hanya menerima daftar pemenang (tanpa kategori undian & stok hadiah); admin menerima semuanya.
+ */
+export async function prizeBoard(userNik: string | null, isAdmin = false) {
   const ev = await prizeEventId();
   if (!ev) return { event: null, categories: [], winners: [] };
   const [cats, winners] = await Promise.all([listDrawCategories(ev.id), listWinners(ev.id)]);
+  if (!isAdmin) {
+    return {
+      event: ev,
+      categories: [],
+      winners: winners.map((w) => ({ id: w.id, category_id: "", category_name: "", name: w.name, dept: w.dept, prize: w.prize, drawn_at: w.drawn_at, me: !!userNik && w.ident === userNik })),
+    };
+  }
   return {
     event: ev,
     categories: cats.map((c) => ({

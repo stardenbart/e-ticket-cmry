@@ -68,7 +68,7 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
           <p className="font-hud text-2xl font-bold uppercase tracking-[0.12em] text-[#ffe600]"><IconSparkles className="mr-2" /> Selamat, kamu menang!</p>
           {mine.map((w) => (
             <p key={w.id} className="mt-1 text-white">
-              {w.category_name} — <b>{w.prize || "Hadiah"}</b>
+              Hadiah: <b>{w.prize || "Hadiah"}</b>
             </p>
           ))}
           <p className="mt-2 text-sm text-[#dbe4ff]">Hubungi panitia untuk informasi lebih lanjut.</p>
@@ -107,6 +107,8 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
         </section>
       )}
 
+      {/* Daftar hadiah per kategori hanya untuk admin; user biasa cukup melihat daftar pemenang. */}
+      {isAdmin && (
       <section>
         <h2 className="font-hud mb-3 flex items-center gap-2 text-xl font-bold uppercase tracking-[0.12em] text-white">
           <IconGift className="text-[#ffe600]" /> Hadiah
@@ -138,13 +140,14 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
           ))}
         </div>
       </section>
+      )}
 
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-hud flex items-center gap-2 text-xl font-bold uppercase tracking-[0.12em] text-white">
             <IconTrophy className="text-[#9afcff]" /> Pemenang ({b.winners.length})
           </h2>
-          {b.categories.length > 1 && (
+          {isAdmin && b.categories.length > 1 && (
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
@@ -177,7 +180,8 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
                     {w.me && <span className="ml-2 text-[#ffe600]">(kamu)</span>}
                   </p>
                   <p className="truncate text-sm text-[#dbe4ff]">
-                    {w.dept || "—"} · {w.category_name}
+                    {w.dept || "—"}
+                    {isAdmin && w.category_name ? ` · ${w.category_name}` : ""}
                   </p>
                 </div>
                 <div className="text-right">
