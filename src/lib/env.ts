@@ -23,6 +23,8 @@ export const env = {
   get GOOGLE_CLIENT_ID() { return process.env.GOOGLE_CLIENT_ID ?? ""; },
   get GOOGLE_CLIENT_SECRET() { return process.env.GOOGLE_CLIENT_SECRET ?? ""; },
   get GOOGLE_ENABLED() { return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET); },
+  /** Kunci server-ke-server untuk /api/internal/verify-credentials (login Mooniverse e-Certificate). Kosong = mati. */
+  get INTERNAL_VERIFY_KEY() { return process.env.INTERNAL_VERIFY_KEY ?? ""; },
   get isProd() { return process.env.NODE_ENV === "production"; },
   /**
    * Cookie Secure; default aktif di produksi. "false" hanya untuk deployment HTTP internal.
