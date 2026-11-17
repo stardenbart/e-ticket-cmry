@@ -447,7 +447,10 @@ function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; ev
           <div className="space-y-2">
             {prizes.map((p, i) => (
               <div key={p.id ?? `new-${i}`} className="flex items-center gap-2">
-                <Input value={p.name} maxLength={120} placeholder="Nama hadiah, mis. Motor / TV 43 inch / Voucher 500rb" onChange={(e) => setPrize(i, { name: e.target.value })} aria-label={`Nama hadiah ${i + 1}`} className="flex-1" />
+                <div className="min-w-0 flex-1">
+                  <Input value={p.name} maxLength={120} placeholder="Nama hadiah, mis. Motor / TV 43 inch / Voucher 500rb" onChange={(e) => setPrize(i, { name: e.target.value })} aria-label={`Nama hadiah ${i + 1}`} />
+                </div>
+                <div className="w-24 shrink-0">
                 <Input
                   type="number"
                   min={Math.max(1, p.won ?? 0)}
@@ -455,8 +458,8 @@ function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; ev
                   value={p.quantity}
                   onChange={(e) => setPrize(i, { quantity: Number(e.target.value) })}
                   aria-label={`Jumlah unit hadiah ${i + 1}`}
-                  className="w-24"
                 />
+                </div>
                 <span className="w-8 text-xs text-muted">unit</span>
                 <button
                   type="button"
