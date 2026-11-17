@@ -388,7 +388,7 @@ export async function commitEmployeeImport(rows: EmployeeInput[], opts: { actorI
 }
 
 /** Tambah / ubah satu karyawan. `original` = kunci karyawan yang diubah (ident). */
-export async function saveEmployee(v: EmployeeInput, opts: { actorId: string; original?: string; ip?: string }, tx: Tx | typeof sql = sql) {
+export async function saveEmployee(v: EmployeeInput, opts: { actorId: string | null; original?: string; ip?: string }, tx: Tx | typeof sql = sql) {
   const ident = identOf(v);
   if (opts.original) {
     const [before] = await tx`SELECT ident, nik, nik_ktp, name, dept, category FROM employees WHERE ident = ${opts.original}`;
