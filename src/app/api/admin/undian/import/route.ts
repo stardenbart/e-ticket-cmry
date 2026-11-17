@@ -41,16 +41,18 @@ export const POST = route(async (req) => {
       stats: preview.stats,
       perCategory: preview.perCategory,
       errors: preview.errors.slice(0, 300),
+      noTicketRows: preview.noTicketRows.slice(0, 300),
       moreErrors: Math.max(0, preview.errors.length - 300),
     });
   }
 
-  const d = z.object({ token: z.string().uuid(), replace: z.boolean().default(false) }).parse(await req.json());
+  const d = z.object({ token: z.string().uuid(), replace: z.boolean().default(false), includeNoTicket: z.boolean().default(false) }).parse(await req.json());
   const raw = await redis.getdel(`drawimport:${d.token}`);
   if (!raw) throw new ApiError(410, "EXPIRED", "Pratinjau kedaluwarsa. Unggah ulang file.");
   const saved = JSON.parse(raw) as { by: string; eventId: string; filename: string; rows: DrawImportRow[] };
   if (saved.by !== u.id) throw new ApiError(403, "FORBIDDEN", "Pratinjau ini milik admin lain.");
-  if (!saved.rows.length) throw new ApiError(400, "EMPTY", "Tidak ada baris valid untuk disimpan.");
-  const res = await commitDrawImport(saved.eventId, saved.rows, { actorId: u.id, replace: d.replace, ip: clientIp(req), filename: saved.filename });
-  return json({ ok: true, ...res, rows: saved.rows.length });
+  const rows = d.includeNoTicket ? saved.rows : saved.rows.filter((r) => r.hasTicket !== false);
+  if (!rows.length) throw new ApiError(400, "EMPTY", "Tidak ada baris valid untuk disimpan.");
+  const res = await commitDrawImport(saved.eventId, rows, { actorId: u.id, replace: d.replace, ip: clientIp(req), filename: saved.filename });
+  return json({ ok: true, ...res, rows: rows.length, skippedNoTicket: saved.rows.length - rows.length });
 });

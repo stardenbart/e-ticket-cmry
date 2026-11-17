@@ -8,7 +8,7 @@ import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } 
 import { Modal, Stat, Td, Th, useToast } from "./kit";
 
 type Prize = { id: string; name: string; quantity: number; won: number };
-type Cat = { id: string; name: string; is_grand: boolean; sort_order: number; assigned: number; eligible: number; pool: number; winners: number; prizes: Prize[] };
+type Cat = { id: string; name: string; is_grand: boolean; sort_order: number; assigned: number; eligible: number; no_ticket: number; pool: number; winners: number; prizes: Prize[] };
 type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; drawn_at: string };
 type Res = { events: { id: string; name: string; status: string }[]; eventId: string | null; categories: Cat[]; winners: Winner[] };
 
@@ -62,7 +62,7 @@ export function DrawAdmin() {
     <div>
       <PageTitle
         title="Undian Doorprize"
-        subtitle="Buat kategori undian per event, assign peserta (pemegang tiket) lewat menu Data Karyawan, lalu buka layar undian. Satu orang hanya bisa menang satu kali per event."
+        subtitle="Buat kategori & hadiah per event, assign peserta lewat Data Karyawan atau impor Excel, lalu buka layar undian. Satu orang hanya bisa menang satu kali per event."
         action={
           <div className="flex flex-wrap gap-2">
             {evId && (
@@ -140,7 +140,7 @@ export function DrawAdmin() {
               </ul>
             )}
             <div className="grid grid-cols-3 gap-2 text-center">
-              <Mini label="Peserta" value={c.eligible} hint={c.assigned > c.eligible ? `${c.assigned - c.eligible} tiket batal` : undefined} />
+              <Mini label="Peserta" value={c.eligible} hint={c.no_ticket ? `${c.no_ticket} tanpa tiket` : undefined} />
               <Mini label="Sisa diundi" value={c.pool} />
               <Mini label="Pemenang" value={c.winners} />
             </div>
@@ -254,6 +254,7 @@ type ImportPreview = {
   stats: { total: number; valid: number; invalid: number; noTicket: number };
   perCategory: { id: string; name: string; count: number }[];
   errors: { row: number; nik: string; messages: string[] }[];
+  noTicketRows: { row: number; nik: string; name: string }[];
   moreErrors: number;
 };
 
@@ -262,6 +263,9 @@ function DrawImportModal({ eventId, onClose, onDone }: { eventId: string; onClos
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [replace, setReplace] = useState(false);
+  /** ikutkan karyawan yang belum klaim tiket (mis. panitia) */
+  const [includeNt, setIncludeNt] = useState(false);
+  const saveCount = preview ? preview.stats.valid - (includeNt ? 0 : preview.stats.noTicket) : 0;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -290,7 +294,7 @@ function DrawImportModal({ eventId, onClose, onDone }: { eventId: string; onClos
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ added: number; removed: number; rows: number }>("/api/admin/undian/import", { json: { token: preview.token, replace } });
+      const r = await api<{ added: number; removed: number; rows: number }>("/api/admin/undian/import", { json: { token: preview.token, replace, includeNoTicket: includeNt } });
       onDone(`Impor selesai: ${fmtNumber(r.rows)} karyawan, ${fmtNumber(r.added)} penempatan baru${replace ? `, ${fmtNumber(r.removed)} dilepas` : ""}.`);
     } catch (e) {
       setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
@@ -309,8 +313,8 @@ function DrawImportModal({ eventId, onClose, onDone }: { eventId: string; onClos
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button onClick={commit} disabled={busy || !preview || preview.stats.valid === 0}>
-            {busy && <Spinner />} Simpan {preview ? `${fmtNumber(preview.stats.valid)} karyawan` : ""}
+          <Button onClick={commit} disabled={busy || !preview || saveCount === 0}>
+            {busy && <Spinner />} Simpan {preview ? `${fmtNumber(saveCount)} karyawan` : ""}
           </Button>
         </>
       }
@@ -322,7 +326,7 @@ function DrawImportModal({ eventId, onClose, onDone }: { eventId: string; onClos
           <a className="font-semibold text-cimory-blue underline" href={`/api/admin/undian/template?eventId=${eventId}`}>
             template
           </a>
-          . Hanya karyawan yang sudah klaim tiket yang bisa ikut undian.
+          . Karyawan yang belum klaim tiket (mis. panitia) akan ditampilkan terpisah — Anda yang memutuskan diikutkan atau tidak.
         </p>
         <input
           ref={fileRef}
@@ -353,6 +357,31 @@ function DrawImportModal({ eventId, onClose, onDone }: { eventId: string; onClos
                     {c.name}: {fmtNumber(c.count)}
                   </Badge>
                 ))}
+              </div>
+            )}
+            {preview.noTicketRows.length > 0 && (
+              <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3">
+                <p className="font-bold text-warn">FYI: {fmtNumber(preview.stats.noTicket)} karyawan belum klaim tiket di event ini</p>
+                <p className="mt-0.5 text-slate-700">Kemungkinan panitia — mereka tetap berhak ikut undian bila Anda ikutkan.</p>
+                <div className="mt-2 max-h-32 overflow-y-auto rounded-lg bg-white">
+                  <table className="w-full text-xs">
+                    <tbody>
+                      {preview.noTicketRows.map((r) => (
+                        <tr key={r.row} className="border-b border-line last:border-0">
+                          <td className="whitespace-nowrap px-3 py-1 font-semibold">Baris {r.row}</td>
+                          <td className="whitespace-nowrap px-3 py-1 font-mono">{r.nik}</td>
+                          <td className="px-3 py-1">{r.name}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <label className="mt-2 flex items-start gap-2">
+                  <input type="checkbox" className="mt-1" checked={includeNt} onChange={(e) => setIncludeNt(e.target.checked)} />
+                  <span>
+                    <b>Lanjut, ikutkan mereka</b> ke undian. Tanpa centang, mereka dilewati.
+                  </span>
+                </label>
               </div>
             )}
             {preview.errors.length > 0 && (

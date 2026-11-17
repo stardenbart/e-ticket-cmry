@@ -391,14 +391,10 @@ function DrawCell({ row, data, onEdit }: { row: Row; data: ListRes | null; onEdi
           </Badge>
         ))}
       </div>
-      <button
-        className="text-xs font-semibold text-cimory-blue hover:underline disabled:text-muted disabled:no-underline"
-        disabled={!row.ticket_id}
-        title={!row.ticket_id ? "Belum klaim tiket di event ini" : undefined}
-        onClick={onEdit}
-      >
-        {row.ticket_id ? (ids.length ? "Ubah" : "+ Assign") : "Belum klaim tiket"}
+      <button className="text-xs font-semibold text-cimory-blue hover:underline" onClick={onEdit}>
+        {ids.length ? "Ubah" : "+ Assign"}
       </button>
+      {!row.ticket_id && ids.length > 0 && <span className="text-[11px] text-warn">tanpa tiket (panitia?)</span>}
     </div>
   );
 }
@@ -454,6 +450,11 @@ function DrawModal({
         <p>
           <b>{row.name}</b> <span className="font-mono text-muted">{row.nik ?? row.nik_ktp}</span>
         </p>
+        {!row.ticket_id && (
+          <Alert tone="amber" title="FYI: belum klaim tiket">
+            Karyawan ini tidak memegang tiket di event ini — kemungkinan panitia. Ia tetap bisa ikut undian bila Anda centang kategorinya.
+          </Alert>
+        )}
         <p className="text-muted">Centang kategori undian yang boleh diikuti. Bila sudah menang di satu kategori, ia otomatis tidak ikut lagi di kategori lain.</p>
         {categories.map((c) => (
           <label key={c.id} className="flex items-center gap-3 rounded-xl border border-line p-3 hover:bg-slate-50">
@@ -487,6 +488,8 @@ function BulkDrawModal({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<{ unknown: string[]; unknownCount: number } | null>(null);
+  /** karyawan tanpa tiket menunggu keputusan admin (ikutkan / lewati) */
+  const [confirmNt, setConfirmNt] = useState<{ count: number; names: string[] } | null>(null);
   const activeFilters = [
     filters.q && `cari "${filters.q}"`,
     filters.category && `kategori ${filters.category}`,
@@ -495,24 +498,34 @@ function BulkDrawModal({
   ].filter(Boolean);
   const listCount = list.split(/[\s,;]+/).filter(Boolean).length;
 
-  async function run() {
+  async function run(noTicket?: "include" | "skip") {
     const cat = categories.find((c) => c.id === categoryId);
-    if (source === "filter" && !confirm(`${mode === "add" ? "Assign" : "Lepas"} ${fmtNumber(total)} karyawan (sesuai filter) ${mode === "add" ? "ke" : "dari"} kategori ${cat?.name}?`)) return;
+    if (!noTicket && source === "filter" && !confirm(`${mode === "add" ? "Assign" : "Lepas"} ${fmtNumber(total)} karyawan (sesuai filter) ${mode === "add" ? "ke" : "dari"} kategori ${cat?.name}?`)) return;
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ matched: number; changed: number; noTicket: number; unknown: string[]; unknownCount: number }>("/api/admin/undian/assign", {
+      const r = await api<{ matched: number; changed: number; noTicket: number; unknown: string[]; unknownCount: number; needsConfirm?: boolean; noTicketNames?: string[] }>(
+        "/api/admin/undian/assign",
+        {
         json: {
           categoryId,
           mode,
           source,
           list,
+          noTicket,
           filter: { q: filters.q || undefined, category: filters.category || undefined, dept: filters.dept || undefined, status: filters.status || undefined },
         },
-      });
+        },
+      );
+      if (r.needsConfirm) {
+        setConfirmNt({ count: r.noTicket, names: r.noTicketNames ?? [] });
+        setBusy(false);
+        return;
+      }
+      setConfirmNt(null);
       const msg =
         mode === "add"
-          ? `${fmtNumber(r.changed)} karyawan ditambahkan ke ${cat?.name}.${r.noTicket ? ` ${fmtNumber(r.noTicket)} dilewati (belum klaim tiket).` : ""}`
+          ? `${fmtNumber(r.changed)} karyawan ditambahkan ke ${cat?.name}.${r.noTicket ? ` ${fmtNumber(r.noTicket)} yang belum klaim tiket dilewati.` : ""}`
           : `${fmtNumber(r.changed)} karyawan dilepas dari ${cat?.name}.`;
       if (r.unknownCount) {
         setResult({ unknown: r.unknown, unknownCount: r.unknownCount });
@@ -538,7 +551,7 @@ function BulkDrawModal({
           <Button variant="secondary" onClick={result ? () => onDone("Assign undian selesai.") : onClose}>
             {result ? "Tutup" : "Batal"}
           </Button>
-          <Button onClick={run} disabled={busy || !categoryId || (source === "list" && !listCount)}>
+          <Button onClick={() => run()} disabled={busy || !!confirmNt || !categoryId || (source === "list" && !listCount)}>
             {busy && <Spinner />} {mode === "add" ? "Assign" : "Lepas"} {source === "list" ? `${fmtNumber(listCount)} NIK` : `${fmtNumber(total)} karyawan`}
           </Button>
         </>
@@ -546,8 +559,29 @@ function BulkDrawModal({
     >
       <div className="space-y-4 text-sm">
         <Alert tone="blue">
-          Hanya karyawan yang sudah <b>klaim tiket</b> di event ini yang bisa ikut undian. NIK yang belum punya tiket otomatis dilewati.
+          Karyawan yang <b>belum klaim tiket</b> (mis. panitia) tetap bisa diikutkan — sebelum disimpan Anda akan ditanya apakah mereka diikutkan atau dilewati.
         </Alert>
+        {confirmNt && (
+          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-4">
+            <p className="font-bold text-warn">FYI: {fmtNumber(confirmNt.count)} karyawan belum klaim tiket di event ini</p>
+            <p className="mt-1 text-slate-700">Kemungkinan panitia — mereka tetap berhak ikut undian bila Anda ikutkan. Belum ada yang disimpan.</p>
+            <p className="mt-2 max-h-28 overflow-y-auto rounded-lg bg-white p-2 text-xs">
+              {confirmNt.names.join(", ")}
+              {confirmNt.count > confirmNt.names.length && ` …+${fmtNumber(confirmNt.count - confirmNt.names.length)} lainnya`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button className="!py-2 text-sm" disabled={busy} onClick={() => run("include")}>
+                {busy && <Spinner />} Lanjut, ikutkan semua
+              </Button>
+              <Button variant="secondary" className="!py-2 text-sm" disabled={busy} onClick={() => run("skip")}>
+                Lewati yang belum klaim tiket
+              </Button>
+              <Button variant="ghost" className="!py-2 text-sm" disabled={busy} onClick={() => setConfirmNt(null)}>
+                Batal
+              </Button>
+            </div>
+          </div>
+        )}
         {err && <Alert tone={result ? "amber" : "red"}>{err}</Alert>}
         {result && result.unknown.length > 0 && (
           <p className="max-h-28 overflow-y-auto rounded-xl border border-line p-2 font-mono text-xs">

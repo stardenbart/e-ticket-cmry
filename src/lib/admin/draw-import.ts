@@ -7,10 +7,12 @@ import { audit } from "../audit";
 import { nameKey } from "../employee-shared";
 import { normalizeNikCell, textOf } from "./employees";
 
-export type DrawImportRow = { row: number; ident: string; name: string; categoryIds: string[] };
+export type DrawImportRow = { row: number; ident: string; name: string; categoryIds: string[]; hasTicket: boolean };
 export type DrawImportPreview = {
   rows: DrawImportRow[];
   errors: { row: number; nik: string; messages: string[] }[];
+  /** FYI: karyawan valid yang tidak klaim tiket (mis. panitia) — admin memutuskan diikutkan atau tidak */
+  noTicketRows: { row: number; nik: string; name: string }[];
   perCategory: { id: string; name: string; count: number }[];
   stats: { total: number; valid: number; invalid: number; noTicket: number };
 };
@@ -105,7 +107,7 @@ export async function parseDrawFile(buf: Buffer, filename: string, eventId: stri
   }
 
   const merged = new Map<string, DrawImportRow>();
-  let noTicket = 0;
+  const noTicketRows: DrawImportPreview["noTicketRows"] = [];
   for (const x of raws) {
     const e = byKey.get(x.nik) ?? byKey.get(x.nik.replace(/[.\-\s]/g, ""));
     if (!e) {
@@ -116,20 +118,16 @@ export async function parseDrawFile(buf: Buffer, filename: string, eventId: stri
       errors.push({ row: x.row, nik: x.nik, messages: [`Nama tidak cocok: di file "${x.name}", di Data Karyawan "${e.name}"`] });
       continue;
     }
-    if (!e.has_ticket) {
-      noTicket++;
-      errors.push({ row: x.row, nik: x.nik, messages: [`${e.name} belum klaim tiket di event ini — tidak bisa ikut undian`] });
-      continue;
-    }
+    if (!e.has_ticket && !merged.has(e.ident)) noTicketRows.push({ row: x.row, nik: x.nik, name: e.name });
     const ids = x.cats.map((n) => catByName.get(n.toLowerCase())!.id);
     const cur = merged.get(e.ident);
     if (cur) cur.categoryIds = [...new Set([...cur.categoryIds, ...ids])];
-    else merged.set(e.ident, { row: x.row, ident: e.ident, name: e.name, categoryIds: [...new Set(ids)] });
+    else merged.set(e.ident, { row: x.row, ident: e.ident, name: e.name, categoryIds: [...new Set(ids)], hasTicket: e.has_ticket });
   }
   const rows = [...merged.values()];
   errors.sort((a, b) => a.row - b.row);
   const perCategory = cats.map((c) => ({ id: c.id, name: c.name, count: rows.filter((r) => r.categoryIds.includes(c.id)).length })).filter((c) => c.count);
-  return { rows, errors, perCategory, stats: { total: totalRows, valid: rows.length, invalid: errors.length, noTicket } };
+  return { rows, errors, noTicketRows, perCategory, stats: { total: totalRows, valid: rows.length, invalid: errors.length, noTicket: noTicketRows.length } };
 }
 
 /**
@@ -194,7 +192,7 @@ export async function drawTemplateXlsx(eventId: string) {
     "NIK: NIK karyawan (04.xxxx / A1.xx.xxxx) atau NIK KTP 16 digit. Kolom NIK sudah berformat Teks — jangan diubah ke angka.",
     "Nama: opsional. Bila diisi, harus sama dengan nama di Data Karyawan (tanda baca diabaikan) — baris yang namanya beda ditolak agar tidak salah orang.",
     "Kategori Undian: harus sama persis dengan nama kategori yang dibuat di menu Undian Doorprize (lihat sheet Kategori). Lebih dari satu kategori: pisahkan dengan koma.",
-    "Hanya karyawan yang sudah klaim tiket di event ini yang bisa ikut undian; yang belum akan dilaporkan dan dilewati.",
+    "Karyawan yang belum klaim tiket (mis. panitia) tetap bisa diikutkan — saat impor, admin akan ditanya apakah mereka diikutkan atau dilewati.",
     "Satu orang boleh terdaftar di beberapa kategori, tetapi begitu menang di satu kategori ia otomatis tidak ikut kategori lain.",
   ].forEach((t) => help.addRow([t]));
   return Buffer.from(await wb.xlsx.writeBuffer());

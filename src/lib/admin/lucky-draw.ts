@@ -16,8 +16,10 @@ export type DrawCategory = {
   sort_order: number;
   /** karyawan yang di-assign */
   assigned: number;
-  /** di-assign DAN masih memegang tiket aktif event ini */
+  /** peserta undian (semua yang di-assign — termasuk yang tidak klaim tiket, mis. panitia) */
   eligible: number;
+  /** peserta yang tidak memegang tiket aktif (diikutkan atas keputusan admin) */
+  no_ticket: number;
   /** eligible yang belum menang di kategori mana pun (event yang sama) → peserta undian saat ini */
   pool: number;
   winners: number;
@@ -64,8 +66,9 @@ export async function listDrawCategories(eventId: string): Promise<DrawCategory[
   const cats = await sql<Omit<DrawCategory, "prizes">[]>`
     SELECT c.id, c.event_id, c.name, c.is_grand, c.prize, c.sort_order,
       (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id) AS assigned,
-      (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id AND ${hasTicket(eventId, sql`d.ident`)}) AS eligible,
-      (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id AND ${hasTicket(eventId, sql`d.ident`)}
+      (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id) AS eligible,
+      (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id AND NOT ${hasTicket(eventId, sql`d.ident`)}) AS no_ticket,
+      (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id
           AND NOT EXISTS (SELECT 1 FROM draw_winners w WHERE w.event_id = c.event_id AND w.ident = d.ident)) AS pool,
       (SELECT count(*)::int FROM draw_winners w WHERE w.category_id = c.id) AS winners
     FROM draw_categories c
@@ -179,37 +182,67 @@ export async function resolveIdents(list: string[]) {
   return { idents: rows.map((r) => r.ident), unknown };
 }
 
+/** Karyawan (dari daftar ident) yang TIDAK memegang tiket aktif di event — mis. panitia yang tidak klaim tiket. */
+export async function withoutTicket(eventId: string, idents: string[]) {
+  if (!idents.length) return [] as { ident: string; name: string }[];
+  const out: { ident: string; name: string }[] = [];
+  for (let i = 0; i < idents.length; i += 1000) {
+    const chunk = idents.slice(i, i + 1000);
+    out.push(
+      ...(await sql<{ ident: string; name: string }[]>`
+        SELECT e.ident, e.name FROM employees e
+        WHERE e.ident IN ${sql(chunk)}
+          AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.nik = e.ident AND t.event_id = ${eventId} AND t.status IN ('ACTIVE','CHECKED_IN'))
+        ORDER BY e.name`),
+    );
+  }
+  return out;
+}
+
 /**
- * Tambah / hapus karyawan di kategori undian. Saat menambah, hanya karyawan yang memegang tiket aktif
- * di event kategori tsb yang dimasukkan (sisanya dilaporkan sebagai `noTicket`).
+ * Tambah / hapus karyawan di kategori undian.
+ * Saat menambah, karyawan yang tidak klaim tiket (mis. panitia) butuh keputusan admin:
+ *   noTicket = undefined → tidak ada yang disimpan; dikembalikan daftar mereka untuk dikonfirmasi (needsConfirm)
+ *   noTicket = "include" → ikut dimasukkan · "skip" → dilewati
  */
-export async function assignDraw(categoryId: string, idents: string[], mode: "add" | "remove", actorId: string, ip?: string) {
+export async function assignDraw(
+  categoryId: string,
+  idents: string[],
+  mode: "add" | "remove",
+  actorId: string,
+  ip?: string,
+  noTicket?: "include" | "skip",
+) {
   const cat = await getCategory(categoryId);
-  const uniq = [...new Set(idents)];
+  let uniq = [...new Set(idents)];
   if (!uniq.length) return { changed: 0, noTicket: 0 };
+  let skipped = 0;
+  if (mode === "add") {
+    const nt = await withoutTicket(cat.event_id, uniq);
+    if (nt.length && !noTicket) return { needsConfirm: true as const, changed: 0, noTicket: nt.length, noTicketNames: nt.slice(0, 30).map((x) => x.name) };
+    if (nt.length && noTicket === "skip") {
+      const drop = new Set(nt.map((x) => x.ident));
+      uniq = uniq.filter((x) => !drop.has(x));
+      skipped = nt.length;
+    }
+  }
+  const includedNoTicket = mode === "add" && noTicket === "include";
   return sql.begin(async (tx) => {
     let changed = 0;
-    let noTicket = 0;
     for (let i = 0; i < uniq.length; i += 1000) {
       const chunk = uniq.slice(i, i + 1000);
       if (mode === "add") {
-        const ok = await tx<{ nik: string }[]>`
-          SELECT DISTINCT t.nik FROM tickets t
-          WHERE t.event_id = ${cat.event_id} AND t.status IN ('ACTIVE','CHECKED_IN') AND t.nik IN ${tx(chunk)}`;
-        noTicket += chunk.length - ok.length;
-        if (ok.length) {
-          const res = await tx`
-            INSERT INTO draw_eligibility ${tx(ok.map((o) => ({ category_id: categoryId, ident: o.nik, created_by: actorId })), "category_id", "ident", "created_by")}
-            ON CONFLICT DO NOTHING`;
-          changed += res.count;
-        }
+        const res = await tx`
+          INSERT INTO draw_eligibility ${tx(chunk.map((ident) => ({ category_id: categoryId, ident, created_by: actorId })), "category_id", "ident", "created_by")}
+          ON CONFLICT DO NOTHING`;
+        changed += res.count;
       } else {
         const res = await tx`DELETE FROM draw_eligibility WHERE category_id = ${categoryId} AND ident IN ${tx(chunk)}`;
         changed += res.count;
       }
     }
-    await audit({ actorId, action: `draw.assign.${mode}`, entity: "draw_category", entityId: categoryId, after: { requested: uniq.length, changed, noTicket }, ip }, tx);
-    return { changed, noTicket };
+    await audit({ actorId, action: `draw.assign.${mode}`, entity: "draw_category", entityId: categoryId, after: { requested: uniq.length, changed, skippedNoTicket: skipped, includedNoTicket }, ip }, tx);
+    return { changed, noTicket: skipped };
   });
 }
 
@@ -218,10 +251,6 @@ export async function setEmployeeDraws(ident: string, eventId: string, categoryI
   return sql.begin(async (tx) => {
     const valid = (await tx<{ id: string }[]>`SELECT id FROM draw_categories WHERE event_id = ${eventId}`).map((r) => r.id);
     const want = categoryIds.filter((c) => valid.includes(c));
-    if (want.length) {
-      const [t] = await tx`SELECT 1 FROM tickets WHERE nik = ${ident} AND event_id = ${eventId} AND status IN ('ACTIVE','CHECKED_IN') LIMIT 1`;
-      if (!t) throw new ApiError(409, "NO_TICKET", "Karyawan ini belum memegang tiket di event ini — hanya pemegang tiket yang bisa ikut undian.");
-    }
     const before = (await tx<{ category_id: string }[]>`
       SELECT d.category_id FROM draw_eligibility d JOIN draw_categories c ON c.id = d.category_id
       WHERE d.ident = ${ident} AND c.event_id = ${eventId}`).map((r) => r.category_id);
@@ -262,7 +291,7 @@ export async function stageData(categoryId: string) {
   const cat = await getCategory(categoryId);
   const sources = await sql<{ nik: string | null; nik_ktp: string | null }[]>`
     SELECT e.nik, e.nik_ktp FROM draw_eligibility d JOIN employees e ON e.ident = d.ident
-    WHERE d.category_id = ${categoryId} AND ${hasTicket(cat.event_id, sql`d.ident`)}`;
+    WHERE d.category_id = ${categoryId}`;
   const [categories, winners] = await Promise.all([listDrawCategories(cat.event_id), listWinners(cat.event_id)]);
   return {
     category: cat,
@@ -301,7 +330,6 @@ export async function drawWinner(categoryId: string, prizeId: string | null, pri
       SELECT e.ident, e.nik, e.nik_ktp, e.name, e.dept
       FROM draw_eligibility d JOIN employees e ON e.ident = d.ident
       WHERE d.category_id = ${categoryId}
-        AND EXISTS (SELECT 1 FROM tickets t WHERE t.nik = d.ident AND t.event_id = ${cat.event_id} AND t.status IN ('ACTIVE','CHECKED_IN'))
         AND NOT EXISTS (SELECT 1 FROM draw_winners w WHERE w.event_id = ${cat.event_id} AND w.ident = d.ident)`;
     if (!pool.length) throw new ApiError(409, "POOL_EMPTY", "Semua peserta di kategori ini sudah mendapat hadiah (atau belum ada peserta).");
     const w = pool[randomInt(pool.length)];

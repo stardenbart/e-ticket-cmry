@@ -11,6 +11,8 @@ const schema = z.object({
   source: z.enum(["filter", "list"]),
   filter: z.object({ q: z.string().optional(), category: z.string().optional(), dept: z.string().optional(), status: z.string().optional() }).optional(),
   list: z.string().max(500_000).optional(),
+  /** karyawan yang tidak klaim tiket (mis. panitia): ikutkan / lewati. Kosong = minta konfirmasi dulu. */
+  noTicket: z.enum(["include", "skip"]).optional(),
 });
 
 /** POST /api/admin/undian/assign — assign / lepas peserta kategori undian secara massal. */
@@ -28,6 +30,6 @@ export const POST = route(async (req) => {
     if (!items.length) throw new ApiError(400, "EMPTY", "Tempel minimal satu NIK.");
     ({ idents, unknown } = await resolveIdents(items));
   }
-  const r = await assignDraw(d.categoryId, idents, d.mode, u.id, clientIp(req));
+  const r = await assignDraw(d.categoryId, idents, d.mode, u.id, clientIp(req), d.noTicket);
   return json({ ok: true, matched: idents.length, ...r, unknown: unknown.slice(0, 50), unknownCount: unknown.length });
 });
