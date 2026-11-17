@@ -17,7 +17,16 @@ export type HeroSlide = {
  * Hero event utama (satu event → tanpa carousel). Sengaja ringan: foto panggung responsif
  * (900 px di HP), lantai grid statis, dan satu-satunya animasi = kepala maskot (desktop).
  */
-export function HeroCarousel({ slides, loggedIn = false }: { slides: HeroSlide[]; loggedIn?: boolean }) {
+export function HeroCarousel({
+  slides,
+  loggedIn = false,
+  checkin = null,
+}: {
+  slides: HeroSlide[];
+  loggedIn?: boolean;
+  /** urutan kehadiran peserta yang sudah check-in */
+  checkin?: { rank: number; total: number } | null;
+}) {
   const s = slides[0];
   // Belum login → langsung ke halaman masuk, lalu kembali ke panel tiket (#tiket) setelah berhasil.
   const claimHref = loggedIn ? "#tiket" : `/login?next=${encodeURIComponent("/#tiket")}`;
@@ -85,6 +94,17 @@ export function HeroCarousel({ slides, loggedIn = false }: { slides: HeroSlide[]
             </>
           )}
         </div>
+
+        {checkin && (
+          <div className="mt-7 animate-fade-up rounded-2xl border-2 border-[#9afcff]/70 bg-[#020a17]/80 px-7 py-4 shadow-[0_0_24px_rgba(154,252,255,0.35),inset_0_0_18px_rgba(247,20,247,0.25)]" role="status">
+            <p className="font-hud text-sm font-bold uppercase tracking-[0.3em] text-[#9afcff]">You are checked-in</p>
+            <p className="font-digits mt-1 leading-none text-white [text-shadow:0_0_14px_rgba(247,20,247,0.8)]">
+              <span className="text-5xl font-black sm:text-6xl">{checkin.rank.toLocaleString("id-ID")}</span>
+              <span className="text-2xl font-bold text-[#dbe4ff] sm:text-3xl">/{checkin.total.toLocaleString("id-ID")}</span>
+            </p>
+            <p className="font-hud mt-1 text-sm font-bold uppercase tracking-[0.3em] text-[#f714f7]">participants</p>
+          </div>
+        )}
 
         {s?.countdown && (
           <div className="mt-6">

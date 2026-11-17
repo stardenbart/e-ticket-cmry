@@ -3,7 +3,7 @@
 //   kv      — deviceId, sesi terpilih (event & gate), CryptoKey per event (non-extractable), manifest terenkripsi
 //   queue   — keputusan check-in yang belum tersinkron (offline)
 //   history — riwayat scan perangkat ini
-import type { Manifest, ManifestTicket } from "./validate";
+import type { Manifest, ManifestTicket, ScanKind } from "./validate";
 import { uuidv4 } from "@/lib/uuid";
 import { gcm } from "@noble/ciphers/aes.js";
 
@@ -58,7 +58,8 @@ export async function deviceId(): Promise<string> {
   return id;
 }
 
-export type Selection = { eventId: string; gate: string; eventName: string; validUntil: string; endAt: string };
+/** mode: sesi scan perangkat (REDEEM / CHECKIN). Pilihan lama tanpa mode = CHECKIN. */
+export type Selection = { eventId: string; gate: string; eventName: string; validUntil: string; endAt: string; mode?: ScanKind };
 export const getSelection = () => kvGet<Selection>("selection");
 export const setSelection = (s: Selection) => kvSet("selection", s);
 export const clearSelection = () => kvDel("selection");
@@ -152,6 +153,7 @@ export type CheckinPayload = {
   method: "QR" | "MANUAL";
   scannedAt: string;
   deviceId: string;
+  kind?: ScanKind;
 };
 
 export type HistoryEntry = {
@@ -165,6 +167,7 @@ export type HistoryEntry = {
   reason?: string;
   method: "QR" | "MANUAL";
   offline: boolean;
+  kind?: ScanKind;
 };
 
 export const queueAdd = (p: CheckinPayload) => tx("queue", "readwrite", (s) => s.put(p));
@@ -180,6 +183,13 @@ export async function historyAll(): Promise<HistoryEntry[]> {
 export async function historyUpdate(clientId: string, patch: Partial<HistoryEntry>) {
   const cur = await tx<HistoryEntry | undefined>("history", "readonly", (s) => s.get(clientId) as IDBRequest<HistoryEntry | undefined>);
   if (cur) await historyAdd({ ...cur, ...patch });
+}
+
+/** Terapkan redeem ke manifest lokal agar redeem ulang di perangkat ini langsung merah. */
+export function markLocalRedeem(m: Manifest, ticketId: string, gate: string, at: string): Manifest {
+  const t: ManifestTicket | undefined = m.tickets[ticketId];
+  if (!t) return m;
+  return { ...m, tickets: { ...m.tickets, [ticketId]: { ...t, redeemed_at: at, redeemed_gate: gate } } };
 }
 
 /** Terapkan check-in ke manifest lokal agar scan ulang di perangkat ini langsung merah. */

@@ -7,13 +7,13 @@ import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Button, Card, PageTitle } from "@/components/ui";
 import { EventStatusChip, QuotaBar, Stat, Td, Th, useToast } from "./kit";
 
-type Cat = { id: string; name: string; quota: number; claimed: number; remaining: number; checked_in: number; cancelled: number; queue: number; is_closed: boolean };
+type Cat = { id: string; name: string; quota: number; claimed: number; remaining: number; checked_in: number; redeemed: number; cancelled: number; queue: number; is_closed: boolean };
 type Data = {
   generatedAt: string;
   totals: { quota: number; claimed: number; checkedIn: number; queue: number; emailBacklog: number; emailFailed: number; conflicts: number; mismatches: number };
   events: { id: string; name: string; start_at: string; timezone: string; status: string; categories: Cat[] }[];
   emailFailed: { id: string; holder_name: string; email: string; event_name: string; issued_at: string }[];
-  conflicts: { id: string; ticket_id: string; gate: string; scanned_at: string; reason: string | null; holder_name: string | null; event_name: string; staff_name: string | null; checked_in_at: string | null; checked_in_gate: string | null }[];
+  conflicts: { id: string; ticket_id: string; gate: string; kind?: string; scanned_at: string; reason: string | null; holder_name: string | null; event_name: string; staff_name: string | null; checked_in_at: string | null; checked_in_gate: string | null }[];
   mismatches: { category_id: string; name: string; event_name: string; claimed: number; actual: number }[];
 };
 
@@ -106,6 +106,7 @@ export function Dashboard() {
           const claimed = e.categories.reduce((s, c) => s + c.claimed, 0);
           const quota = e.categories.reduce((s, c) => s + c.quota, 0);
           const checked = e.categories.reduce((s, c) => s + c.checked_in, 0);
+          const redeemed = e.categories.reduce((s, c) => s + (c.redeemed ?? 0), 0);
           return (
             <Card key={e.id} className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
@@ -117,8 +118,11 @@ export function Dashboard() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <span className="tabular-nums">
-                    <b>{fmtNumber(claimed)}</b>/{fmtNumber(quota)} diklaim · <b>{fmtNumber(checked)}</b> check-in
+                    <b>{fmtNumber(claimed)}</b>/{fmtNumber(quota)} diklaim · <b>{fmtNumber(redeemed)}</b> redeem · <b>{fmtNumber(checked)}</b> check-in
                   </span>
+                  <a className="font-semibold text-cimory-blue hover:underline" href={`/api/admin/events/${e.id}/urutan-checkin`}>
+                    Urutan check-in (xlsx)
+                  </a>
                   <EventStatusChip status={e.status} />
                   <Link className="font-semibold text-cimory-blue hover:underline" href={`/admin/events/${e.id}/peserta`}>
                     Peserta →
@@ -132,6 +136,7 @@ export function Dashboard() {
                       <Th>Kategori</Th>
                       <Th className="w-1/3">Klaim / kuota</Th>
                       <Th>Sisa</Th>
+                      <Th>Redeem</Th>
                       <Th>Check-in</Th>
                       <Th>Batal</Th>
                       <Th>Antrean</Th>
@@ -156,6 +161,7 @@ export function Dashboard() {
                           {fmtNumber(c.remaining)}
                           {c.quota && c.remaining / c.quota < 0.1 ? (c.remaining === 0 ? " · Habis" : " · Hampir habis") : ""}
                         </Td>
+                        <Td>{fmtNumber(c.redeemed ?? 0)}</Td>
                         <Td>{fmtNumber(c.checked_in)}</Td>
                         <Td>{fmtNumber(c.cancelled)}</Td>
                         <Td>{fmtNumber(c.queue)}</Td>
@@ -195,7 +201,7 @@ export function Dashboard() {
                       <Td>
                         {fmtDateTime(c.scanned_at)}
                         <p className="text-xs text-muted">
-                          {c.gate} · {c.staff_name ?? "—"}
+                          {c.kind === "REDEEM" ? "Redeem" : "Check-in"} · {c.gate} · {c.staff_name ?? "—"}
                         </p>
                       </Td>
                       <Td>

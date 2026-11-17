@@ -6,10 +6,12 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { reelTarget, type ReelLayout } from "@/lib/draw-shared";
 import s from "./stage.module.css";
 
-type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; drawn_at: string };
+type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; prize_id?: string | null; drawn_at: string };
+type Prize = { id: string; name: string; quantity: number; won: number };
 type StageData = {
   category: { id: string; event_id: string; name: string; is_grand: boolean; prize: string; event_name: string };
   categories: { id: string; name: string; is_grand: boolean; pool: number; winners: number }[];
+  prizes: Prize[];
   stats: { pool: number; eligible: number; winners: number };
   layout: ReelLayout;
   winners: Winner[];
@@ -39,7 +41,10 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   const [pulled, setPulled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>({ kind: "msg", text: "Tarik tuas untuk memulai" });
+  /** nama hadiah bebas (kategori tanpa daftar hadiah) */
   const [prize, setPrize] = useState("");
+  /** hadiah yang akan diundi (kategori dengan daftar hadiah) */
+  const [prizeId, setPrizeId] = useState<string>("");
   const [mute, setMute] = useState(false);
   const [jp, setJp] = useState(false);
   const [newId, setNewId] = useState<string | null>(null);
@@ -75,7 +80,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
     try {
       const d = await api<StageData>(`/api/admin/undian/stage/${categoryId}`);
       setData(d);
-      setPrize((p) => p || d.category.prize);
+      setPrizeId((cur) => (d.prizes.some((p) => p.id === cur && p.won < p.quantity) ? cur : (d.prizes.find((p) => p.won < p.quantity)?.id ?? "")));
       setLoadErr(null);
     } catch (e) {
       setLoadErr(e instanceof ClientApiError ? e.message : "Gagal memuat data undian.");
@@ -392,6 +397,13 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
       setResult({ kind: "msg", text: data.stats.eligible ? "Semua peserta kategori ini sudah mendapat hadiah" : "Belum ada peserta di kategori ini", err: true });
       return;
     }
+    if (data.prizes.length) {
+      const pz = data.prizes.find((p) => p.id === prizeId);
+      if (!pz || pz.won >= pz.quantity) {
+        setResult({ kind: "msg", text: data.prizes.every((p) => p.won >= p.quantity) ? "Semua hadiah kategori ini sudah habis" : "Pilih hadiah yang akan diundi", err: true });
+        return;
+      }
+    }
     ac();
     endWin();
     clearInterval(scrInt.current);
@@ -403,7 +415,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
     setResult({ kind: "msg", text: "Mengundi…" });
     tone(320, 0.3, "sawtooth", 0.05, 0, 80);
     const started = performance.now();
-    const req = api<{ winner: Winner; source: string }>("/api/admin/undian/draw", { json: { categoryId, prize: prize.trim() } });
+    const req = api<{ winner: Winner; source: string }>("/api/admin/undian/draw", { json: { categoryId, prizeId: data.prizes.length ? prizeId : null, prize: prize.trim() } });
     later(() => {
       reels.current.forEach((r, i) => {
         r.mode = "spin";
@@ -467,8 +479,15 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
         winners: [w, ...d.winners],
         stats: { ...d.stats, pool: Math.max(0, d.stats.pool - 1), winners: d.stats.winners + 1 },
         categories: d.categories.map((c) => (c.id === w.category_id ? { ...c, pool: Math.max(0, c.pool - 1), winners: c.winners + 1 } : c)),
+        prizes: d.prizes.map((p) => (p.id === w.prize_id ? { ...p, won: p.won + 1 } : p)),
       },
     );
+    // Hadiah ini habis → pilih otomatis hadiah berikutnya yang masih tersisa.
+    if (data?.prizes.length) {
+      const next = data.prizes.map((p) => (p.id === w.prize_id ? { ...p, won: p.won + 1 } : p));
+      const cur = next.find((p) => p.id === prizeId);
+      if (!cur || cur.won >= cur.quantity) setPrizeId(next.find((p) => p.won < p.quantity)?.id ?? "");
+    }
     busyRef.current = false;
     setBusy(false);
     celebrate(grand);
@@ -584,6 +603,20 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
           </select>
         )}
 
+        {data && data.prizes.length > 0 && (
+          <p className={s.nowPrize}>
+            {(() => {
+              const pz = data.prizes.find((p) => p.id === prizeId);
+              return pz ? (
+                <>
+                  Hadiah: <b>🎁 {pz.name}</b> <span>· sisa {pz.quantity - pz.won} dari {pz.quantity}</span>
+                </>
+              ) : (
+                <>Semua hadiah kategori ini sudah terundi</>
+              );
+            })()}
+          </p>
+        )}
         <div className={s.cab}>
           <div className={s.tk}>
             <span>{tickerText}</span>
@@ -628,7 +661,20 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
         </div>
 
         <div className={s.ctl}>
-          <input className={s.input} value={prize} onChange={(e) => setPrize(e.target.value)} maxLength={120} placeholder="Nama hadiah (opsional)" aria-label="Nama hadiah" />
+          {data && data.prizes.length > 0 ? (
+            <select className={s.input} value={prizeId} onChange={(e) => setPrizeId(e.target.value)} disabled={busy} aria-label="Hadiah yang diundi">
+              <option value="" disabled>
+                Pilih hadiah…
+              </option>
+              {data.prizes.map((p) => (
+                <option key={p.id} value={p.id} disabled={p.won >= p.quantity}>
+                  {p.name} — {p.won >= p.quantity ? "habis" : `sisa ${p.quantity - p.won}/${p.quantity}`}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input className={s.input} value={prize} onChange={(e) => setPrize(e.target.value)} maxLength={120} placeholder="Nama hadiah (opsional)" aria-label="Nama hadiah" />
+          )}
           <button className={`${s.b} ${s.bDanger}`} onClick={reset} disabled={busy || !data?.stats.winners}>
             Reset pemenang
           </button>
@@ -681,10 +727,15 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
             </div>
             <div className={s.modalBody}>
               <div className={s.congrats}>🏆 Selamat!</div>
-              {popup.prize && <div className={s.pz}>{popup.prize}</div>}
               <div className={s.nm} id="win-name" ref={nmRef} />
               <div className={s.dp}>{popup.dept || "—"}</div>
               <div className={s.nk}>{popup.nik}</div>
+              {popup.prize && (
+                <div className={s.prizeBox}>
+                  <span>Mendapatkan</span>
+                  <b>🎁 {popup.prize}</b>
+                </div>
+              )}
               <button className={s.b} style={{ marginTop: 18 }} onClick={() => setPopup(null)} autoFocus>
                 Tutup
               </button>

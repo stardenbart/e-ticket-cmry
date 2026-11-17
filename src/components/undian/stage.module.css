@@ -869,3 +869,43 @@ main.main {
   color: var(--mut);
   text-shadow: none;
 }
+
+.prizeBox {
+  margin: 16px auto 0;
+  max-width: 100%;
+  padding: 10px 18px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--yel);
+  background: rgba(255, 230, 0, 0.08);
+  box-shadow: 0 0 16px rgba(255, 230, 0, 0.45), inset 0 0 18px rgba(255, 230, 0, 0.12);
+}
+.prizeBox span {
+  display: block;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.prizeBox b {
+  display: block;
+  margin-top: 2px;
+  font: 900 clamp(1.2rem, 4.6vw, 2rem) var(--orb);
+  color: var(--yel);
+  text-shadow: 0 0 10px var(--yel), 0 0 26px var(--mag);
+  overflow-wrap: anywhere;
+}
+.nowPrize {
+  text-align: center;
+  margin: 0 0 12px;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.nowPrize b {
+  font: 700 1.05rem var(--orb);
+  color: var(--yel);
+  text-shadow: 0 0 8px var(--yel);
+}
+.nowPrize span {
+  color: var(--mut);
+}

@@ -7,7 +7,7 @@ import { PhotoScanner } from "./PhotoScanner";
 import { HandheldInput } from "./HandheldInput";
 import { ResultScreen, type Overlay } from "./ResultScreen";
 import { feedbackAdmitted, feedbackError, feedbackOk, unlockAudio } from "./feedback";
-import { validateScan, verdictForTicket, idTypeLabel, type Manifest, type ManifestTicket, type ManifestEvent } from "@/lib/scanner/validate";
+import { validateScan, verdictForTicket, idTypeLabel, type Manifest, type ManifestTicket, type ManifestEvent, type ScanKind } from "@/lib/scanner/validate";
 import * as local from "@/lib/scanner/local";
 import { fmtDateTime, TZ_LABEL } from "@/lib/format";
 import { uuidv4 } from "@/lib/uuid";
@@ -50,6 +50,8 @@ async function call<T>(url: string, init?: RequestInit & { json?: unknown }): Pr
   }
 }
 
+export const KIND_LABEL: Record<ScanKind, string> = { REDEEM: "Redeem", CHECKIN: "Check-in" };
+
 const clock = (ms: number) => new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(ms).replace(/\./g, ":");
 
 export default function ScannerApp() {
@@ -67,6 +69,9 @@ export default function ScannerApp() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadingEvent, setLoadingEvent] = useState<string | null>(null);
+  /** sesi yang dipilih di layar pilih event & gate */
+  const [pickMode, setPickMode] = useState<ScanKind>("REDEEM");
+  const mode: ScanKind = selection?.mode ?? "CHECKIN";
 
   const manifestRef = useRef<Manifest | null>(null);
   const deviceRef = useRef<string>("");
@@ -166,7 +171,9 @@ export default function ScannerApp() {
       for (const t of d.tickets) tickets[t.id] = t;
       // Check-in lokal yang belum tersinkron tetap berlaku.
       let next: Manifest = { ...cur, event: d.event, publicKeys: d.publicKeys, tickets, serverNow: d.serverNow, syncedAt: Date.now() };
-      for (const q of await local.queueAll()) if (q.decision === "ADMIT" && q.ticketId) next = local.markLocalCheckin(next, q.ticketId, q.gate, q.scannedAt);
+      for (const q of await local.queueAll())
+        if (q.decision === "ADMIT" && q.ticketId)
+          next = q.kind === "REDEEM" ? local.markLocalRedeem(next, q.ticketId, q.gate, q.scannedAt) : local.markLocalCheckin(next, q.ticketId, q.gate, q.scannedAt);
       offsetRef.current = d.serverNow - Date.now();
       await setManifest(next);
       setConn("online");
@@ -226,7 +233,7 @@ export default function ScannerApp() {
       };
       offsetRef.current = d.serverNow - Date.now();
       await setManifest(m);
-      const sel: local.Selection = { eventId: e.id, gate, eventName: e.name, validUntil: d.event.valid_until, endAt: d.event.end_at };
+      const sel: local.Selection = { eventId: e.id, gate, eventName: e.name, validUntil: d.event.valid_until, endAt: d.event.end_at, mode: pickMode };
       await local.setSelection(sel);
       setSelection(sel);
       setView("scan");
@@ -255,11 +262,11 @@ export default function ScannerApp() {
     const m = manifestRef.current;
     if (!m || overlay) return;
     unlockAudio();
-    const v = validateScan(text, m);
+    const v = validateScan(text, m, mode);
     const scannedAt = nowIso();
     if (v.ok) {
       feedbackOk();
-      setOverlay({ kind: "verify", ticket: v.ticket, version: v.version, method: "QR", scannedAt, requireId: m.event.require_id_match });
+      setOverlay({ kind: "verify", ticket: v.ticket, version: v.version, method: "QR", scannedAt, requireId: m.event.require_id_match, scan: mode, warning: v.warning });
     } else {
       feedbackError();
       setOverlay({ kind: "red", title: "Ditolak", reason: v.reason, ticket: v.ticket, method: "QR" });
@@ -274,19 +281,20 @@ export default function ScannerApp() {
         reason: v.reason,
         method: "QR",
         offline: conn === "offline",
+        kind: mode,
       });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay, selection, conn]);
+  }, [overlay, selection, conn, mode]);
 
   const openManual = (t: ManifestTicket) => {
     const m = manifestRef.current;
     if (!m) return;
     unlockAudio();
-    const v = verdictForTicket(m.tickets[t.id] ?? t, (m.tickets[t.id] ?? t).version, m.event.timezone);
+    const v = verdictForTicket(m.tickets[t.id] ?? t, (m.tickets[t.id] ?? t).version, m.event.timezone, mode);
     if (v.ok) {
       feedbackOk();
-      setOverlay({ kind: "verify", ticket: v.ticket, version: v.version, method: "MANUAL", scannedAt: nowIso(), requireId: m.event.require_id_match });
+      setOverlay({ kind: "verify", ticket: v.ticket, version: v.version, method: "MANUAL", scannedAt: nowIso(), requireId: m.event.require_id_match, scan: mode, warning: v.warning });
     } else {
       feedbackError();
       setOverlay({ kind: "red", title: "Ditolak", reason: v.reason, ticket: v.ticket, method: "MANUAL" });
@@ -308,7 +316,10 @@ export default function ScannerApp() {
       method: overlay.method,
       scannedAt: overlay.scannedAt,
       deviceId: deviceRef.current,
+      kind: mode,
     };
+    const markLocal = (mm: Manifest, at: string) =>
+      mode === "REDEEM" ? local.markLocalRedeem(mm, overlay.ticket.id, selection.gate, at) : local.markLocalCheckin(mm, overlay.ticket.id, selection.gate, at);
     const hist: local.HistoryEntry = {
       clientId: payload.clientId,
       at: payload.scannedAt,
@@ -320,21 +331,24 @@ export default function ScannerApp() {
       reason,
       method: overlay.method,
       offline: true,
+      kind: mode,
     };
     setBusy(true);
     try {
       if (navigator.onLine && !sessionExpired) {
         try {
-          const r = await call<{ result: "ADMITTED" | "REJECTED" | "CONFLICT"; reason?: string; checkedInAt?: string }>("/api/scanner/checkin", { json: payload });
+          const r = await call<{ result: "ADMITTED" | "REJECTED" | "CONFLICT"; reason?: string; checkedInAt?: string; redeemedAt?: string }>("/api/scanner/checkin", {
+            json: payload,
+          });
           await local.historyAdd({ ...hist, outcome: r.result, reason: r.reason ?? reason, offline: false });
           setConn("online");
           if (r.result === "ADMITTED") {
-            await setManifest(local.markLocalCheckin(m, overlay.ticket.id, selection.gate, r.checkedInAt ?? payload.scannedAt));
+            await setManifest(markLocal(m, r.redeemedAt ?? r.checkedInAt ?? payload.scannedAt));
             feedbackAdmitted();
-            setOverlay({ kind: "admitted", ticket: overlay.ticket, offline: false });
+            setOverlay({ kind: "admitted", ticket: overlay.ticket, offline: false, scan: mode });
           } else {
             if (decision === "ADMIT") feedbackError();
-            setOverlay({ kind: "rejected", ticket: overlay.ticket, reason: r.reason ?? "Ditolak.", offline: false });
+            setOverlay({ kind: "rejected", ticket: overlay.ticket, reason: r.reason ?? "Ditolak.", offline: false, scan: mode });
             void syncNow(); // manifest kemungkinan basi (mis. tiket baru saja masuk di gate lain)
           }
           return;
@@ -352,10 +366,10 @@ export default function ScannerApp() {
       await local.queueAdd(payload);
       await local.historyAdd(hist);
       if (decision === "ADMIT") {
-        await setManifest(local.markLocalCheckin(m, overlay.ticket.id, selection.gate, payload.scannedAt));
+        await setManifest(markLocal(m, payload.scannedAt));
         feedbackAdmitted();
-        setOverlay({ kind: "admitted", ticket: overlay.ticket, offline: true });
-      } else setOverlay({ kind: "rejected", ticket: overlay.ticket, reason: reason ?? "Ditolak staf", offline: true });
+        setOverlay({ kind: "admitted", ticket: overlay.ticket, offline: true, scan: mode });
+      } else setOverlay({ kind: "rejected", ticket: overlay.ticket, reason: reason ?? "Ditolak staf", offline: true, scan: mode });
       await refreshPending();
     } finally {
       setBusy(false);
@@ -388,6 +402,11 @@ export default function ScannerApp() {
           <p className="truncate text-base font-bold text-white">{selection ? selection.eventName : "Scanner Gate"}</p>
           {selection ? (
             <div className="flex items-center gap-2">
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${mode === "REDEEM" ? "bg-fuchsia-500 text-white" : "bg-sky-400 text-slate-950"}`}
+              >
+                {KIND_LABEL[mode]}
+              </span>
               <p className="truncate text-sm text-white/70">{selection.gate}</p>
               <button
                 type="button"
@@ -441,8 +460,29 @@ ${pending} scan yang belum tersinkron akan dikirim dulu.` : ""}`)) return;
       <div className="min-h-dvh">
         {header}
         <main className="mx-auto max-w-xl px-4 py-6">
-          <h1 className="text-2xl font-bold text-white">Pilih event & gate</h1>
+          <h1 className="text-2xl font-bold text-white">Pilih sesi, event & gate</h1>
           <p className="mt-1 text-white/70">Perangkat akan mengunduh manifest tiket dan kunci verifikasi untuk dipakai offline.</p>
+          <div role="radiogroup" aria-label="Sesi scan" className="mt-5 grid grid-cols-2 gap-2">
+            {(
+              [
+                ["REDEEM", "1 · Redeem", "Tukar wristband & merch"],
+                ["CHECKIN", "2 · Check-in", "Masuk venue (urutan kehadiran)"],
+              ] as [ScanKind, string, string][]
+            ).map(([k, label, hint]) => (
+              <button
+                key={k}
+                role="radio"
+                aria-checked={pickMode === k}
+                onClick={() => setPickMode(k)}
+                className={`min-h-16 rounded-2xl border-2 px-3 py-2 text-left ${
+                  pickMode === k ? (k === "REDEEM" ? "border-fuchsia-400 bg-fuchsia-500/20" : "border-sky-300 bg-sky-400/20") : "border-white/15 bg-white/5"
+                }`}
+              >
+                <span className="block text-lg font-extrabold text-white">{label}</span>
+                <span className="block text-xs text-white/70">{hint}</span>
+              </button>
+            ))}
+          </div>
           {events === null ? (
             <p className="mt-6 text-white/70">{conn === "offline" ? "Butuh koneksi untuk memuat daftar event." : "Memuat…"}</p>
           ) : events.length === 0 ? (
@@ -463,7 +503,7 @@ ${pending} scan yang belum tersinkron akan dikirim dulu.` : ""}`)) return;
                         onClick={() => chooseEvent(e, g)}
                         className="min-h-14 rounded-xl bg-cimory-blue text-lg font-bold text-white active:scale-[0.98] disabled:opacity-60"
                       >
-                        {loadingEvent === e.id + g ? "Mengunduh…" : g}
+                        {loadingEvent === e.id + g ? "Mengunduh…" : `${KIND_LABEL[pickMode]} · ${g}`}
                       </button>
                     ))}
                   </div>
@@ -744,6 +784,7 @@ function HistoryView({ tz }: { tz: string }) {
         <ul className="mt-4 space-y-2">
           {items.slice(0, 200).map((h) => {
             const o = OUTCOME[h.outcome];
+            const label = h.kind === "REDEEM" ? o.label.replace("Masuk", "Redeem") : o.label;
             return (
               <li key={h.clientId} className="rounded-xl bg-white px-4 py-3 text-ink">
                 <div className="flex items-start justify-between gap-3">
@@ -751,14 +792,14 @@ function HistoryView({ tz }: { tz: string }) {
                     <p className="truncate font-bold">{h.holderName ?? "—"}</p>
                     <p className="text-sm text-muted">
                       {new Intl.DateTimeFormat("id-ID", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(h.at))}{" "}
-                      {TZ_LABEL[tz]} · {h.gate}
+                      {TZ_LABEL[tz]} · {KIND_LABEL[h.kind ?? "CHECKIN"]} · {h.gate}
                       {h.method === "MANUAL" ? " · manual" : ""}
                       {h.categoryName ? ` · ${h.categoryName}` : ""}
                     </p>
                     {h.reason && <p className="mt-1 text-sm text-slate-700">{h.reason}</p>}
                   </div>
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${o.cls}`}>
-                    <span aria-hidden>{o.icon}</span> {o.label}
+                    <span aria-hidden>{o.icon}</span> {label}
                   </span>
                 </div>
               </li>
@@ -791,6 +832,7 @@ function SyncView({
   const tickets = Object.values(manifest.tickets);
   const checkedIn = tickets.filter((t) => t.status === "CHECKED_IN").length;
   const active = tickets.filter((t) => t.status === "ACTIVE").length;
+  const redeemed = tickets.filter((t) => t.redeemed_at).length;
   const purgeAt = Math.min(Date.parse(manifest.event.end_at) + 86_400_000, Date.parse(manifest.event.valid_until));
   const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
     <div className="flex justify-between gap-4 border-b border-line py-2.5 last:border-0">
@@ -806,6 +848,7 @@ function SyncView({
         <Row k="Belum tersinkron" v={pending} />
         <Row k="Manifest terakhir" v={clock(manifest.syncedAt)} />
         <Row k="Tiket di manifest" v={tickets.length} />
+        <Row k="Sudah redeem" v={redeemed} />
         <Row k="Sudah check-in" v={checkedIn} />
         <Row k="Belum check-in (aktif)" v={active} />
         <Row k="Wajib cocok identitas" v={manifest.event.require_id_match ? "Ya" : "Tidak"} />
@@ -824,8 +867,8 @@ function SyncView({
         {syncing ? "Menyinkronkan…" : conn === "offline" ? "Menunggu koneksi…" : "Sinkronkan sekarang"}
       </button>
       <p className="text-sm text-white/70">
-        Mode offline hanya cadangan. Dua perangkat offline bisa sama-sama menerima QR yang sama; saat sinkron, check-in paling awal yang sah dan sisanya
-        ditandai CONFLICT untuk ditinjau admin.
+        Mode offline hanya cadangan. Dua perangkat offline bisa sama-sama menerima QR yang sama; saat sinkron, scan paling awal (menurut jam scan,
+        bukan jam sinkron) yang sah dan sisanya ditandai CONFLICT untuk ditinjau admin. Urutan kehadiran memakai jam scan tersebut.
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onChangeEvent} className="min-h-12 rounded-xl border border-white/25 font-semibold text-white">

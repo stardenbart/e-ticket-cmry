@@ -21,7 +21,11 @@ export type DrawCategory = {
   /** eligible yang belum menang di kategori mana pun (event yang sama) → peserta undian saat ini */
   pool: number;
   winners: number;
+  /** hadiah kategori ini: jumlah unit & yang sudah dimenangkan */
+  prizes: DrawPrize[];
 };
+
+export type DrawPrize = { id: string; name: string; quantity: number; won: number };
 
 export type DrawWinner = {
   id: string;
@@ -32,6 +36,7 @@ export type DrawWinner = {
   name: string;
   dept: string;
   prize: string;
+  prize_id: string | null;
   drawn_at: Date;
 };
 
@@ -43,8 +48,20 @@ export async function drawEvents() {
   return sql<{ id: string; name: string; status: string }[]>`SELECT id, name, status FROM events ORDER BY (status = 'DRAFT'), start_at DESC`;
 }
 
+/** Hadiah per kategori (urut) + jumlah yang sudah dimenangkan. */
+export async function prizesFor(categoryIds: string[], tx: Tx | typeof sql = sql) {
+  const map: Record<string, DrawPrize[]> = {};
+  if (!categoryIds.length) return map;
+  const rows = await tx<(DrawPrize & { category_id: string })[]>`
+    SELECT p.id, p.category_id, p.name, p.quantity, (SELECT count(*)::int FROM draw_winners w WHERE w.prize_id = p.id) AS won
+    FROM draw_prizes p WHERE p.category_id IN ${tx(categoryIds)}
+    ORDER BY p.sort_order, p.created_at`;
+  for (const r of rows) (map[r.category_id] ??= []).push({ id: r.id, name: r.name, quantity: r.quantity, won: r.won });
+  return map;
+}
+
 export async function listDrawCategories(eventId: string): Promise<DrawCategory[]> {
-  return sql<DrawCategory[]>`
+  const cats = await sql<Omit<DrawCategory, "prizes">[]>`
     SELECT c.id, c.event_id, c.name, c.is_grand, c.prize, c.sort_order,
       (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id) AS assigned,
       (SELECT count(*)::int FROM draw_eligibility d WHERE d.category_id = c.id AND ${hasTicket(eventId, sql`d.ident`)}) AS eligible,
@@ -54,6 +71,8 @@ export async function listDrawCategories(eventId: string): Promise<DrawCategory[
     FROM draw_categories c
     WHERE c.event_id = ${eventId}
     ORDER BY c.sort_order, c.created_at`;
+  const prizes = await prizesFor(cats.map((c) => c.id));
+  return cats.map((c) => ({ ...c, prizes: prizes[c.id] ?? [] }));
 }
 
 export async function getCategory(id: string, tx: Tx | typeof sql = sql) {
@@ -68,8 +87,18 @@ export async function getCategory(id: string, tx: Tx | typeof sql = sql) {
 export const categorySchema = z.object({
   name: z.string().trim().min(1, "Nama kategori wajib diisi.").max(60, "Nama kategori maks. 60 karakter."),
   is_grand: z.boolean().default(false),
-  prize: z.string().trim().max(120, "Nama hadiah maks. 120 karakter.").default(""),
   sort_order: z.number().int().min(0).max(999).optional(),
+  /** hadiah: nama + jumlah unit. id = hadiah lama yang diubah; hadiah yang tidak dikirim lagi dihapus. */
+  prizes: z
+    .array(
+      z.object({
+        id: z.string().uuid().optional(),
+        name: z.string().trim().min(1, "Nama hadiah wajib diisi.").max(120, "Nama hadiah maks. 120 karakter."),
+        quantity: z.number().int().min(1, "Jumlah hadiah minimal 1.").max(10000),
+      }),
+    )
+    .max(50)
+    .default([]),
 });
 export type CategoryInput = z.infer<typeof categorySchema>;
 
@@ -79,9 +108,14 @@ export async function createDrawCategory(eventId: string, v: CategoryInput, acto
   const [dup] = await sql`SELECT 1 FROM draw_categories WHERE event_id = ${eventId} AND lower(name) = lower(${v.name})`;
   if (dup) throw new ApiError(409, "DUPLICATE", `Kategori "${v.name}" sudah ada di event ini.`);
   const [{ next }] = await sql<{ next: number }[]>`SELECT COALESCE(max(sort_order), 0) + 1 AS next FROM draw_categories WHERE event_id = ${eventId}`;
-  const [row] = await sql<{ id: string }[]>`
-    INSERT INTO draw_categories (event_id, name, is_grand, prize, sort_order)
-    VALUES (${eventId}, ${v.name}, ${v.is_grand}, ${v.prize}, ${v.sort_order ?? next}) RETURNING id`;
+  const id = await sql.begin(async (tx) => {
+    const [row] = await tx<{ id: string }[]>`
+      INSERT INTO draw_categories (event_id, name, is_grand, prize, sort_order)
+      VALUES (${eventId}, ${v.name}, ${v.is_grand}, ${v.prizes[0]?.name ?? ""}, ${v.sort_order ?? next}) RETURNING id`;
+    await syncPrizes(tx, row.id, v.prizes);
+    return row.id;
+  });
+  const row = { id };
   await audit({ actorId, action: "draw.category.create", entity: "draw_category", entityId: row.id, after: { eventId, ...v }, ip });
   return row.id;
 }
@@ -90,11 +124,32 @@ export async function updateDrawCategory(id: string, v: CategoryInput, actorId: 
   const before = await getCategory(id);
   const [dup] = await sql`SELECT 1 FROM draw_categories WHERE event_id = ${before.event_id} AND lower(name) = lower(${v.name}) AND id <> ${id}`;
   if (dup) throw new ApiError(409, "DUPLICATE", `Kategori "${v.name}" sudah ada di event ini.`);
-  await sql`
-    UPDATE draw_categories SET name = ${v.name}, is_grand = ${v.is_grand}, prize = ${v.prize}
-      ${v.sort_order !== undefined ? sql`, sort_order = ${v.sort_order}` : sql``}
-    WHERE id = ${id}`;
+  await sql.begin(async (tx) => {
+    await tx`
+      UPDATE draw_categories SET name = ${v.name}, is_grand = ${v.is_grand}, prize = ${v.prizes[0]?.name ?? ""}
+        ${v.sort_order !== undefined ? tx`, sort_order = ${v.sort_order}` : tx``}
+      WHERE id = ${id}`;
+    await syncPrizes(tx, id, v.prizes);
+  });
   await audit({ actorId, action: "draw.category.update", entity: "draw_category", entityId: id, before, after: v, ip });
+}
+
+/** Simpan daftar hadiah kategori: ubah yang ada (id), tambah yang baru, hapus yang tidak dikirim lagi. */
+async function syncPrizes(tx: Tx, categoryId: string, prizes: CategoryInput["prizes"]) {
+  const existing = (await tx<{ id: string }[]>`SELECT id FROM draw_prizes WHERE category_id = ${categoryId}`).map((r) => r.id);
+  const keep = prizes.filter((p) => p.id && existing.includes(p.id)).map((p) => p.id!);
+  const drop = existing.filter((x) => !keep.includes(x));
+  const won = (await prizesFor([categoryId], tx))[categoryId] ?? [];
+  for (const p of prizes) {
+    const w = won.find((x) => x.id === p.id);
+    if (w && p.quantity < w.won) throw new ApiError(409, "PRIZE_QTY", `Jumlah "${p.name}" tidak boleh kurang dari ${w.won} (sudah ada pemenangnya).`);
+  }
+  if (won.some((x) => drop.includes(x.id) && x.won > 0)) throw new ApiError(409, "PRIZE_HAS_WINNER", "Hadiah yang sudah ada pemenangnya tidak bisa dihapus. Batalkan pemenangnya dulu.");
+  if (drop.length) await tx`DELETE FROM draw_prizes WHERE id IN ${tx(drop)}`;
+  for (const [i, p] of prizes.entries()) {
+    if (p.id && existing.includes(p.id)) await tx`UPDATE draw_prizes SET name = ${p.name}, quantity = ${p.quantity}, sort_order = ${i} WHERE id = ${p.id}`;
+    else await tx`INSERT INTO draw_prizes (category_id, name, quantity, sort_order) VALUES (${categoryId}, ${p.name}, ${p.quantity}, ${i})`;
+  }
 }
 
 export async function deleteDrawCategory(id: string, actorId: string, ip?: string) {
@@ -211,6 +266,7 @@ export async function stageData(categoryId: string) {
   const [categories, winners] = await Promise.all([listDrawCategories(cat.event_id), listWinners(cat.event_id)]);
   return {
     category: cat,
+    prizes: categories.find((c) => c.id === categoryId)?.prizes ?? [],
     categories: categories.map((c) => ({ id: c.id, name: c.name, is_grand: c.is_grand, pool: c.pool, winners: c.winners })),
     stats: categories.find((c) => c.id === categoryId)!,
     layout: buildLayout(sources.map((s) => reelSource(s.nik, s.nik_ktp))),
@@ -222,17 +278,25 @@ export const publicWinner = (w: DrawWinner) => ({ ...w, nik: displayNik(w.nik) }
 
 export async function listWinners(eventId: string) {
   return sql<DrawWinner[]>`
-    SELECT w.id, w.category_id, c.name AS category_name, w.ident, w.nik, w.name, w.dept, w.prize, w.drawn_at
+    SELECT w.id, w.category_id, c.name AS category_name, w.ident, w.nik, w.name, w.dept, w.prize, w.prize_id, w.drawn_at
     FROM draw_winners w JOIN draw_categories c ON c.id = w.category_id
     WHERE w.event_id = ${eventId}
     ORDER BY w.drawn_at DESC`;
 }
 
 /** Undi satu pemenang. Diserialkan per event (advisory lock) agar dua layar tidak memenangkan orang yang sama. */
-export async function drawWinner(categoryId: string, prize: string, actorId: string, ip?: string) {
+export async function drawWinner(categoryId: string, prizeId: string | null, prizeText: string, actorId: string, ip?: string) {
   return sql.begin(async (tx) => {
     const cat = await getCategory(categoryId, tx);
     await tx`SELECT pg_advisory_xact_lock(hashtext(${"draw:" + cat.event_id}))`;
+    // Kategori yang punya daftar hadiah: admin wajib memilih hadiah yang masih tersisa.
+    const prizes = (await prizesFor([categoryId], tx))[categoryId] ?? [];
+    let prize: DrawPrize | null = null;
+    if (prizes.length) {
+      prize = prizes.find((p) => p.id === prizeId) ?? null;
+      if (!prize) throw new ApiError(400, "PRIZE_REQUIRED", "Pilih hadiah yang akan diundi.");
+      if (prize.won >= prize.quantity) throw new ApiError(409, "PRIZE_EMPTY", `Hadiah "${prize.name}" sudah habis (${prize.quantity} unit).`);
+    }
     const pool = await tx<{ ident: string; nik: string | null; nik_ktp: string | null; name: string; dept: string }[]>`
       SELECT e.ident, e.nik, e.nik_ktp, e.name, e.dept
       FROM draw_eligibility d JOIN employees e ON e.ident = d.ident
@@ -241,14 +305,25 @@ export async function drawWinner(categoryId: string, prize: string, actorId: str
         AND NOT EXISTS (SELECT 1 FROM draw_winners w WHERE w.event_id = ${cat.event_id} AND w.ident = d.ident)`;
     if (!pool.length) throw new ApiError(409, "POOL_EMPTY", "Semua peserta di kategori ini sudah mendapat hadiah (atau belum ada peserta).");
     const w = pool[randomInt(pool.length)];
-    const finalPrize = (prize || cat.prize).slice(0, 120);
+    const finalPrize = (prize?.name ?? prizeText).slice(0, 120);
     const [row] = await tx<{ id: string; drawn_at: Date }[]>`
-      INSERT INTO draw_winners (event_id, category_id, ident, nik, name, dept, prize, drawn_by)
-      VALUES (${cat.event_id}, ${categoryId}, ${w.ident}, ${w.nik ?? w.nik_ktp}, ${w.name}, ${w.dept}, ${finalPrize}, ${actorId})
+      INSERT INTO draw_winners (event_id, category_id, ident, nik, name, dept, prize, prize_id, drawn_by)
+      VALUES (${cat.event_id}, ${categoryId}, ${w.ident}, ${w.nik ?? w.nik_ktp}, ${w.name}, ${w.dept}, ${finalPrize}, ${prize?.id ?? null}, ${actorId})
       RETURNING id, drawn_at`;
     await audit({ actorId, action: "draw.winner", entity: "draw_category", entityId: categoryId, after: { ident: w.ident, name: w.name, prize: finalPrize, poolSize: pool.length }, ip }, tx);
     return {
-      winner: publicWinner({ id: row.id, category_id: categoryId, category_name: cat.name, ident: w.ident, nik: w.nik ?? w.nik_ktp, name: w.name, dept: w.dept, prize: finalPrize, drawn_at: row.drawn_at }),
+      winner: publicWinner({
+        id: row.id,
+        category_id: categoryId,
+        category_name: cat.name,
+        ident: w.ident,
+        nik: w.nik ?? w.nik_ktp,
+        name: w.name,
+        dept: w.dept,
+        prize: finalPrize,
+        prize_id: prize?.id ?? null,
+        drawn_at: row.drawn_at,
+      }),
       source: reelSource(w.nik, w.nik_ktp),
     };
   });

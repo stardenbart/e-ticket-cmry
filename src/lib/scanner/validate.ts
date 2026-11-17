@@ -16,7 +16,13 @@ export type ManifestTicket = {
   shirt_size?: string | null;
   checked_in_at: string | null;
   checked_in_gate: string | null;
+  /** penukaran wristband & merch (sesi scan REDEEM) */
+  redeemed_at?: string | null;
+  redeemed_gate?: string | null;
 };
+
+/** Sesi scan perangkat: REDEEM (wristband & merch) atau CHECKIN (masuk venue). */
+export type ScanKind = "REDEEM" | "CHECKIN";
 
 export type ManifestEvent = {
   id: string;
@@ -41,16 +47,24 @@ export type Manifest = {
 };
 
 export type ScanVerdict =
-  | { ok: true; ticket: ManifestTicket; version: number }
+  | { ok: true; ticket: ManifestTicket; version: number; warning?: string }
   | { ok: false; code: string; reason: string; ticket?: ManifestTicket };
 
 const ID_LABEL: Record<string, string> = { KTP: "KTP", SIM: "SIM", PASPOR: "Paspor", NIK: "NIK" };
 export const idTypeLabel = (t: string) => ID_LABEL[t] ?? t;
 
-export function verdictForTicket(t: ManifestTicket | undefined, version: number, tz: string): ScanVerdict {
+export function verdictForTicket(t: ManifestTicket | undefined, version: number, tz: string, kind: ScanKind = "CHECKIN"): ScanVerdict {
   if (!t) return { ok: false, code: "NOT_IN_MANIFEST", reason: "Tiket tidak ada di manifest. Sinkronkan ulang lalu coba lagi." };
   if (version < t.version) return { ok: false, code: "OLD_VERSION", reason: "QR versi lama — tiket sudah diterbitkan ulang.", ticket: t };
   if (version > t.version) return { ok: false, code: "MANIFEST_STALE", reason: "Manifest belum memuat versi tiket terbaru. Sinkronkan ulang.", ticket: t };
+  if (kind === "REDEEM") {
+    if (t.status === "CANCELLED") return { ok: false, code: "CANCELLED", reason: "Tiket dibatalkan.", ticket: t };
+    if (t.status === "REVOKED") return { ok: false, code: "REVOKED", reason: "Tiket dicabut.", ticket: t };
+    if (t.redeemed_at)
+      return { ok: false, code: "ALREADY_REDEEMED", reason: `Sudah redeem pukul ${fmtTime(t.redeemed_at, tz)} di ${t.redeemed_gate ?? "booth lain"}.`, ticket: t };
+    if (t.status !== "ACTIVE" && t.status !== "CHECKED_IN") return { ok: false, code: "INVALID", reason: "Tiket tidak dapat ditukar.", ticket: t };
+    return { ok: true, ticket: t, version };
+  }
   if (t.status === "CHECKED_IN")
     return {
       ok: false,
@@ -61,15 +75,16 @@ export function verdictForTicket(t: ManifestTicket | undefined, version: number,
   if (t.status === "CANCELLED") return { ok: false, code: "CANCELLED", reason: "Tiket dibatalkan.", ticket: t };
   if (t.status === "REVOKED") return { ok: false, code: "REVOKED", reason: "Tiket dicabut.", ticket: t };
   if (t.status !== "ACTIVE") return { ok: false, code: "INVALID", reason: "Tiket tidak dapat dipakai masuk.", ticket: t };
-  return { ok: true, ticket: t, version };
+  // Belum redeem: tetap boleh diizinkan staf (data redeem di perangkat lain bisa belum tersinkron saat offline).
+  return { ok: true, ticket: t, version, warning: t.redeemed_at ? undefined : "Belum tercatat redeem wristband & merch. Pastikan peserta sudah memakai wristband." };
 }
 
-export function validateScan(token: string, m: Manifest): ScanVerdict {
+export function validateScan(token: string, m: Manifest, kind: ScanKind = "CHECKIN"): ScanVerdict {
   const v = verifyQrToken(token, m.publicKeys);
   if (!v.ok) {
     if (v.reason === "FORMAT") return { ok: false, code: "NOT_TICKET", reason: "Bukan QR tiket event ini." };
     return { ok: false, code: "FORGED", reason: "QR palsu — tanda tangan tidak valid." };
   }
   if (v.payload.eventId !== m.event.id) return { ok: false, code: "OTHER_EVENT", reason: "QR untuk event lain." };
-  return verdictForTicket(m.tickets[v.payload.ticketId], v.payload.version, m.event.timezone);
+  return verdictForTicket(m.tickets[v.payload.ticketId], v.payload.version, m.event.timezone, kind);
 }

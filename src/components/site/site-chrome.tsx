@@ -11,6 +11,7 @@ const NAV = [
   { href: FEATURED_PATH, label: "Event", match: (p: string) => p.startsWith("/event") },
   { href: "/tiket-saya", label: "Tiket Saya", match: (p: string) => p.startsWith("/tiket-saya") },
   { href: "/games", label: "Games", match: (p: string) => p.startsWith("/games") },
+  { href: "/prize", label: "Prize", match: (p: string) => p.startsWith("/prize") },
   { href: "/faq", label: "FAQ", match: (p: string) => p.startsWith("/faq") },
 ];
 

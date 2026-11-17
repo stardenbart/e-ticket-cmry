@@ -1,4 +1,6 @@
 import { sql } from "@/lib/db";
+import { currentUser } from "@/lib/auth";
+import { checkinRankForUser } from "@/lib/checkin-rank";
 import { getEventBySlug, listPublicEvents, type EventRow } from "@/lib/events";
 import { fmtDate } from "@/lib/format";
 import { HeroCarousel, type HeroSlide } from "@/components/site/hero-carousel";
@@ -34,6 +36,9 @@ export default async function HomePage() {
   const others = events.filter((e) => e.id !== featuredRow?.id && e.badge.key !== "FINISHED" && e.badge.key !== "CANCELLED");
 
   let slides: HeroSlide[] = [];
+  const me = await currentUser();
+  // Urutan kehadiran peserta yang sudah check-in di event utama.
+  const rank = featuredRow && me ? await checkinRankForUser(featuredRow.id, me.id) : null;
   let panelData: Awaited<ReturnType<typeof loadCategoryPanel>> | null = null;
   if (featuredRow) {
     const badge = featuredCard?.badge;
@@ -54,7 +59,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      <HeroCarousel slides={slides} loggedIn={!!panelData?.panel.user.loggedIn} />
+      <HeroCarousel slides={slides} loggedIn={!!panelData?.panel.user.loggedIn} checkin={rank ? { rank: rank.rank, total: rank.total } : null} />
 
       {featuredRow && panelData ? (
         <>

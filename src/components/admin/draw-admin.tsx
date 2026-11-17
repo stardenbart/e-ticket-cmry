@@ -7,7 +7,8 @@ import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
 import { Modal, Stat, Td, Th, useToast } from "./kit";
 
-type Cat = { id: string; name: string; is_grand: boolean; prize: string; sort_order: number; assigned: number; eligible: number; pool: number; winners: number };
+type Prize = { id: string; name: string; quantity: number; won: number };
+type Cat = { id: string; name: string; is_grand: boolean; sort_order: number; assigned: number; eligible: number; pool: number; winners: number; prizes: Prize[] };
 type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; drawn_at: string };
 type Res = { events: { id: string; name: string; status: string }[]; eventId: string | null; categories: Cat[]; winners: Winner[] };
 
@@ -122,10 +123,22 @@ export function DrawAdmin() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-lg font-bold">{c.name}</p>
-                {c.prize && <p className="text-sm text-muted">Hadiah: {c.prize}</p>}
+                {c.prizes.length === 0 && <p className="text-sm text-warn">Belum ada daftar hadiah — klik Ubah untuk menambahkan.</p>}
               </div>
               {c.is_grand ? <Badge tone="amber">Grandprize</Badge> : <Badge tone="blue">Doorprize</Badge>}
             </div>
+            {c.prizes.length > 0 && (
+              <ul className="space-y-1 text-sm">
+                {c.prizes.map((p) => (
+                  <li key={p.id} className="flex justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5">
+                    <span className="font-medium">🎁 {p.name}</span>
+                    <span className={`tabular-nums ${p.won >= p.quantity ? "font-semibold text-ok" : "text-muted"}`}>
+                      {p.won}/{p.quantity} {p.won >= p.quantity ? "· habis" : "terundi"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="grid grid-cols-3 gap-2 text-center">
               <Mini label="Peserta" value={c.eligible} hint={c.assigned > c.eligible ? `${c.assigned - c.eligible} tiket batal` : undefined} />
               <Mini label="Sisa diundi" value={c.pool} />
@@ -386,15 +399,20 @@ function Mini({ label, value, hint }: { label: string; value: number; hint?: str
 }
 
 function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; eventId: string; onClose: () => void; onSaved: (msg: string) => void }) {
-  const [f, setF] = useState({ name: cat?.name ?? "", prize: cat?.prize ?? "", is_grand: cat?.is_grand ?? false, sort_order: cat?.sort_order ?? 0 });
+  const [f, setF] = useState({ name: cat?.name ?? "", is_grand: cat?.is_grand ?? false, sort_order: cat?.sort_order ?? 0 });
+  const [prizes, setPrizes] = useState<{ id?: string; name: string; quantity: number; won?: number }[]>(
+    cat?.prizes.length ? cat.prizes.map((p) => ({ id: p.id, name: p.name, quantity: p.quantity, won: p.won })) : [{ name: "", quantity: 1 }],
+  );
+  const setPrize = (i: number, patch: Partial<{ name: string; quantity: number }>) => setPrizes((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const cleanPrizes = () => prizes.filter((p) => p.name.trim()).map((p) => ({ id: p.id, name: p.name.trim(), quantity: Math.max(1, Math.floor(p.quantity) || 1) }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function save() {
     setBusy(true);
     setErr(null);
     try {
-      if (cat) await api(`/api/admin/undian/categories/${cat.id}`, { method: "PUT", json: f });
-      else await api("/api/admin/undian/categories", { json: { ...f, sort_order: undefined, eventId } });
+      if (cat) await api(`/api/admin/undian/categories/${cat.id}`, { method: "PUT", json: { ...f, prizes: cleanPrizes() } });
+      else await api("/api/admin/undian/categories", { json: { ...f, prizes: cleanPrizes(), sort_order: undefined, eventId } });
       onSaved(cat ? "Kategori diperbarui." : "Kategori ditambahkan.");
     } catch (e) {
       setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
@@ -404,6 +422,7 @@ function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; ev
   return (
     <Modal
       open
+      wide
       onClose={onClose}
       title={cat ? "Ubah kategori undian" : "Kategori undian baru"}
       footer={
@@ -422,9 +441,40 @@ function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; ev
         <Field label="Nama kategori" htmlFor="c-name" hint="Contoh: Grandprize, Doorprize CMD, Doorprize OS, Doorprize Koperasi MBS.">
           <Input id="c-name" value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} />
         </Field>
-        <Field label="Nama hadiah default (opsional)" htmlFor="c-prize" hint="Bisa diganti di layar undian sebelum menarik tuas.">
-          <Input id="c-prize" value={f.prize} maxLength={120} onChange={(e) => setF({ ...f, prize: e.target.value })} />
-        </Field>
+        <div>
+          <p className="mb-1 text-sm font-semibold">Hadiah di kategori ini</p>
+          <p className="mb-2 text-xs text-muted">Isi nama hadiah dan berapa unit tersedia. Saat undian, admin memilih hadiah yang diundi; hadiah yang unitnya habis tidak bisa dipilih lagi.</p>
+          <div className="space-y-2">
+            {prizes.map((p, i) => (
+              <div key={p.id ?? `new-${i}`} className="flex items-center gap-2">
+                <Input value={p.name} maxLength={120} placeholder="Nama hadiah, mis. Motor / TV 43 inch / Voucher 500rb" onChange={(e) => setPrize(i, { name: e.target.value })} aria-label={`Nama hadiah ${i + 1}`} className="flex-1" />
+                <Input
+                  type="number"
+                  min={Math.max(1, p.won ?? 0)}
+                  max={10000}
+                  value={p.quantity}
+                  onChange={(e) => setPrize(i, { quantity: Number(e.target.value) })}
+                  aria-label={`Jumlah unit hadiah ${i + 1}`}
+                  className="w-24"
+                />
+                <span className="w-8 text-xs text-muted">unit</span>
+                <button
+                  type="button"
+                  className="rounded-lg px-2 py-1 text-cimory-red-dark hover:bg-red-50 disabled:opacity-30"
+                  onClick={() => setPrizes((ps) => ps.filter((_, j) => j !== i))}
+                  disabled={!!p.won}
+                  title={p.won ? "Sudah ada pemenang untuk hadiah ini" : "Hapus hadiah"}
+                  aria-label="Hapus hadiah"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+          <Button variant="secondary" className="mt-2 !px-3 !py-1.5 text-sm" onClick={() => setPrizes((ps) => [...ps, { name: "", quantity: 1 }])}>
+            + Tambah hadiah
+          </Button>
+        </div>
         {cat && (
           <Field label="Urutan" htmlFor="c-order">
             <Input id="c-order" type="number" min={0} max={999} value={f.sort_order} onChange={(e) => setF({ ...f, sort_order: Number(e.target.value) || 0 })} />

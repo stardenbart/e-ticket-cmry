@@ -15,8 +15,9 @@ export const GET = route(async () => {
   const ids = events.map((e) => e.id);
   const cats = ids.length ? await sql<CategoryRow[]>`SELECT * FROM ticket_categories WHERE event_id IN ${sql(ids)} ORDER BY sort_order, name` : [];
   const counts = ids.length
-    ? await sql<{ category_id: string; active: number; checked_in: number; cancelled: number }[]>`
+    ? await sql<{ category_id: string; active: number; checked_in: number; cancelled: number; redeemed: number }[]>`
         SELECT category_id,
+               count(*) FILTER (WHERE redeemed_at IS NOT NULL AND status IN ('ACTIVE','CHECKED_IN'))::int AS redeemed,
                count(*) FILTER (WHERE status = 'ACTIVE')::int AS active,
                count(*) FILTER (WHERE status = 'CHECKED_IN')::int AS checked_in,
                count(*) FILTER (WHERE status IN ('CANCELLED','REVOKED'))::int AS cancelled
@@ -43,6 +44,7 @@ export const GET = route(async () => {
           claimed: c.claimed,
           remaining: rem[c.id] ?? c.quota - c.claimed,
           checked_in: n?.checked_in ?? 0,
+          redeemed: n?.redeemed ?? 0,
           cancelled: n?.cancelled ?? 0,
           queue: q,
           open_at: c.open_at,
@@ -62,7 +64,7 @@ export const GET = route(async () => {
     FROM tickets t LEFT JOIN users u ON u.id = t.user_id JOIN events e ON e.id = t.event_id
     WHERE t.email_status = 'FAILED' AND t.status = 'ACTIVE' ORDER BY t.issued_at DESC LIMIT 50`;
   const conflicts = await sql`
-    SELECT k.id, k.ticket_id, k.gate, k.scanned_at, k.reason, k.device_id, t.holder_name, e.name AS event_name, s.full_name AS staff_name,
+    SELECT k.id, k.ticket_id, k.gate, k.kind, k.scanned_at, k.reason, k.device_id, t.holder_name, e.name AS event_name, s.full_name AS staff_name,
            t.checked_in_at, t.checked_in_gate
     FROM checkins k
     LEFT JOIN tickets t ON t.id = k.ticket_id
