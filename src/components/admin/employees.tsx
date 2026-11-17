@@ -5,6 +5,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner, Textarea } from "@/components/ui";
 import { Modal, Stat, Td, Th, useToast } from "./kit";
+import { IconSlot, IconTrophy } from "@/components/icons";
 
 type Row = {
   ident: string;
@@ -152,7 +153,7 @@ export function Employees() {
               disabled={!data?.drawCategories.length}
               title={data && !data.drawCategories.length ? "Buat kategori undian dulu di menu Undian Doorprize" : undefined}
             >
-              🎰 Assign Undian
+              <IconSlot size={18} /> Assign Undian
             </Button>
             <Button className="!py-2.5 text-sm" onClick={() => setEdit("new")}>
               + Tambah
@@ -383,7 +384,11 @@ function DrawCell({ row, data, onEdit }: { row: Row; data: ListRes | null; onEdi
   const name = (id: string) => data.drawCategories.find((c) => c.id === id)?.name ?? "?";
   return (
     <div className="flex flex-col items-start gap-1">
-      {won && <Badge tone="green" className="whitespace-nowrap">🏆 Menang: {name(won)}</Badge>}
+      {won && (
+        <Badge tone="green" icon={<IconTrophy />} className="whitespace-nowrap">
+          Menang: {name(won)}
+        </Badge>
+      )}
       <div className="flex flex-wrap gap-1">
         {ids.map((id) => (
           <Badge key={id} tone="blue" className="whitespace-nowrap">

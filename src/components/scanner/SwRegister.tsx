@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { IconAlert, IconCheck } from "@/components/icons";
 
 /**
  * Daftarkan service worker scanner (scope /scanner) agar aplikasi tetap terbuka saat offline, lalu minta SW
@@ -47,7 +48,8 @@ export function SwRegister() {
       className={`pointer-events-none fixed bottom-[76px] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${ready ? "bg-emerald-950/80 text-emerald-300" : "bg-amber-950/80 text-amber-300"}`}
       role="status"
     >
-      {ready ? "✓ Aplikasi siap offline" : "⚠ Mode offline tidak tersedia di browser/alamat ini"}
+      {ready ? <IconCheck className="mr-1" /> : <IconAlert className="mr-1" />}
+      {ready ? "Aplikasi siap offline" : "Mode offline tidak tersedia di browser/alamat ini"}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
 import { Modal, Stat, Td, Th, useToast } from "./kit";
+import { IconGift, IconSlot, IconX } from "@/components/icons";
 
 type Prize = { id: string; name: string; quantity: number; won: number };
 type Cat = { id: string; name: string; is_grand: boolean; sort_order: number; assigned: number; eligible: number; no_ticket: number; pool: number; winners: number; prizes: Prize[] };
@@ -131,7 +132,9 @@ export function DrawAdmin() {
               <ul className="space-y-1 text-sm">
                 {c.prizes.map((p) => (
                   <li key={p.id} className="flex justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5">
-                    <span className="font-medium">🎁 {p.name}</span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <IconGift className="text-cimory-blue" /> {p.name}
+                    </span>
                     <span className={`tabular-nums ${p.won >= p.quantity ? "font-semibold text-ok" : "text-muted"}`}>
                       {p.won}/{p.quantity} {p.won >= p.quantity ? "· habis" : "terundi"}
                     </span>
@@ -151,7 +154,7 @@ export function DrawAdmin() {
                 rel="noopener"
                 className="inline-flex flex-1 items-center justify-center rounded-xl bg-cimory-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-cimory-blue-dark"
               >
-                🎰 Buka layar undian
+                <IconSlot className="mr-1.5" size={18} /> Buka layar undian
               </a>
               <Button variant="secondary" className="!px-3 !py-2 text-sm" onClick={() => setEdit(c)}>
                 Ubah
@@ -498,7 +501,7 @@ function CategoryModal({ cat, eventId, onClose, onSaved }: { cat: Cat | null; ev
                   title={p.won ? "Sudah ada pemenang untuk hadiah ini" : "Hapus hadiah"}
                   aria-label="Hapus hadiah"
                 >
-                  ✕
+                  <IconX />
                 </button>
               </div>
             ))}

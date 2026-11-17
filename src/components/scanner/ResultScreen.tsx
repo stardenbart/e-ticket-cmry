@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { idTypeLabel, type ManifestTicket, type ScanKind } from "@/lib/scanner/validate";
+import { IconAlert, IconCheck, IconX } from "@/components/icons";
 
 export type Overlay =
   | { kind: "verify"; ticket: ManifestTicket; version: number; method: "QR" | "MANUAL"; scannedAt: string; requireId: boolean; scan: ScanKind; warning?: string }
@@ -125,7 +126,9 @@ export function ResultScreen({
           Perlu cek identitas
         </h2>
         <p className="mt-1 max-w-sm text-white/90">Cocokkan nama{overlay.requireId ? " dan NIK" : ""} dengan Kartu Karyawan.</p>
-        {overlay.warning && <p className="mt-4 max-w-md rounded-2xl bg-amber-400 px-4 py-3 text-base font-bold text-amber-950">⚠ {overlay.warning}</p>}
+        {overlay.warning && <p className="mt-4 flex max-w-md items-start gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-left text-base font-bold text-amber-950">
+            <IconAlert className="mt-0.5" size={20} /> {overlay.warning}
+          </p>}
         <TicketFacts t={overlay.ticket} showId={overlay.requireId} />
         {!rejecting ? (
           <div className="mt-8 grid w-full max-w-md gap-3">
@@ -135,7 +138,8 @@ export function ResultScreen({
               onClick={onAdmit}
               className={`min-h-16 rounded-2xl bg-white text-xl font-extrabold shadow-lg active:scale-[0.98] disabled:opacity-60 ${redeem ? "text-fuchsia-800" : "text-green-800"}`}
             >
-              {redeem ? "✓ Cocok, serahkan wristband & merch" : overlay.warning ? "✓ Cocok, tetap izinkan masuk" : "✓ Cocok, izinkan masuk"}
+              <IconCheck className="mr-1.5" size={22} />
+              {redeem ? "Cocok, serahkan wristband & merch" : overlay.warning ? "Cocok, tetap izinkan masuk" : "Cocok, izinkan masuk"}
             </button>
             <button
               type="button"
@@ -143,7 +147,8 @@ export function ResultScreen({
               onClick={() => setRejecting(true)}
               className="min-h-14 rounded-2xl border-2 border-white/80 text-lg font-bold active:scale-[0.98] disabled:opacity-60"
             >
-              {redeem ? "✕ Tidak cocok, jangan diserahkan" : "✕ Tidak cocok, tolak"}
+              <IconX className="mr-1.5" size={20} />
+              {redeem ? "Tidak cocok, jangan diserahkan" : "Tidak cocok, tolak"}
             </button>
             <button type="button" onClick={onClose} disabled={busy} className="mt-1 text-sm font-semibold text-white/80 underline">
               Batal (tanpa keputusan)
@@ -187,7 +192,9 @@ export function ResultScreen({
         <p className="mt-2 text-2xl font-bold">{overlay.ticket.holder_name}</p>
         <p className="text-lg text-white/90">{overlay.ticket.category_name}</p>
         {overlay.offline && (
-          <p className="mt-4 rounded-full bg-amber-400 px-4 py-1.5 font-bold text-amber-950">⚠ Offline — tersimpan, akan disinkron</p>
+          <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-1.5 font-bold text-amber-950">
+            <IconAlert /> Offline — tersimpan, akan disinkron
+          </p>
         )}
         <p className="mt-8 text-sm text-white/80">Ketuk untuk scan berikutnya</p>
       </button>
@@ -204,7 +211,9 @@ export function ResultScreen({
       </h2>
       <p className="mt-3 max-w-md rounded-2xl bg-white/15 px-4 py-3 text-xl font-bold">{overlay.reason}</p>
       {overlay.kind === "rejected" && overlay.offline && (
-        <p className="mt-3 rounded-full bg-amber-400 px-4 py-1.5 font-bold text-amber-950">⚠ Offline — tersimpan, akan disinkron</p>
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-1.5 font-bold text-amber-950">
+          <IconAlert /> Offline — tersimpan, akan disinkron
+        </p>
       )}
       {ticket && (
         <div className="mt-2 w-full max-w-md text-left">

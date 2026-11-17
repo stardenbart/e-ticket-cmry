@@ -3,7 +3,7 @@
 export type ReelLayout = {
   /** jumlah kolom = NIK terpanjang di kategori; NIK yang lebih pendek menyisakan kolom kosong di kanan */
   cols: number;
-  /** titik pemisah setelah kolom ke-k (1-based) — hanya bila SEMUA NIK di kategori punya titik di posisi itu */
+  /** titik pemisah antarkolom — selalu kosong: slot tidak menampilkan titik agar format NIK CMD/OS tidak terlihat */
   dots: number[];
   /** simbol yang bisa muncul per kolom ("" = kosong) */
   symbols: string[][];
@@ -24,7 +24,6 @@ export function buildLayout(sources: string[]): ReelLayout {
   const codes = sources.map(splitCode).filter((c) => c.chars.length);
   const cols = codes.length ? Math.max(...codes.map((c) => c.chars.length)) : 7;
   const dots: number[] = [];
-  if (codes.length) for (let k = 1; k < cols; k++) if (codes.every((c) => c.seps.has(k))) dots.push(k);
   const symbols = Array.from({ length: cols }, (_, i) => {
     const s = new Set("0123456789".split(""));
     for (const c of codes) if (c.chars[i]) s.add(c.chars[i]);

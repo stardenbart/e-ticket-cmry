@@ -11,6 +11,7 @@ import { validateScan, verdictForTicket, idTypeLabel, type Manifest, type Manife
 import * as local from "@/lib/scanner/local";
 import { fmtDateTime, TZ_LABEL } from "@/lib/format";
 import { uuidv4 } from "@/lib/uuid";
+import { IconAlert, IconCheck, IconClock, IconX } from "@/components/icons";
 
 type ScannerEventInfo = { id: string; name: string; venue: string; gates: string[]; timezone: string; start_at: string; end_at: string; valid_until: string };
 type View = "scan" | "search" | "history" | "sync";
@@ -757,13 +758,13 @@ function SearchView({ manifest, online, onPick }: { manifest: Manifest; online: 
   );
 }
 
-const OUTCOME: Record<local.HistoryEntry["outcome"], { label: string; cls: string; icon: string }> = {
-  ADMITTED: { label: "Masuk", cls: "bg-green-100 text-green-800", icon: "✓" },
-  REJECTED: { label: "Ditolak", cls: "bg-red-100 text-red-800", icon: "✕" },
-  CONFLICT: { label: "Konflik", cls: "bg-amber-100 text-amber-900", icon: "⚠" },
-  PENDING_ADMIT: { label: "Masuk · belum sinkron", cls: "bg-amber-100 text-amber-900", icon: "⏳" },
-  PENDING_REJECT: { label: "Ditolak · belum sinkron", cls: "bg-amber-100 text-amber-900", icon: "⏳" },
-  INVALID: { label: "QR tidak valid", cls: "bg-red-100 text-red-800", icon: "✕" },
+const OUTCOME: Record<local.HistoryEntry["outcome"], { label: string; cls: string; icon: React.ReactNode }> = {
+  ADMITTED: { label: "Masuk", cls: "bg-green-100 text-green-800", icon: <IconCheck /> },
+  REJECTED: { label: "Ditolak", cls: "bg-red-100 text-red-800", icon: <IconX /> },
+  CONFLICT: { label: "Konflik", cls: "bg-amber-100 text-amber-900", icon: <IconAlert /> },
+  PENDING_ADMIT: { label: "Masuk · belum sinkron", cls: "bg-amber-100 text-amber-900", icon: <IconClock /> },
+  PENDING_REJECT: { label: "Ditolak · belum sinkron", cls: "bg-amber-100 text-amber-900", icon: <IconClock /> },
+  INVALID: { label: "QR tidak valid", cls: "bg-red-100 text-red-800", icon: <IconX /> },
 };
 
 function HistoryView({ tz }: { tz: string }) {
@@ -798,8 +799,8 @@ function HistoryView({ tz }: { tz: string }) {
                     </p>
                     {h.reason && <p className="mt-1 text-sm text-slate-700">{h.reason}</p>}
                   </div>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${o.cls}`}>
-                    <span aria-hidden>{o.icon}</span> {label}
+                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${o.cls}`}>
+                    {o.icon} {label}
                   </span>
                 </div>
               </li>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { IconGift, IconPlay, IconSlot, IconSparkles, IconTrophy } from "@/components/icons";
 
 type Prize = { id: string; name: string; quantity: number; won: number };
 type Cat = { id: string; name: string; is_grand: boolean; winners: number; pool: number; prizes: Prize[] };
@@ -64,20 +65,20 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
 
       {mine.length > 0 && (
         <div className="rounded-2xl border-2 border-[#ffe600] bg-[#ffe600]/10 p-5 text-center shadow-[0_0_24px_rgba(255,230,0,0.35)]" role="status">
-          <p className="font-hud text-2xl font-bold uppercase tracking-[0.12em] text-[#ffe600]">🎉 Selamat, kamu menang!</p>
+          <p className="font-hud text-2xl font-bold uppercase tracking-[0.12em] text-[#ffe600]"><IconSparkles className="mr-2" /> Selamat, kamu menang!</p>
           {mine.map((w) => (
             <p key={w.id} className="mt-1 text-white">
               {w.category_name} — <b>{w.prize || "Hadiah"}</b>
             </p>
           ))}
-          <p className="mt-2 text-sm text-[#dbe4ff]">Silakan ambil hadiahmu di meja panitia.</p>
+          <p className="mt-2 text-sm text-[#dbe4ff]">Hubungi panitia untuk informasi lebih lanjut.</p>
         </div>
       )}
 
       {isAdmin && (
         <section className="rounded-2xl border border-[#f714f7]/50 bg-[#031726]/80 p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-hud text-xl font-bold uppercase tracking-[0.12em] text-white">🎰 Mulai undian</h2>
+            <h2 className="font-hud text-xl font-bold uppercase tracking-[0.12em] text-white"><IconSlot className="mr-2 text-[#f714f7]" /> Mulai undian</h2>
             <a href="/admin/undian" className="text-sm font-semibold text-[#9afcff] hover:underline">
               Kelola kategori, hadiah & peserta →
             </a>
@@ -97,7 +98,7 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
                     Sisa peserta {c.pool} · {c.winners} pemenang
                   </p>
                   <p className="mt-3 inline-flex rounded-full bg-[linear-gradient(100deg,#f714f7,#9b2cf5_50%,#0827b5)] px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-white">
-                    Mulai undian ▶
+                    Mulai undian <IconPlay className="ml-1.5" size={12} />
                   </p>
                 </a>
               ))}
@@ -107,7 +108,9 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
       )}
 
       <section>
-        <h2 className="font-hud mb-3 text-xl font-bold uppercase tracking-[0.12em] text-white">Hadiah</h2>
+        <h2 className="font-hud mb-3 flex items-center gap-2 text-xl font-bold uppercase tracking-[0.12em] text-white">
+          <IconGift className="text-[#ffe600]" /> Hadiah
+        </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {b.categories.map((c) => (
             <div key={c.id} className={`rounded-2xl border bg-[#031726]/80 p-4 ${c.is_grand ? "border-[#ffe600]/70 shadow-[0_0_18px_rgba(255,230,0,0.2)]" : "border-[#9afcff]/40"}`}>
@@ -120,7 +123,9 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
                     const left = Math.max(0, p.quantity - p.won);
                     return (
                       <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                        <span className={`text-white ${left === 0 ? "line-through opacity-60" : ""}`}>🎁 {p.name}</span>
+                        <span className={`inline-flex items-center gap-1.5 text-white ${left === 0 ? "line-through opacity-60" : ""}`}>
+                          <IconGift className="text-[#ffe600]" /> {p.name}
+                        </span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${left === 0 ? "bg-white/10 text-[#dbe4ff]" : "bg-[#39ff88]/15 text-[#39ff88]"}`}>
                           {left === 0 ? "Habis" : `${left}/${p.quantity} tersisa`}
                         </span>
@@ -136,7 +141,9 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
 
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-hud text-xl font-bold uppercase tracking-[0.12em] text-white">Pemenang ({b.winners.length})</h2>
+          <h2 className="font-hud flex items-center gap-2 text-xl font-bold uppercase tracking-[0.12em] text-white">
+            <IconTrophy className="text-[#9afcff]" /> Pemenang ({b.winners.length})
+          </h2>
           {b.categories.length > 1 && (
             <select
               value={filter}
@@ -174,7 +181,9 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-semibold text-[#ffe600]">🎁 {w.prize || "—"}</p>
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-[#ffe600]">
+                    <IconGift /> {w.prize || "—"}
+                  </p>
                   <p className="text-xs text-[#dbe4ff]">{time(w.drawn_at)} WIB</p>
                 </div>
               </li>

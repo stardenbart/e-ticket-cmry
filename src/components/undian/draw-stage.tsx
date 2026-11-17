@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, ClientApiError } from "@/lib/client-api";
 import { reelTarget, type ReelLayout } from "@/lib/draw-shared";
 import s from "./stage.module.css";
+import { IconExpand, IconGift, IconTrophy, IconVolume, IconVolumeOff, IconX } from "@/components/icons";
 
 type Winner = { id: string; category_id: string; category_name: string; nik: string | null; name: string; dept: string; prize: string; prize_id?: string | null; drawn_at: string };
 type Prize = { id: string; name: string; quantity: number; won: number };
@@ -551,7 +552,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
   const cat = data?.category;
   const tickerText = cat
     ? (() => {
-        const h = `★ MOONIVERSE ★ ${cat.name.toUpperCase()} `.repeat(6);
+        const h = `MOONIVERSE  •  ${cat.name.toUpperCase()}  •  `.repeat(6);
         return h + h;
       })()
     : "";
@@ -576,10 +577,10 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
         </a>
         <div className={s.barGroup}>
           <button className={`${s.b} ${s.small}`} onClick={fullscreen} aria-label="Layar penuh">
-            ⛶
+            <IconExpand size={16} />
           </button>
           <button className={`${s.b} ${s.small}`} onClick={toggleMute} aria-label="Nyalakan atau matikan suara">
-            {mute ? "🔇" : "🔊"}
+            {mute ? <IconVolumeOff size={16} /> : <IconVolume size={16} />}
           </button>
         </div>
       </div>
@@ -609,7 +610,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
               const pz = data.prizes.find((p) => p.id === prizeId);
               return pz ? (
                 <>
-                  Hadiah: <b>🎁 {pz.name}</b> <span>· sisa {pz.quantity - pz.won} dari {pz.quantity}</span>
+                  Hadiah: <b><IconGift className={s.ico} /> {pz.name}</b> <span>· sisa {pz.quantity - pz.won} dari {pz.quantity}</span>
                 </>
               ) : (
                 <>Semua hadiah kategori ini sudah terundi</>
@@ -655,7 +656,7 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
             <div className={`${s.dp} ${result.err ? s.err : ""}`}>{result.text}</div>
           ) : (
             <button className={s.lastWin} onClick={() => setPopup(result.w)}>
-              🏆 {result.w.name} <span>· tampilkan lagi</span>
+              <IconTrophy className={s.ico} /> {result.w.name} <span>· tampilkan lagi</span>
             </button>
           )}
         </div>
@@ -722,18 +723,22 @@ export function DrawStage({ categoryId }: { categoryId: string }) {
             <div className={s.modalHead}>
               <span>Mooniverse · {popup.category_name}</span>
               <button className={s.modalX} onClick={() => setPopup(null)} aria-label="Tutup">
-                ✕
+                <IconX size={16} />
               </button>
             </div>
             <div className={s.modalBody}>
-              <div className={s.congrats}>🏆 Selamat!</div>
+              <div className={s.congrats}>
+                <IconTrophy className={s.ico} /> Selamat!
+              </div>
               <div className={s.nm} id="win-name" ref={nmRef} />
               <div className={s.dp}>{popup.dept || "—"}</div>
               <div className={s.nk}>{popup.nik}</div>
               {popup.prize && (
                 <div className={s.prizeBox}>
                   <span>Mendapatkan</span>
-                  <b>🎁 {popup.prize}</b>
+                  <b>
+                    <IconGift className={s.ico} /> {popup.prize}
+                  </b>
                 </div>
               )}
               <button className={s.b} style={{ marginTop: 18 }} onClick={() => setPopup(null)} autoFocus>
