@@ -186,13 +186,14 @@ export async function syncAutoTicketsForEmployee(ident: string): Promise<{ attac
       seen.add(cat.event_id);
       const touched: string[] = [];
       await sql.begin(async (tx) => {
-        const [held] = await tx<{ id: string; category_id: string; status: string; user_id: string | null }[]>`
-          SELECT id, category_id, status, user_id FROM tickets
+        const [held] = await tx<{ id: string; category_id: string; status: string; user_id: string | null; category_locked: boolean }[]>`
+          SELECT id, category_id, status, user_id, category_locked FROM tickets
           WHERE event_id = ${cat.event_id} AND status IN ('ACTIVE','CHECKED_IN')
             AND (nik = ${ident} ${account ? tx`OR user_id = ${account}` : tx``})
           ORDER BY issued_at LIMIT 1 FOR UPDATE`;
         if (held?.category_id === cat.id) return;
         if (held && held.status !== "ACTIVE") return; // sudah check-in → biarkan
+        if (held?.category_locked) return; // kategori dipilih admin (penerbitan otomatis massal) → jangan di-upgrade
         // Slot kategori otomatis (kuota naik bila penuh).
         await tx`UPDATE ticket_categories SET quota = GREATEST(quota, claimed + 1), claimed = claimed + 1, version = version + 1 WHERE id = ${cat.id}`;
         touched.push(cat.id);

@@ -76,11 +76,16 @@ function ticketDetailsBlock(t: TicketView) {
 const ctaButton = (label: string, url: string) =>
   `<p style="text-align:center"><a href="${url}" style="display:inline-block;background:#1B3A6F;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600">${esc(label)}</a></p>`;
 
-export function ticketEmail(t: TicketView, kind: "ISSUED" | "RESEND" | "REISSUED" | "REMINDER" | "UPGRADED") {
+export type TicketEmailKind = "ISSUED" | "AUTO" | "RESEND" | "REISSUED" | "REMINDER" | "UPGRADED";
+
+export function ticketEmail(t: TicketView, kind: TicketEmailKind) {
+  // Tamu VIP: email info hari-H khusus VIP (kaos & wristband, merchandise, transportasi) + QR.
+  if (isVipTicket(t)) return vipTicketEmail(t, kind);
   const tier = /vip/i.test(t.category_name) ? "VIP" : t.category_name;
   const when = `${fmtDate(t.start_at, t.timezone)}, ${fmtTime(t.start_at, t.timezone)}`;
   const intro = {
     ISSUED: "Selamat! Tiket Anda berhasil diklaim.",
+    AUTO: "Tiket Anda sudah diterbitkan otomatis oleh panitia — Anda tidak perlu klaim lagi. Simpan QR di bawah ini untuk check-in di venue.",
     RESEND: "Berikut tiket Anda yang diminta untuk dikirim ulang.",
     REISSUED: "Tiket Anda diterbitkan ulang. QR sebelumnya sudah tidak berlaku — gunakan QR di bawah ini.",
     REMINDER: "Acara tinggal beberapa hari lagi. Jika Anda tidak bisa hadir, batalkan tiket agar slotnya bisa dipakai orang lain.",
@@ -88,6 +93,7 @@ export function ticketEmail(t: TicketView, kind: "ISSUED" | "RESEND" | "REISSUED
   }[kind];
   const subject = {
     ISSUED: `Tiket Anda: ${t.event_name}`,
+    AUTO: `Tiket Anda sudah terbit: ${t.event_name}`,
     RESEND: `Tiket Anda: ${t.event_name}`,
     REISSUED: `Tiket baru (QR diperbarui): ${t.event_name}`,
     REMINDER: `Pengingat: ${t.event_name}`,
@@ -101,6 +107,68 @@ ${t.email_text ? `<p style="color:#334155">${esc(t.email_text)}</p>` : ""}
 ${ticketDetailsBlock(t)}
 ${ctaButton("Buka di Tiket Saya", ticketUrl)}`);
   return { subject, html, text: `${intro}\n${t.event_name} — ${when}\n${t.venue}\nKategori: ${t.category_name}\nLihat tiket: ${ticketUrl}` };
+}
+
+/** Tiket kategori VIP (mis. "VIP Pass") memakai email khusus tamu VIP. */
+export const isVipTicket = (t: Pick<TicketView, "category_name">) => /\bvip\b/i.test(t.category_name);
+
+const MAPS_URL = "https://maps.app.goo.gl/btaRwp9NFiKtJVDm9?g_st=ac";
+
+const vipSection = (title: string, body: string) =>
+  `<div style="margin:18px 0 0"><div style="font-size:15px;font-weight:700;color:#1B3A6F">${title}</div><div style="margin-top:4px;color:#334155;line-height:1.55">${body}</div></div>`;
+
+/** Email tiket untuk tamu VIP: informasi penting sebelum hari-H + QR E-Ticket. */
+function vipTicketEmail(t: TicketView, kind: TicketEmailKind) {
+  const reissued = kind === "REISSUED";
+  const subject = reissued
+    ? `QR E-Ticket VIP diperbarui — ${t.event_name}`
+    : `The event is getting closer! Info penting & QR E-Ticket VIP — ${t.event_name}`;
+  const ticketUrl = `${env.APP_URL}/tiket-saya/${t.id}`;
+  const html = layout(t.event_name, `
+<p style="font-size:16px;font-weight:700;margin:0">Hi Bapak/Ibu! 👋</p>
+<p style="color:#334155;line-height:1.55">The event is getting closer! Kami sudah tidak sabar untuk menyambut kehadiran Bapak/Ibu. Sebelum hari-H, ada beberapa informasi penting yang ingin kami share:</p>
+${reissued ? `<div style="background:#FEF2F2;border-left:4px solid #E63946;padding:10px 14px;border-radius:8px;font-size:14px;margin:12px 0">QR E-Ticket Bapak/Ibu diterbitkan ulang. QR sebelumnya sudah tidak berlaku — gunakan QR di email ini.</div>` : ""}
+${vipSection("Kaos &amp; VIP Wristband 👕", "Akan dikirimkan besok <b>Rabu, 18 November 2026</b>, ke <b>Cimory Tower</b> melalui receptionist. Jangan lupa untuk mengambil paketnya, ya!")}
+${vipSection("Merchandise &amp; Meal Voucher 🎁", "Tenang saja! Keduanya akan dibagikan langsung oleh panitia saat Bapak/Ibu tiba di venue.")}
+${vipSection("Transportation 🚗", "A little heads-up! Panitia belum menyediakan fasilitas transportasi menuju venue, termasuk untuk tamu VIP. Jadi, mohon Bapak/Ibu dapat mengatur transportasi secara mandiri. We apologize for the inconvenience and appreciate your understanding.")}
+<div style="margin:22px 0 0;background:#F1F5F9;border-radius:12px;padding:14px 16px">
+<div style="font-size:15px;font-weight:700;color:#1B3A6F">A Few Things to Remember!</div>
+<ul style="margin:8px 0 0;padding-left:20px;color:#334155;line-height:1.6">
+<li><b>VIP Wristband:</b> Gunakan dan tunjukkan wristband VIP kepada petugas saat memasuki area parkir</li>
+<li><b>Gate Opening &amp; Closing:</b> Pastikan untuk memperhatikan jadwal buka dan tutup gate agar tidak tertinggal keseruan acara!</li>
+<li><b>Event Location:</b> 📍 Sentul OTO Park — <a href="${MAPS_URL}" style="color:#1B3A6F;font-weight:600">Google Maps – Sentul OTO Park</a></li>
+</ul></div>
+<p style="margin-top:22px;color:#334155">Berikut kami kirimkan juga QR E-Ticket untuk masuk ke area venue 👇</p>
+${ticketDetailsBlock(t)}
+${ctaButton("Buka di Tiket Saya", ticketUrl)}
+<p style="color:#334155">That's all for now!</p>
+<p style="color:#334155;line-height:1.55">Terima kasih atas perhatian Bapak/Ibu. Sampai bertemu di acara! Semoga kita bisa have a great time together! 🥳</p>`);
+  const text = [
+    "Hi Bapak/Ibu!",
+    "",
+    "The event is getting closer! Kami sudah tidak sabar untuk menyambut kehadiran Bapak/Ibu. Sebelum hari-H, ada beberapa informasi penting yang ingin kami share:",
+    ...(reissued ? ["", "QR E-Ticket Bapak/Ibu diterbitkan ulang. QR sebelumnya sudah tidak berlaku — gunakan QR terbaru."] : []),
+    "",
+    "Kaos & VIP Wristband",
+    "Akan dikirimkan besok Rabu, 18 November 2026, ke Cimory Tower melalui receptionist. Jangan lupa untuk mengambil paketnya, ya!",
+    "",
+    "Merchandise & Meal Voucher",
+    "Tenang saja! Keduanya akan dibagikan langsung oleh panitia saat Bapak/Ibu tiba di venue.",
+    "",
+    "Transportation",
+    "A little heads-up! Panitia belum menyediakan fasilitas transportasi menuju venue, termasuk untuk tamu VIP. Jadi, mohon Bapak/Ibu dapat mengatur transportasi secara mandiri. We apologize for the inconvenience and appreciate your understanding.",
+    "",
+    "A Few Things to Remember!",
+    "- VIP Wristband: Gunakan dan tunjukkan wristband VIP kepada petugas saat memasuki area parkir",
+    "- Gate Opening & Closing: Pastikan untuk memperhatikan jadwal buka dan tutup gate agar tidak tertinggal keseruan acara!",
+    `- Event Location: Sentul OTO Park — ${MAPS_URL}`,
+    "",
+    `QR E-Ticket untuk masuk ke area venue ada di lampiran email ini, atau buka: ${ticketUrl}`,
+    "",
+    "That's all for now!",
+    "Terima kasih atas perhatian Bapak/Ibu. Sampai bertemu di acara! Semoga kita bisa have a great time together!",
+  ].join("\n");
+  return { subject, html, text };
 }
 
 /**

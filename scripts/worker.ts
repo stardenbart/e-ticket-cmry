@@ -50,7 +50,7 @@ async function deliver(row: OutboxRow) {
       const t = await getTicket(String(p.ticketId));
       if (!t || t.status !== "ACTIVE" || !t.email) return; // tanpa akun → email dikirim saat karyawan mendaftar
       const kind =
-        row.type === "TICKET_ISSUED" ? "ISSUED" : row.type === "TICKET_RESEND" ? "RESEND" : row.type === "TICKET_REISSUED" ? "REISSUED" : row.type === "TICKET_UPGRADED" ? "UPGRADED" : "REMINDER";
+        row.type === "TICKET_ISSUED" ? (p.auto ? "AUTO" : "ISSUED") : row.type === "TICKET_RESEND" ? "RESEND" : row.type === "TICKET_REISSUED" ? "REISSUED" : row.type === "TICKET_UPGRADED" ? "UPGRADED" : "REMINDER";
       const qr = await qrPng(qrTokenFor(t), 480);
       const pdf = Buffer.from(await ticketPdf(t));
       await send(t.email, ticketEmail(t, kind), [

@@ -43,6 +43,7 @@ export function Participants({ id }: { id: string }) {
   const [category, setCategory] = useState("");
   const [action, setAction] = useState<Action>(null);
   const [manual, setManual] = useState(false);
+  const [autoIssue, setAutoIssue] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const { toast, toastNode } = useToast();
   const pageSize = 50;
@@ -94,6 +95,9 @@ export function Participants({ id }: { id: string }) {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setManual(true)} disabled={!ev}>
               + Terbitkan tiket manual
+            </Button>
+            <Button variant="secondary" onClick={() => setAutoIssue(true)} disabled={!ev}>
+              Terbitkan tiket otomatis
             </Button>
             <a href={`/api/admin/events/${id}/peserta.csv?${csvParams}`} className="rounded-xl bg-cimory-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-cimory-blue-dark">
               Export CSV
@@ -225,6 +229,17 @@ export function Participants({ id }: { id: string }) {
           onClose={() => setAction(null)}
           onDone={(msg) => {
             setAction(null);
+            toast({ tone: "ok", text: msg });
+            load();
+          }}
+        />
+      )}
+      {autoIssue && (
+        <AutoIssueModal
+          eventId={id}
+          onClose={() => setAutoIssue(false)}
+          onDone={(msg) => {
+            setAutoIssue(false);
             toast({ tone: "ok", text: msg });
             load();
           }}
@@ -484,6 +499,210 @@ function ActionModal({ action, onClose, onDone }: { action: NonNullable<Action>;
         <Field label={action.kind === "reissue" ? "Alasan (opsional)" : "Alasan / dasar permintaan"} htmlFor="a-reason">
           <Textarea id="a-reason" className="min-h-20" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
+      </div>
+    </Modal>
+  );
+}
+
+type AutoSummary = {
+  people: { category: "CMD" | "OS" | "VIP"; with_account: number; without_account: number }[];
+  categories: { id: string; name: string; quota: number; claimed: number; remaining: number; auto_issue: boolean }[];
+};
+type AutoPlan = {
+  total: number;
+  allocation: { categoryId: string; name: string; remaining: number; count: number; withAccount: number; byEmployeeCategory: Record<string, number>; sample: string[] }[];
+  unassigned: { count: number; sample: string[] };
+};
+
+/**
+ * Terbitkan tiket otomatis untuk karyawan yang belum memegang tiket — tanpa klaim manual.
+ * Admin memilih kategori karyawan & kategori tiket (berurutan); sistem mengisi sisa slot sesuai urutan.
+ */
+function AutoIssueModal({ eventId, onClose, onDone }: { eventId: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const [sum, setSum] = useState<AutoSummary | null>(null);
+  const [empCats, setEmpCats] = useState<("CMD" | "OS" | "VIP")[]>(["CMD", "OS", "VIP"]);
+  const [order, setOrder] = useState<string[]>([]);
+  const [includeNoAccount, setIncludeNoAccount] = useState(true);
+  const [plan, setPlan] = useState<AutoPlan | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<AutoSummary>(`/api/admin/events/${eventId}/auto-issue`)
+      .then(setSum)
+      .catch((e) => setErr((e as Error).message));
+  }, [eventId]);
+  // Pilihan berubah → pratinjau lama tidak berlaku lagi.
+  useEffect(() => setPlan(null), [empCats, order, includeNoAccount]);
+
+  const toggleCat = (id: string) => setOrder((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
+  const move = (id: string, d: -1 | 1) =>
+    setOrder((o) => {
+      const i = o.indexOf(id);
+      const j = i + d;
+      if (i < 0 || j < 0 || j >= o.length) return o;
+      const n = [...o];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  const toggleEmp = (c: "CMD" | "OS" | "VIP") => setEmpCats((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+  const people = sum?.people.filter((p) => empCats.includes(p.category)) ?? [];
+  const target = people.reduce((n, p) => n + p.with_account + (includeNoAccount ? p.without_account : 0), 0);
+  const payload = { categoryIds: order, employeeCategories: empCats, includeNoAccount };
+
+  async function preview() {
+    setBusy(true);
+    setErr(null);
+    try {
+      setPlan(await api<AutoPlan>(`/api/admin/events/${eventId}/auto-issue`, { json: { ...payload, dryRun: true } }));
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal membuat pratinjau.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function run() {
+    if (!plan) return;
+    const n = plan.allocation.reduce((s, a) => s + a.count, 0);
+    if (!confirm(`Terbitkan ${fmtNumber(n)} tiket sekarang? Tiket langsung aktif dan email QR dikirim ke yang sudah punya akun.`)) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ issued: number; unassigned: number; perCategory: { name: string; issued: number; emailed: number }[] }>(`/api/admin/events/${eventId}/auto-issue`, {
+        json: { ...payload, dryRun: false },
+      });
+      const emailed = r.perCategory.reduce((s, c) => s + c.emailed, 0);
+      onDone(`${fmtNumber(r.issued)} tiket diterbitkan otomatis (${fmtNumber(emailed)} email dikirim).${r.unassigned ? ` ${fmtNumber(r.unassigned)} karyawan tidak kebagian slot.` : ""}`);
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menerbitkan.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title="Terbitkan tiket otomatis"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          {!plan ? (
+            <Button onClick={preview} disabled={busy || !order.length || !empCats.length}>
+              {busy && <Spinner />} Lihat pratinjau
+            </Button>
+          ) : (
+            <Button onClick={run} disabled={busy || plan.allocation.every((a) => a.count === 0)}>
+              {busy && <Spinner />} Terbitkan {fmtNumber(plan.allocation.reduce((s, a) => s + a.count, 0))} tiket
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="space-y-5 text-sm">
+        <p>
+          Karyawan yang <b>belum memegang tiket</b> langsung diberi tiket tanpa perlu klaim. Slot diisi dari kategori tiket yang Anda pilih, sesuai urutan, sampai
+          sisa kuotanya habis (kuota tidak dinaikkan). Kategori pilihan Anda bersifat final — termasuk untuk karyawan VIP.
+        </p>
+        {err && <Alert tone="red">{err}</Alert>}
+        {!sum ? (
+          <Spinner className="text-cimory-blue" />
+        ) : (
+          <>
+            <div>
+              <p className="mb-2 font-semibold">1. Karyawan yang diterbitkan</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(["CMD", "OS", "VIP"] as const).map((c) => {
+                  const p = sum.people.find((x) => x.category === c);
+                  return (
+                    <label key={c} className={`flex items-start gap-2 rounded-xl border p-3 ${empCats.includes(c) ? "border-cimory-blue bg-blue-50" : "border-line"}`}>
+                      <input type="checkbox" className="mt-1" checked={empCats.includes(c)} onChange={() => toggleEmp(c)} />
+                      <span>
+                        <b>{c}</b>
+                        <span className="block text-xs text-muted">
+                          {fmtNumber((p?.with_account ?? 0) + (p?.without_account ?? 0))} belum bertiket · {fmtNumber(p?.without_account ?? 0)} tanpa akun
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <label className="mt-2 flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={includeNoAccount} onChange={(e) => setIncludeNoAccount(e.target.checked)} />
+                <span>
+                  Ikutkan karyawan yang <b>belum punya akun</b> — tiketnya tetap aktif (bisa dicari di gate) dan email QR terkirim otomatis saat mereka mendaftar.
+                </span>
+              </label>
+              <p className="mt-1 text-xs text-muted">Sasaran: {fmtNumber(target)} karyawan. Yang sudah punya akun didahulukan, lalu urut nama.</p>
+            </div>
+
+            <div>
+              <p className="mb-2 font-semibold">2. Kategori tiket (centang &amp; atur urutan pengisian)</p>
+              <div className="space-y-2">
+                {sum.categories.map((c) => {
+                  const idx = order.indexOf(c.id);
+                  return (
+                    <div key={c.id} className={`flex items-center gap-3 rounded-xl border p-3 ${idx >= 0 ? "border-cimory-blue bg-blue-50" : "border-line"}`}>
+                      <input type="checkbox" checked={idx >= 0} onChange={() => toggleCat(c.id)} aria-label={`Pakai kategori ${c.name}`} />
+                      <span className="w-6 text-center font-bold text-cimory-blue">{idx >= 0 ? idx + 1 : ""}</span>
+                      <span className="flex-1">
+                        <b>{c.name}</b>
+                        <span className="block text-xs text-muted">
+                          Sisa slot {fmtNumber(Math.max(0, c.remaining))} dari {fmtNumber(c.quota)}
+                          {c.auto_issue ? " · kategori otomatis VIP" : ""}
+                        </span>
+                      </span>
+                      {idx >= 0 && (
+                        <span className="flex gap-1">
+                          <Button variant="ghost" className="!px-2 !py-1" disabled={idx === 0} onClick={() => move(c.id, -1)} aria-label="Naikkan urutan">
+                            ↑
+                          </Button>
+                          <Button variant="ghost" className="!px-2 !py-1" disabled={idx === order.length - 1} onClick={() => move(c.id, 1)} aria-label="Turunkan urutan">
+                            ↓
+                          </Button>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {plan && (
+              <div className="rounded-xl border-2 border-cimory-blue/40 bg-slate-50 p-4">
+                <p className="mb-2 font-semibold">Pratinjau pembagian ({fmtNumber(plan.total)} karyawan belum bertiket)</p>
+                <table className="w-full text-sm">
+                  <tbody>
+                    {plan.allocation.map((a) => (
+                      <tr key={a.categoryId} className="border-b border-line align-top last:border-0">
+                        <td className="py-2 pr-3 font-semibold">{a.name}</td>
+                        <td className="py-2 pr-3 whitespace-nowrap tabular-nums">
+                          <b>{fmtNumber(a.count)}</b> tiket
+                          <span className="block text-xs text-muted">
+                            {Object.entries(a.byEmployeeCategory)
+                              .map(([k, v]) => `${k} ${v}`)
+                              .join(" · ") || "—"}{" "}
+                            · {fmtNumber(a.withAccount)} dapat email
+                          </span>
+                        </td>
+                        <td className="py-2 text-xs text-muted">{a.sample.join(", ")}{a.count > a.sample.length ? " …" : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {plan.unassigned.count > 0 && (
+                  <Alert tone="amber" className="mt-3" title={`${fmtNumber(plan.unassigned.count)} karyawan tidak kebagian slot`}>
+                    Sisa slot kategori yang dipilih tidak cukup. Contoh: {plan.unassigned.sample.join(", ")}
+                    {plan.unassigned.count > plan.unassigned.sample.length ? " …" : ""}. Tambahkan kategori lain atau naikkan kuotanya, lalu buat pratinjau ulang.
+                  </Alert>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </Modal>
   );
