@@ -20,6 +20,8 @@ export type EmployeeRow = {
   dept: string;
   category: EmployeeCategory;
   updated_at: Date;
+  /** email dari daftar panitia (karyawan tanpa akun) — prefill kirim akun manual */
+  email: string | null;
   // Akun yang terhubung lewat NIK saat daftar
   user_id: string | null;
   user_email: string | null;
@@ -69,7 +71,7 @@ const baseFrom = (eventId?: string | null) => sql`
 
 export async function queryEmployees(f: EmployeeFilter) {
   const rows = await sql<EmployeeRow[]>`
-    SELECT e.ident, e.nik, e.nik_ktp, e.name, e.dept, e.category, e.updated_at,
+    SELECT e.ident, e.nik, e.nik_ktp, e.name, e.dept, e.category, e.updated_at, e.email,
            u.id AS user_id, u.email AS user_email, u.phone AS user_phone, u.created_at AS user_registered_at, (u.google_sub IS NOT NULL) AS user_google,
            t.id AS ticket_id, t.status AS ticket_status, t.category_name AS ticket_category, t.shirt_size,
            t.issued_at AS ticket_issued_at, t.checked_in_at,

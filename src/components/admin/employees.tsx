@@ -14,6 +14,7 @@ type Row = {
   name: string;
   dept: string;
   category: "CMD" | "OS" | "VIP";
+  email?: string | null;
   user_id: string | null;
   user_email: string | null;
   user_phone: string | null;
@@ -658,7 +659,8 @@ function StatusTab({ active, onClick, label, value, hint, tone }: { active: bool
  *  - sudah punya akun: pilih mau generate password baru & kirim ulang, atau kirim ulang tiketnya saja.
  */
 function AccountEmailCell({ row, onSent }: { row: Row; onSent: (msg: string) => void }) {
-  const [email, setEmail] = useState("");
+  // Diisi otomatis dari email daftar panitia (bila ada); admin tetap yang menekan "Buat akun & kirim".
+  const [email, setEmail] = useState(row.email ?? "");
   const [mode, setMode] = useState<"reset" | "resend_ticket">("reset");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

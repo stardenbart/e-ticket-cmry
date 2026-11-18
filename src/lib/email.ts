@@ -128,7 +128,7 @@ function vipTicketEmail(t: TicketView, kind: TicketEmailKind) {
 <p style="font-size:16px;font-weight:700;margin:0">Hi Bapak/Ibu! 👋</p>
 <p style="color:#334155;line-height:1.55">The event is getting closer! Kami sudah tidak sabar untuk menyambut kehadiran Bapak/Ibu. Sebelum hari-H, ada beberapa informasi penting yang ingin kami share:</p>
 ${reissued ? `<div style="background:#FEF2F2;border-left:4px solid #E63946;padding:10px 14px;border-radius:8px;font-size:14px;margin:12px 0">QR E-Ticket Bapak/Ibu diterbitkan ulang. QR sebelumnya sudah tidak berlaku — gunakan QR di email ini.</div>` : ""}
-${vipSection("Kaos &amp; VIP Wristband 👕", "Akan dikirimkan pada <b>Rabu, 18 November 2026</b> ke <b>Cimory Tower</b> melalui receptionist. Jangan lupa untuk mengambil paketnya, ya!")}
+${vipSection("Kaos &amp; VIP Wristband 👕", "Sedang dalam proses pengiriman ke <b>Cimory Tower</b> dan dapat diambil melalui receptionist mulai <b>Kamis, 19 November 2026</b>. Jangan lupa untuk mengambil paketnya, ya!")}
 ${vipSection("Merchandise &amp; Meal Voucher 🎁", "Tenang saja! Keduanya akan dibagikan langsung oleh panitia saat Bapak/Ibu tiba di venue.")}
 ${vipSection("Transportation 🚗", "A little heads-up! Panitia belum menyediakan fasilitas transportasi menuju venue, termasuk untuk tamu VIP. Jadi, mohon Bapak/Ibu dapat mengatur transportasi secara mandiri. We apologize for the inconvenience and appreciate your understanding.")}
 <div style="margin:22px 0 0;background:#F1F5F9;border-radius:12px;padding:14px 16px">
@@ -150,7 +150,7 @@ ${ctaButton("Buka di Tiket Saya", ticketUrl)}
     ...(reissued ? ["", "QR E-Ticket Bapak/Ibu diterbitkan ulang. QR sebelumnya sudah tidak berlaku — gunakan QR terbaru."] : []),
     "",
     "Kaos & VIP Wristband",
-    "Akan dikirimkan pada Rabu, 18 November 2026 ke Cimory Tower melalui receptionist. Jangan lupa untuk mengambil paketnya, ya!",
+    "Sedang dalam proses pengiriman ke Cimory Tower dan dapat diambil melalui receptionist mulai Kamis, 19 November 2026. Jangan lupa untuk mengambil paketnya, ya!",
     "",
     "Merchandise & Meal Voucher",
     "Tenang saja! Keduanya akan dibagikan langsung oleh panitia saat Bapak/Ibu tiba di venue.",
