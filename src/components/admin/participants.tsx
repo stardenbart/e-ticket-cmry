@@ -16,6 +16,7 @@ type Row = {
   phone: string | null;
   user_id: string | null;
   upgraded_at?: string | null;
+  category_id: string;
   category_name: string;
   status: string;
   version: number;
@@ -44,6 +45,7 @@ export function Participants({ id }: { id: string }) {
   const [action, setAction] = useState<Action>(null);
   const [manual, setManual] = useState(false);
   const [autoIssue, setAutoIssue] = useState(false);
+  const [editRow, setEditRow] = useState<Row | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const { toast, toastNode } = useToast();
   const pageSize = 50;
@@ -197,6 +199,11 @@ export function Participants({ id }: { id: string }) {
                           </button>
                         </>
                       )}
+                      {(r.status === "ACTIVE" || r.status === "CHECKED_IN") && ev && (
+                        <button className="text-cimory-blue hover:underline" onClick={() => setEditRow(r)}>
+                          Ubah kategori / baju
+                        </button>
+                      )}
                       {r.user_id && (
                         <button className="text-cimory-blue hover:underline" onClick={() => setAction({ kind: "identity", row: r })}>
                           Koreksi NIK
@@ -229,6 +236,18 @@ export function Participants({ id }: { id: string }) {
           onClose={() => setAction(null)}
           onDone={(msg) => {
             setAction(null);
+            toast({ tone: "ok", text: msg });
+            load();
+          }}
+        />
+      )}
+      {editRow && ev && (
+        <EditTicketModal
+          row={editRow}
+          categories={ev.categories}
+          onClose={() => setEditRow(null)}
+          onDone={(msg) => {
+            setEditRow(null);
             toast({ tone: "ok", text: msg });
             load();
           }}
@@ -703,6 +722,105 @@ function AutoIssueModal({ eventId, onClose, onDone }: { eventId: string; onClose
             )}
           </>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+/** Ubah kategori tiket (mis. VIP Pass → Neon Festival) dan/atau ukuran baju pemegang. QR tidak berubah. */
+function EditTicketModal({
+  row,
+  categories,
+  onClose,
+  onDone,
+}: {
+  row: Row;
+  categories: { id: string; name: string; quota: number; claimed: number }[];
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
+  const [categoryId, setCategoryId] = useState(row.category_id);
+  const [size, setSize] = useState<string>(row.shirt_size ?? "");
+  const [notify, setNotify] = useState(!!row.user_id && row.status === "ACTIVE");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const target = categories.find((c) => c.id === categoryId);
+  const moving = categoryId !== row.category_id;
+  const changed = moving || size !== (row.shirt_size ?? "");
+
+  async function save() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ message: string }>(`/api/admin/tickets/${row.id}`, {
+        json: { action: "update", categoryId: moving ? categoryId : undefined, shirtSize: size === (row.shirt_size ?? "") ? undefined : size || null, notify, reason: reason.trim() },
+      });
+      onDone(r.message);
+    } catch (e) {
+      setErr(e instanceof ClientApiError ? e.message : "Gagal menyimpan.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Ubah kategori / ukuran baju"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={save} disabled={busy || !changed || reason.trim().length < 3}>
+            {busy && <Spinner />} Simpan
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        {err && <Alert tone="red">{err}</Alert>}
+        <p>
+          <b>{row.holder_name}</b> · sekarang <b>{row.category_name}</b> · baju {row.shirt_size ?? "—"}
+        </p>
+        <Field label="Kategori tiket" htmlFor="et-cat">
+          <Select id="et-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} — sisa {Math.max(0, c.quota - c.claimed)}/{c.quota}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {moving && target && target.claimed >= target.quota && (
+          <Alert tone="amber">Kategori {target.name} sudah penuh — kuotanya akan dinaikkan 1 untuk tiket ini.</Alert>
+        )}
+        {moving && (
+          <p className="text-xs text-muted">
+            QR tetap sama (tidak perlu kirim QR baru). Slot {row.category_name} dikembalikan ke kuota. Kategori ini dikunci, jadi tidak akan di-upgrade otomatis ke VIP Pass lagi.
+          </p>
+        )}
+        <Field label="Ukuran baju" htmlFor="et-size">
+          <Select id="et-size" value={size} onChange={(e) => setSize(e.target.value)}>
+            <option value="">— (tanpa baju)</option>
+            {SHIRT_SIZES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Alasan perubahan" htmlFor="et-reason" hint="Dicatat di audit log.">
+          <Input id="et-reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="mis. Permintaan HR, karyawan tidak lagi VIP" />
+        </Field>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={notify} disabled={!row.user_id || row.status !== "ACTIVE"} onChange={(e) => setNotify(e.target.checked)} />
+          <span>
+            Kirim ulang email tiket dengan kategori/ukuran terbaru
+            {!row.user_id && <span className="block text-xs text-muted">Pemegang belum punya akun — email terkirim saat ia mendaftar.</span>}
+          </span>
+        </label>
       </div>
     </Modal>
   );
