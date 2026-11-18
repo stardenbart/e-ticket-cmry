@@ -86,6 +86,8 @@ export const GET = route(async () => {
       quota: all.reduce((s, c) => s + c.quota, 0),
       claimed: all.reduce((s, c) => s + c.claimed, 0),
       checkedIn: all.reduce((s, c) => s + c.checked_in, 0),
+      /** sudah tukar baju & merch (sesi scan Redeem) */
+      redeemed: all.reduce((s, c) => s + c.redeemed, 0),
       queue: all.reduce((s, c) => s + c.queue, 0),
       emailBacklog: outbox.backlog,
       emailFailed: emailFailed.length,

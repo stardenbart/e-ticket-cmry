@@ -10,7 +10,7 @@ import { EventStatusChip, QuotaBar, Stat, Td, Th, useToast } from "./kit";
 type Cat = { id: string; name: string; quota: number; claimed: number; remaining: number; checked_in: number; redeemed: number; cancelled: number; queue: number; is_closed: boolean };
 type Data = {
   generatedAt: string;
-  totals: { quota: number; claimed: number; checkedIn: number; queue: number; emailBacklog: number; emailFailed: number; conflicts: number; mismatches: number };
+  totals: { quota: number; claimed: number; checkedIn: number; redeemed: number; queue: number; emailBacklog: number; emailFailed: number; conflicts: number; mismatches: number };
   events: { id: string; name: string; start_at: string; timezone: string; status: string; categories: Cat[] }[];
   emailFailed: { id: string; holder_name: string; email: string; event_name: string; issued_at: string }[];
   conflicts: { id: string; ticket_id: string; gate: string; kind?: string; scanned_at: string; reason: string | null; holder_name: string | null; event_name: string; staff_name: string | null; checked_in_at: string | null; checked_in_gate: string | null }[];
@@ -88,8 +88,28 @@ export function Dashboard() {
         </Alert>
       )}
 
+      {data.events.length > 0 && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {data.events.map((e) => (
+            <a
+              key={e.id}
+              href={`/api/admin/events/${e.id}/status-redeem`}
+              className="inline-flex items-center rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold text-cimory-blue hover:bg-slate-50"
+            >
+              Export status redeem (Excel){data.events.length > 1 ? ` — ${e.name}` : ""}
+            </a>
+          ))}
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Tiket diklaim" value={`${fmtNumber(t.claimed)} / ${fmtNumber(t.quota)}`} hint={`Sisa ${fmtNumber(t.quota - t.claimed)}`} />
+        <Stat
+          label="Sudah redeem baju & merch"
+          value={fmtNumber(t.redeemed ?? 0)}
+          tone="blue"
+          hint={t.claimed ? `${Math.round(((t.redeemed ?? 0) / t.claimed) * 100)}% dari ${fmtNumber(t.claimed)} pemegang tiket` : undefined}
+        />
         <Stat label="Check-in" value={fmtNumber(t.checkedIn)} tone="green" />
         <Stat label="Antrean aktif" value={fmtNumber(t.queue)} />
         <Stat label="Rekonsiliasi" value={t.mismatches === 0 ? "✓ Cocok" : `✕ ${t.mismatches} selisih`} tone={t.mismatches === 0 ? "green" : "red"} />
@@ -120,6 +140,9 @@ export function Dashboard() {
                   <span className="tabular-nums">
                     <b>{fmtNumber(claimed)}</b>/{fmtNumber(quota)} diklaim · <b>{fmtNumber(redeemed)}</b> redeem · <b>{fmtNumber(checked)}</b> check-in
                   </span>
+                  <a className="font-semibold text-cimory-blue hover:underline" href={`/api/admin/events/${e.id}/status-redeem`}>
+                    Status redeem (xlsx)
+                  </a>
                   <a className="font-semibold text-cimory-blue hover:underline" href={`/api/admin/events/${e.id}/urutan-checkin`}>
                     Urutan check-in (xlsx)
                   </a>
