@@ -12,6 +12,17 @@ export type Overlay =
 
 const REJECT_REASONS = ["Nama tidak cocok", "NIK tidak cocok dengan Kartu Karyawan", "Tidak membawa Kartu Karyawan", "Kartu Karyawan palsu / rusak", "Lainnya"];
 
+const normalizeName = (s?: string) =>
+  (s ?? "").replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+const CATEGORY_THEME: Record<string, { bg: string; text: string; btn: string }> = {
+  "electric cow": { bg: "bg-blue-600", text: "text-white", btn: "text-blue-800" },
+  "neon festival": { bg: "bg-pink-600", text: "text-white", btn: "text-pink-800" },
+  "vip pass": { bg: "bg-yellow-500", text: "text-yellow-950", btn: "text-yellow-900" },
+};
+const FALLBACK_THEME = { bg: "bg-slate-700", text: "text-white", btn: "text-slate-800" };
+const themeFor = (name?: string) => CATEGORY_THEME[normalizeName(name)] ?? FALLBACK_THEME;
+
 function CheckIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-20" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
@@ -112,23 +123,24 @@ export function ResultScreen({
     return () => clearTimeout(t);
   }, [overlay, onClose]);
 
-  const base = "fixed inset-0 z-50 flex flex-col items-center overflow-y-auto px-5 pb-8 pt-10 text-center text-white animate-pop";
+  const base = "fixed inset-0 z-50 flex flex-col items-center overflow-y-auto px-5 pb-8 pt-10 text-center animate-pop";
 
   if (overlay.kind === "verify") {
     const redeem = overlay.scan === "REDEEM";
+    const th = themeFor(overlay.ticket.category_name);
     return (
-      <div className={`${base} ${redeem ? "bg-fuchsia-800" : "bg-green-700"}`} role="dialog" aria-modal="true" aria-labelledby="res-title">
+      <div className={`${base} ${th.bg} ${th.text}`} role="dialog" aria-modal="true" aria-labelledby="res-title">
         <IdIcon />
-        <p className="mt-2 rounded-full bg-white/20 px-3 py-1 text-sm font-bold uppercase tracking-wider">
+        <p className="mt-2 rounded-full bg-black/20 px-3 py-1 text-sm font-bold uppercase tracking-wider">
           {redeem ? "Redeem" : "Check-in"} · QR valid{overlay.method === "MANUAL" ? " · pencarian manual" : ""}
         </p>
         <h2 id="res-title" className="mt-3 text-3xl font-extrabold">
           Perlu cek identitas
         </h2>
-        <p className="mt-1 max-w-sm text-white/90">Cocokkan nama{overlay.requireId ? " dan NIK" : ""} dengan Kartu Karyawan.</p>
-        {overlay.warning && <p className="mt-4 flex max-w-md items-start gap-2 rounded-2xl bg-amber-400 px-4 py-3 text-left text-base font-bold text-amber-950">
-            <IconAlert className="mt-0.5" size={20} /> {overlay.warning}
-          </p>}
+        <p className="mt-1 max-w-sm opacity-90">Cocokkan nama{overlay.requireId ? " dan NIK" : ""} dengan Kartu Karyawan.</p>
+        {overlay.warning && <p className="mt-4 flex max-w-md items-start gap-2 rounded-2xl bg-black/80 px-4 py-3 text-left text-base font-bold text-amber-300">
+          <IconAlert className="mt-0.5" size={20} /> {overlay.warning}
+        </p>}
         <TicketFacts t={overlay.ticket} showId={overlay.requireId} />
         {!rejecting ? (
           <div className="mt-8 grid w-full max-w-md gap-3">
@@ -136,7 +148,7 @@ export function ResultScreen({
               type="button"
               disabled={busy}
               onClick={onAdmit}
-              className={`min-h-16 rounded-2xl bg-white text-xl font-extrabold shadow-lg active:scale-[0.98] disabled:opacity-60 ${redeem ? "text-fuchsia-800" : "text-green-800"}`}
+              className={`min-h-16 rounded-2xl bg-white text-xl font-extrabold shadow-lg active:scale-[0.98] disabled:opacity-60 ${th.btn}`}
             >
               <IconCheck className="mr-1.5" size={22} />
               {redeem ? "Cocok, serahkan wristband & merch" : overlay.warning ? "Cocok, tetap izinkan masuk" : "Cocok, izinkan masuk"}
@@ -145,12 +157,12 @@ export function ResultScreen({
               type="button"
               disabled={busy}
               onClick={() => setRejecting(true)}
-              className="min-h-14 rounded-2xl border-2 border-white/80 text-lg font-bold active:scale-[0.98] disabled:opacity-60"
+              className="min-h-14 rounded-2xl border-2 border-current text-lg font-bold active:scale-[0.98] disabled:opacity-60"
             >
               <IconX className="mr-1.5" size={20} />
               {redeem ? "Tidak cocok, jangan diserahkan" : "Tidak cocok, tolak"}
             </button>
-            <button type="button" onClick={onClose} disabled={busy} className="mt-1 text-sm font-semibold text-white/80 underline">
+            <button type="button" onClick={onClose} disabled={busy} className="mt-1 text-sm font-semibold opacity-80 underline">
               Batal (tanpa keputusan)
             </button>
           </div>
@@ -186,7 +198,7 @@ export function ResultScreen({
 
   if (overlay.kind === "admitted") {
     return (
-      <button type="button" onClick={onClose} className={`${base} justify-center ${overlay.scan === "REDEEM" ? "bg-fuchsia-800" : "bg-green-700"}`} aria-live="assertive">
+      <button type="button" onClick={onClose} className={`${base} text-white justify-center ${overlay.scan === "REDEEM" ? "bg-fuchsia-800" : "bg-green-700"}`} aria-live="assertive">
         <CheckIcon />
         <h2 className="mt-4 text-4xl font-extrabold">{overlay.scan === "REDEEM" ? "Serahkan wristband & merch" : "Silakan masuk"}</h2>
         <p className="mt-2 text-2xl font-bold">{overlay.ticket.holder_name}</p>
@@ -204,7 +216,7 @@ export function ResultScreen({
   const ticket = overlay.ticket;
   const title = overlay.kind === "red" ? overlay.title : overlay.scan === "REDEEM" ? "Redeem ditolak" : "Masuk ditolak";
   return (
-    <div className={`${base} bg-red-700`} role="alertdialog" aria-modal="true" aria-labelledby="res-title">
+    <div className={`${base} text-white bg-red-700`} role="alertdialog" aria-modal="true" aria-labelledby="res-title">
       <XIcon />
       <h2 id="res-title" className="mt-3 text-4xl font-extrabold">
         {title}
