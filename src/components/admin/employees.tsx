@@ -1001,24 +1001,28 @@ function HouseHeadcount({ house, onSaved }: { house: HouseOpt; onSaved: (msg: st
     }
   }
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-line p-2">
-      {/* eslint-disable-next-line @next/next/no-img-element -- aset statis kecil */}
-      <img src={house.crest} alt="" width={32} height={38} className="h-10 w-8 object-contain" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{house.name}</p>
-        <p className="text-xs text-muted">Terhitung {fmtNumber(house.computedHeadcount)} orang</p>
+    <div className="rounded-lg border border-line p-2.5">
+      <div className="flex items-center gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element -- aset statis kecil */}
+        <img src={house.crest} alt="" width={32} height={38} className="h-10 w-8 shrink-0 object-contain" />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-tight">{house.name}</p>
+          <p className="text-xs text-muted">Terhitung {fmtNumber(house.computedHeadcount)} orang CMD+OS</p>
+        </div>
       </div>
-      <Input
-        aria-label={`Override jumlah karyawan ${house.name}`}
-        inputMode="numeric"
-        placeholder="Auto"
-        value={value}
-        onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
-        className="!w-20 !py-1.5 text-sm"
-      />
-      <Button variant="secondary" className="!px-2.5 !py-1.5 text-xs" disabled={!dirty || busy} onClick={save}>
-        Simpan
-      </Button>
+      <div className="mt-2 flex items-center gap-2">
+        <Input
+          aria-label={`Override jumlah karyawan ${house.name}`}
+          inputMode="numeric"
+          placeholder="Otomatis"
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+          className="!py-1.5 text-sm"
+        />
+        <Button variant="secondary" className="shrink-0 !px-3 !py-1.5 text-xs" disabled={!dirty || busy} onClick={save}>
+          Simpan
+        </Button>
+      </div>
     </div>
   );
 }
