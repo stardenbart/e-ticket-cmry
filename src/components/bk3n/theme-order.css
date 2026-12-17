@@ -113,3 +113,114 @@
   .or-sheet-enter, .or-backdrop-enter, .or-owl-enter { animation: none; }
   .or-choice, .or-btn, .or-input { transition: none; }
 }
+
+/* ---------- Halaman /uauc: seluruh chrome situs (latar, header, footer) ikut tema Order ----------
+   Hanya aktif bila halaman memuat .or-page, jadi halaman Mooniverse lain tidak berubah. */
+.theme-mooniverse:has(.or-page) {
+  --or-night: #0a1424;
+  --mv-cyan: #d7a84e; /* outline fokus global ikut emas */
+}
+.theme-mooniverse:has(.or-page) ::selection { background: #f7c541; color: #101d32; }
+
+/* Malam biru-tua dengan cahaya lentera emas dari atas dan kabut teal di sisi. */
+.theme-mooniverse:has(.or-page) .mv-backdrop {
+  background-color: var(--or-night);
+  background-image:
+    radial-gradient(70% 45% at 50% -8%, rgb(215 168 78 / 0.30), transparent 70%),
+    radial-gradient(55% 50% at -5% 35%, rgb(49 92 91 / 0.45), transparent 70%),
+    radial-gradient(50% 45% at 105% 60%, rgb(152 98 63 / 0.28), transparent 70%),
+    radial-gradient(90% 50% at 50% 112%, rgb(215 168 78 / 0.16), transparent 70%),
+    linear-gradient(180deg, #08111f 0%, #101d32 38%, #142640 70%, #0c1729 100%);
+}
+.theme-mooniverse:has(.or-page) .mv-stars {
+  background-image:
+    radial-gradient(1.2px 1.2px at 20px 30px, #f4e8d3 50%, transparent 52%),
+    radial-gradient(1px 1px at 120px 80px, rgb(215 168 78 / 0.85) 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 200px 150px, #f4e8d3 50%, transparent 52%),
+    radial-gradient(1.3px 1.3px at 260px 40px, rgb(247 197 65 / 0.7) 50%, transparent 52%);
+  opacity: 0.45;
+}
+/* Debu emas yang melayang pelan (satu lapisan, hanya transform). */
+.theme-mooniverse:has(.or-page) .mv-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: -20% 0 0;
+  background-image:
+    radial-gradient(2px 2px at 40px 60px, rgb(247 197 65 / 0.55) 50%, transparent 55%),
+    radial-gradient(1.6px 1.6px at 190px 210px, rgb(215 168 78 / 0.5) 50%, transparent 55%),
+    radial-gradient(2.4px 2.4px at 310px 120px, rgb(244 232 211 / 0.35) 50%, transparent 55%);
+  background-size: 380px 300px;
+  animation: or-dust 38s linear infinite;
+}
+@keyframes or-dust { to { transform: translateY(-300px); } }
+
+/* Header */
+.theme-mooniverse:has(.or-page) .site-header { border-bottom-color: transparent; }
+.mv-scrolled .theme-mooniverse:has(.or-page) .site-header {
+  background: rgb(16 29 50 / 0.94);
+  border-bottom-color: rgb(215 168 78 / 0.35);
+  backdrop-filter: blur(6px);
+}
+.theme-mooniverse:has(.or-page) .site-logo-sub { color: #d7a84e; }
+.theme-mooniverse:has(.or-page) .site-nav { border-color: rgb(215 168 78 / 0.45); background: rgb(16 29 50 / 0.85); }
+.theme-mooniverse:has(.or-page) .site-nav a { color: #f4e8d3; }
+.theme-mooniverse:has(.or-page) .site-nav a:hover { color: #f7c541; background: rgb(215 168 78 / 0.12); }
+.theme-mooniverse:has(.or-page) .site-nav a[aria-current="page"] { background: #f4e8d3; color: #101d32; box-shadow: 0 0 14px rgb(215 168 78 / 0.45); }
+.theme-mooniverse:has(.or-page) .site-user-btn { border-color: rgb(215 168 78 / 0.4); background: rgb(23 42 71 / 0.9); }
+.theme-mooniverse:has(.or-page) .site-user-btn:hover { background: #22395d; }
+.theme-mooniverse:has(.or-page) .site-user-avatar { background: linear-gradient(135deg, #f7c541, #98623f); color: #101d32; }
+.theme-mooniverse:has(.or-page) .site-user-menu { border-color: rgb(215 168 78 / 0.5); background: #101d32; box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7); }
+.theme-mooniverse:has(.or-page) .site-help {
+  background: linear-gradient(135deg, #f7c541, #d7a84e 55%, #98623f);
+  color: #101d32;
+  box-shadow: 0 8px 22px -6px rgb(215 168 78 / 0.6);
+}
+.theme-mooniverse:has(.or-page) .site-help span { border-color: #101d32; background: #f4e8d3; }
+
+/* Footer */
+.theme-mooniverse:has(.or-page) .site-footer {
+  background: linear-gradient(180deg, #101d32, #0a1424);
+  border-top-color: rgb(215 168 78 / 0.35);
+}
+.theme-mooniverse:has(.or-page) .site-footer::before {
+  /* garis emas dengan permata di tengah, seperti segel surat */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 11px;
+  height: 11px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #d7a84e;
+  box-shadow: 0 0 0 3px #101d32, 0 0 14px rgb(215 168 78 / 0.6);
+}
+.theme-mooniverse:has(.or-page) .site-footer-wave { display: none; }
+.theme-mooniverse:has(.or-page) .site-footer p,
+.theme-mooniverse:has(.or-page) .site-footer nav a { color: rgb(244 232 211 / 0.82); }
+.theme-mooniverse:has(.or-page) .site-footer nav a:hover { color: #f7c541; background: rgb(215 168 78 / 0.1); }
+.theme-mooniverse:has(.or-page) .site-footer > div:last-child { border-top-color: rgb(215 168 78 / 0.18); color: rgb(244 232 211 / 0.6); }
+.theme-mooniverse:has(.or-page) .site-footer .site-logo-sub { color: #d7a84e; }
+
+/* Judul halaman: tinta emas berkilau pelan + ornamen garis. */
+.theme-order .or-title {
+  background: linear-gradient(100deg, #f4e8d3 0%, #f4e8d3 35%, #f7c541 48%, #f4e8d3 60%, #e9cf9a 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.35)) drop-shadow(0 0 22px rgb(215 168 78 / 0.25));
+  animation: or-shine 7s ease-in-out infinite;
+}
+@keyframes or-shine { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+.or-rule { display: flex; align-items: center; gap: 0.6rem; color: var(--or-gold); }
+.or-rule::before, .or-rule::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, rgb(215 168 78 / 0.7), transparent); }
+.or-rule > i { width: 7px; height: 7px; transform: rotate(45deg); background: currentColor; box-shadow: 0 0 10px rgb(215 168 78 / 0.7); }
+.or-crest { animation: or-float 6s ease-in-out infinite; }
+@keyframes or-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-mooniverse:has(.or-page) .mv-backdrop::after,
+  .theme-order .or-title,
+  .or-crest { animation: none; }
+}

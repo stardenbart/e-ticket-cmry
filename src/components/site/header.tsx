@@ -12,7 +12,7 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
       <MvImg name={lg ? "cowHead" : "cowHeadSm"} eager={!lg} className={`${lg ? "h-16" : "h-10 sm:h-11"} w-auto`} />
       <span className="font-hud flex flex-col text-left leading-none">
         <span className={`${lg ? "text-lg" : "text-[13px] sm:text-[15px]"} font-bold uppercase tracking-[0.14em] text-white`}>CMD Employee</span>
-        <span className={`${lg ? "text-sm" : "text-[11px] sm:text-xs"} mt-1 font-bold uppercase tracking-[0.22em] text-[#9afcff]`}>Gathering 2026</span>
+        <span className={`${lg ? "text-sm" : "text-[11px] sm:text-xs"} site-logo-sub mt-1 font-bold uppercase tracking-[0.22em] text-[#9afcff]`}>Gathering 2026</span>
       </span>
     </Link>
   );
@@ -36,7 +36,7 @@ export async function SiteHeader() {
     ? { name: u.full_name, email: u.email, isAdmin: isAdminRole(u.role), isStaff: u.role === "GATE_STAFF" }
     : null;
   return (
-    <header className="sticky top-0 z-40 border-b border-transparent transition-colors [.mv-scrolled_&]:border-[#f714f7]/30 [.mv-scrolled_&]:bg-[#020a17]/95">
+    <header className="site-header sticky top-0 z-40 border-b border-transparent transition-colors [.mv-scrolled_&]:border-[#f714f7]/30 [.mv-scrolled_&]:bg-[#020a17]/95">
       <ScrollFlag />
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
         <Logo />

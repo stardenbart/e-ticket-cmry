@@ -6,8 +6,8 @@ import { FEATURED_PATH } from "./config";
 export function SiteFooter() {
   const link = "font-hud rounded-full px-3 py-1.5 text-base font-semibold tracking-wide text-[#dbe4ff] transition hover:bg-white/10 hover:text-[#9afcff]";
   return (
-    <footer className="relative mt-24 border-t border-[#9afcff]/20 bg-[#020a17]">
-      <MvImg name="neonWave" className="pointer-events-none absolute -top-16 right-[6%] hidden h-24 w-auto opacity-70 md:block" />
+    <footer className="site-footer relative mt-24 border-t border-[#9afcff]/20 bg-[#020a17]">
+      <MvImg name="neonWave" className="site-footer-wave pointer-events-none absolute -top-16 right-[6%] hidden h-24 w-auto opacity-70 md:block" />
       <div className="mx-auto max-w-6xl px-4 pb-8 pt-10 text-center">
         <div className="flex flex-wrap items-center justify-center gap-5">
           <Logo size="lg" />

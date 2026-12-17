@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { requirePageUser } from "@/lib/auth";
 import { isUaucOpen, listMyReports, reporterProfile, uaucSettings, type MyReport } from "@/lib/bk3n/uauc";
@@ -7,6 +7,7 @@ import { IconCamera, IconHazard, IconMapPin, IconPerson } from "@/components/ico
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Daily UAUC" };
+export const viewport: Viewport = { themeColor: "#101D32" };
 
 const STATUS: Record<MyReport["status"], [string, string]> = {
   OPEN: ["Open", "bg-[#f4e8d3]/15 text-[var(--or-ivory)]"],
@@ -28,11 +29,14 @@ export default async function UaucPage({ searchParams }: { searchParams: Promise
   const pages = Math.max(1, Math.ceil(mine.total / mine.pageSize));
 
   return (
-    <div className="theme-order mx-auto max-w-3xl px-3 pb-20 pt-24 sm:pt-28">
+    <div className="theme-order or-page mx-auto max-w-3xl px-3 pb-20 pt-24 sm:pt-28">
       <header className="flex items-end justify-between gap-4 px-1">
         <div>
-          <h1 className="or-display text-[3.2rem] text-[var(--or-ivory)] sm:text-[4.2rem]">Daily UAUC</h1>
+          <h1 className="or-display or-title text-[3.2rem] text-[var(--or-ivory)] sm:text-[4.2rem]">Daily UAUC</h1>
           <p className="or-cinzel mt-1 text-sm font-bold text-[var(--or-gold)]">The Order of Safety · BK3N 2027</p>
+          <div aria-hidden className="or-rule mt-4 max-w-xs">
+            <i />
+          </div>
           <p className="mt-3 max-w-lg text-[0.95rem] leading-relaxed text-[var(--or-ivory)]/80">
             Laporkan <strong className="text-[var(--or-ivory)]">unsafe action</strong> dan <strong className="text-[var(--or-ivory)]">unsafe condition</strong> yang Anda temui. Setiap
             laporan menambah poin Anda dan house Anda; laporan yang divalidasi tim HSE mendapat poin tambahan.
@@ -41,7 +45,7 @@ export default async function UaucPage({ searchParams }: { searchParams: Promise
         {profile.house && (
           <div className="hidden shrink-0 text-center sm:block">
             {/* eslint-disable-next-line @next/next/no-img-element -- aset statis */}
-            <img src={profile.house.crest} alt={`Lambang house ${profile.house.name}`} width={120} height={140} className="h-36 w-auto drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)]" />
+            <img src={profile.house.crest} alt={`Lambang house ${profile.house.name}`} width={120} height={140} className="or-crest h-36 w-auto drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)]" />
           </div>
         )}
       </header>
