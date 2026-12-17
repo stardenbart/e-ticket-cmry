@@ -25,8 +25,9 @@ export const POST = route(async (req) => {
   const improvement = str(form.get("isImprovement"));
   const input = uaucInputSchema.parse({
     kind: str(form.get("kind")),
-    description: str(form.get("description")),
-    location: str(form.get("location")),
+    // string kosong (bukan undefined) agar pesan "minimal N karakter" yang tampil
+    description: String(form.get("description") ?? ""),
+    location: String(form.get("location") ?? ""),
     controlSuggestion: str(form.get("controlSuggestion")),
     isImprovement: improvement === undefined ? undefined : improvement === "true",
     phone: str(form.get("phone")),

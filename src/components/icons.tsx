@@ -98,3 +98,34 @@ export const IconPlay = (p: P) => (
     <path d="M7 4.5v15l12-7.5-12-7.5Z" fill="currentColor" />
   </Svg>
 );
+/** Orang berjalan (Unsafe Action) */
+export const IconPerson = (p: P) => (
+  <Svg {...p}>
+    <circle cx="13" cy="4.5" r="1.8" />
+    <path d="m9 21 2.5-6 2.5 2v4M8 11l3-3.5h3l2 3.5 2.5 1M11.5 15l1-7.5" />
+  </Svg>
+);
+/** Segitiga peringatan (Unsafe Condition) */
+export const IconHazard = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3.5 2.5 20h19L12 3.5Z" />
+    <path d="M12 10v4.5M12 17.2v.3" />
+  </Svg>
+);
+export const IconCamera = (p: P) => (
+  <Svg {...p}>
+    <path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4V8Z" />
+    <circle cx="12" cy="13.2" r="3.3" />
+  </Svg>
+);
+export const IconMapPin = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z" />
+    <circle cx="12" cy="10" r="2.3" />
+  </Svg>
+);
+export const IconExternal = (p: P) => (
+  <Svg {...p}>
+    <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />
+  </Svg>
+);

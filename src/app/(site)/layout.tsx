@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "@/components/site/site.css";
 import "@/components/site/theme.css";
+import "@/components/bk3n/theme-order.css";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { StarSky } from "@/components/site/ornaments";
@@ -9,6 +10,8 @@ import { HelpBubble, RevealOnScroll } from "@/components/site/site-chrome";
 import { PwaSetup } from "@/components/site/pwa";
 import { Backsound } from "@/components/site/backsound";
 import { LogoutNotice, ScrollReset } from "@/components/site/navigation-ux";
+import { UaucPopup } from "@/components/bk3n/uauc-popup";
+import { orderFontVars } from "@/components/bk3n/fonts";
 
 // Font di-host sendiri (next/font/local): build tidak bergantung pada akses ke Google Fonts.
 const jakarta = localFont({ src: "../../fonts/plus-jakarta-sans-400-800.woff2", weight: "400 800", variable: "--font-jakarta", display: "swap" });
@@ -40,7 +43,7 @@ export const viewport: Viewport = { themeColor: "#020A17" };
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`theme-mooniverse relative flex min-h-dvh flex-col overflow-x-clip ${jakarta.variable} ${orbitron.variable} ${rajdhani.variable} ${quicksand.variable} ${marker.variable}`}>
+    <div className={`theme-mooniverse relative flex min-h-dvh flex-col overflow-x-clip ${jakarta.variable} ${orbitron.variable} ${rajdhani.variable} ${quicksand.variable} ${marker.variable} ${orderFontVars}`}>
       <a href="#konten" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#9afcff] focus:px-4 focus:py-2 focus:text-[#020a17]">
         Lewati ke konten
       </a>
@@ -59,6 +62,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <Backsound />
       <ScrollReset />
       <LogoutNotice />
+      <UaucPopup />
     </div>
   );
 }
