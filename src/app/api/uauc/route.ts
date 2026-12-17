@@ -2,7 +2,7 @@ import { clientIp, json, route, ApiError } from "@/lib/http";
 import { requireUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { createUaucReport, isUaucOpen, reporterProfile, uaucInputSchema, uaucSettings } from "@/lib/bk3n/uauc";
-import { deleteUaucPhoto, processUaucPhoto, saveUaucPhoto } from "@/lib/bk3n/photos";
+import { assertUploadSize, deleteUaucPhoto, processUaucPhoto, saveUaucPhoto } from "@/lib/bk3n/photos";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,7 @@ export const POST = route(async (req) => {
   const u = await requireUser();
   if (!isUaucOpen(await uaucSettings())) throw new ApiError(403, "UAUC_CLOSED", "Pelaporan UAUC sedang tidak dibuka.");
   await rateLimit(`uauc:${u.id}`, 10, 3600, "Terlalu banyak laporan dalam satu jam. Coba lagi nanti.");
+  assertUploadSize(req.headers.get("content-length"));
   const form = await req.formData().catch(() => null);
   if (!form) throw new ApiError(400, "BAD_FORM", "Data form tidak valid.");
   const improvement = str(form.get("isImprovement"));

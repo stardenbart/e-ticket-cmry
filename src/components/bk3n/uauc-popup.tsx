@@ -7,7 +7,7 @@ import type { ReporterProfile } from "@/lib/bk3n/uauc";
 import { IconX } from "@/components/icons";
 import { UaucForm } from "./uauc-form";
 import { orderPortalFontVars } from "./fonts";
-import { markDismissed, readDismissed, shouldShowPopup } from "./popup-rules";
+import { closeAction, markDismissed, readDismissed, shouldShowPopup } from "./popup-rules";
 
 // Hasil cek terakhir per muat halaman: jangan memanggil API di setiap navigasi.
 // "anon" = belum login → cek lagi saat pindah halaman (mis. setelah login).
@@ -19,6 +19,7 @@ export function UaucPopup() {
   const [profile, setProfile] = useState<ReporterProfile | null>(null);
   const [stage, setStage] = useState<"hidden" | "letter" | "form">("hidden");
   const [submitted, setSubmitted] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);
 
@@ -53,12 +54,22 @@ export function UaucPopup() {
     restoreFocus.current?.focus?.();
   }, []);
 
+  // Laporan setengah jadi tidak hilang karena tap latar / Esc tak sengaja.
+  const requestClose = useCallback(
+    (via: "backdrop" | "esc" | "x") => {
+      if (stage === "hidden") return;
+      const a = closeAction(stage, dirty, via);
+      if (a === "close" || (a === "confirm" && window.confirm("Tutup form? Isian laporan yang belum dikirim akan hilang."))) close();
+    },
+    [stage, dirty, close],
+  );
+
   useEffect(() => {
     if (stage === "hidden") return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") requestClose("esc");
       if (e.key === "Tab" && sheetRef.current) {
         // Fokus tetap di dalam pop-up.
         const els = sheetRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([type=hidden]):not([readonly]), textarea, [tabindex]:not([tabindex='-1'])");
@@ -74,13 +85,13 @@ export function UaucPopup() {
       document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
-  }, [stage, close]);
+  }, [stage, requestClose]);
 
   if (stage === "hidden" || !profile) return null;
 
   return createPortal(
     <div className={`theme-order ${orderPortalFontVars} fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6`}>
-      <div aria-hidden className="or-backdrop-enter absolute inset-0 bg-[#060d19]/75 backdrop-blur-[2px]" onClick={close} />
+      <div aria-hidden className="or-backdrop-enter absolute inset-0 bg-[#060d19]/75 backdrop-blur-[2px]" onClick={() => requestClose("backdrop")} />
       <div
         ref={sheetRef}
         role="dialog"
@@ -90,7 +101,7 @@ export function UaucPopup() {
       >
         <button
           type="button"
-          onClick={close}
+          onClick={() => requestClose("x")}
           aria-label="Tutup"
           className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-full text-[var(--or-ivory)]/80 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[var(--or-yellow)]"
         >
@@ -129,7 +140,7 @@ export function UaucPopup() {
             </div>
             <div className="overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
               <div className="or-parchment p-5 sm:p-7">
-                <UaucForm profile={profile} onSubmitted={() => setSubmitted(true)} />
+                <UaucForm profile={profile} onSubmitted={() => setSubmitted(true)} onDirtyChange={setDirty} />
               </div>
               {submitted && (
                 <div className="mt-3 flex justify-center">

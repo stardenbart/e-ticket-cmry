@@ -8,6 +8,13 @@ import { ApiError } from "../http";
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const UPLOAD_ROOT = path.join(process.cwd(), "storage", "uploads");
 
+// Proxy Next memotong body > 10 MB sehingga formData() gagal tanpa pesan jelas: tolak lebih dulu.
+export const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
+export function assertUploadSize(contentLength: string | null) {
+  if (contentLength && Number(contentLength) > MAX_REQUEST_BYTES)
+    throw new ApiError(413, "TOO_LARGE", "Ukuran foto terlalu besar. Pakai foto maksimal 10 MB, atau ambil ulang dengan kamera ponsel.");
+}
+
 export async function processUaucPhoto(buf: Buffer): Promise<Buffer> {
   if (buf.length > MAX_PHOTO_BYTES) throw new ApiError(400, "TOO_LARGE", "Ukuran foto maksimal 10 MB.");
   let format: string | undefined;

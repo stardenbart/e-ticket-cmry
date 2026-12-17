@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { ReporterProfile } from "@/lib/bk3n/uauc";
+import { photoTooLarge } from "./upload-rules";
 import { IconAlert, IconCamera, IconCheck, IconExternal, IconHazard, IconMapPin, IconPerson, IconX } from "@/components/icons";
 
 type Phase = "before" | "after";
@@ -45,7 +46,7 @@ function Field({ title, sub, hint, htmlFor, error, children }: { title: string; 
 
 const textProps = { spellCheck: true, lang: "id", autoCapitalize: "sentences", autoCorrect: "on" } as const;
 
-export function UaucForm({ profile, onSubmitted }: { profile: ReporterProfile; onSubmitted?: () => void }) {
+export function UaucForm({ profile, onSubmitted, onDirtyChange }: { profile: ReporterProfile; onSubmitted?: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [kind, setKind] = useState<"UNSAFE_ACTION" | "UNSAFE_CONDITION" | "">("");
@@ -82,8 +83,19 @@ export function UaucForm({ profile, onSubmitted }: { profile: ReporterProfile; o
   }
 
   async function pick(phase: Phase, file: File | undefined) {
-    if (file) setPhoto(phase, await shrinkPhoto(file));
+    if (!file) return;
+    const blob = await shrinkPhoto(file);
+    if (photoTooLarge(blob)) {
+      setErrors((e) => ({ ...e, photos: "Foto terlalu besar atau formatnya tidak terbaca. Pakai JPG/PNG maksimal 9 MB, atau ambil ulang dengan kamera." }));
+      return;
+    }
+    setErrors(({ photos: _drop, ...rest }) => rest);
+    setPhoto(phase, blob);
   }
+
+  // Beri tahu pop-up bila sudah ada isian (agar tidak tertutup tanpa konfirmasi).
+  const dirty = !done && (!!kind || desc.trim() !== "" || !!photos.before || !!photos.after);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -107,6 +119,7 @@ export function UaucForm({ profile, onSubmitted }: { profile: ReporterProfile; o
         for (const f of err?.fields ?? []) fields[f.path] ??= f.message;
         if (err?.code === "PHONE_REQUIRED" || err?.code === "BAD_PHONE") fields.phone = err.message;
         if (err?.code === "BU_REQUIRED") fields.businessUnit = err.message;
+        if (["TOO_LARGE", "BAD_IMAGE", "BAD_FORMAT"].includes(err?.code)) fields.photos = err.message;
         setErrors(fields);
         if (!Object.keys(fields).length) setFormError(err?.message ?? "Gagal mengirim laporan. Periksa koneksi lalu coba lagi.");
         return;
@@ -316,6 +329,11 @@ export function UaucForm({ profile, onSubmitted }: { profile: ReporterProfile; o
           })}
         </div>
         <p className="or-hint">Foto Before dan After (jika ada), masing-masing 1 foto.</p>
+        {errors.photos && (
+          <p role="alert" className="flex items-center gap-1.5 text-sm font-semibold text-[var(--or-red)]">
+            <IconAlert size={15} /> {errors.photos}
+          </p>
+        )}
       </div>
 
       <fieldset className="space-y-1.5">

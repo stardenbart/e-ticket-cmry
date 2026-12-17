@@ -5,6 +5,7 @@ import { api, ClientApiError } from "@/lib/client-api";
 import { fmtDateTime, fmtNumber, utcToZonedLocal, zonedLocalToUtc } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
 import { Modal, useToast } from "./kit";
+import { changedFields } from "./uauc-patch";
 import { IconCamera, IconHazard, IconMapPin, IconPerson } from "@/components/icons";
 import type { UaucAdminRow } from "@/lib/bk3n/uauc-admin";
 
@@ -281,10 +282,7 @@ function DetailModal({ row, onClose, onSaved }: { row: Row; onClose: () => void;
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<Row>(`/api/admin/uauc/${row.id}`, {
-        method: "PATCH",
-        json: { status, validity, carouselShow: show, ...(from ? { carouselFrom: from } : {}), ...(until ? { carouselUntil: until } : {}) },
-      });
+      const r = await api<Row>(`/api/admin/uauc/${row.id}`, { method: "PATCH", json: changedFields(row, { status, validity, show, from, until }) });
       setFrom(r.carousel_from ?? "");
       setUntil(r.carousel_until ?? "");
       const bonus = validity !== row.validity ? (validity === "VALID" ? " Poin valid diberikan." : row.validity === "VALID" ? " Poin valid dicabut." : "") : "";

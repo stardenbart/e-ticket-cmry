@@ -26,3 +26,10 @@ export function markDismissed(now = Date.now()) {
     /* storage diblokir (mode privat): pop-up akan muncul lagi saat reload, tidak fatal */
   }
 }
+
+/** Tutup pop-up: tap latar di tahap form diabaikan; form yang sudah diisi minta konfirmasi dulu. */
+export function closeAction(stage: "letter" | "form", dirty: boolean, via: "backdrop" | "esc" | "x"): "close" | "ignore" | "confirm" {
+  if (stage === "letter") return "close";
+  if (via === "backdrop") return "ignore";
+  return dirty ? "confirm" : "close";
+}
