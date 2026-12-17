@@ -8,12 +8,18 @@ import { MvImg } from "./ornaments";
 export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
   const lg = size === "lg";
   return (
-    <Link href="/" className="group flex items-center gap-2.5" aria-label="CMD Employee Gathering 2026, beranda">
+    <Link href="/" className="group flex items-center gap-2.5">
       <MvImg name={lg ? "cowHead" : "cowHeadSm"} eager={!lg} className={`${lg ? "h-16" : "h-10 sm:h-11"} w-auto`} />
-      <span className="font-hud flex flex-col text-left leading-none">
+      <span className="site-logo-mv font-hud flex flex-col text-left leading-none">
         <span className={`${lg ? "text-lg" : "text-[13px] sm:text-[15px]"} font-bold uppercase tracking-[0.14em] text-white`}>CMD Employee</span>
         <span className={`${lg ? "text-sm" : "text-[11px] sm:text-xs"} site-logo-sub mt-1 font-bold uppercase tracking-[0.22em] text-[#9afcff]`}>Gathering 2026</span>
       </span>
+      {/* Judul BK3N (teks Grand Design); hanya tampil di halaman bertema Order (.or-page), lihat theme-order.css. */}
+      <span className="site-logo-bk3n hidden flex-col text-left leading-none">
+        <span className={`${lg ? "text-xl" : "text-[15px] sm:text-[17px]"} font-bold uppercase`}>Bulan K3 Nasional</span>
+        <span className={`${lg ? "text-sm" : "text-[11px] sm:text-[12px]"} mt-1 font-bold`}>2027 · The Magic of Safety</span>
+      </span>
+      <span className="sr-only">, beranda</span>
     </Link>
   );
 }
@@ -24,7 +30,7 @@ export function CimoryLogo({ size = "md", className = "" }: { size?: "md" | "lg"
   // keduanya class dasar dan urutan CSS-nya membuat "hidden" kalah.
   const display = /(^|\s)(hidden|block|flex|inline-flex)(\s|$)/.test(className) ? "" : "inline-flex";
   return (
-    <span className={`${display} items-center rounded-full bg-white/95 px-2.5 py-1 ${className}`}>
+    <span className={`site-cimory ${display} items-center rounded-full bg-white/95 px-2.5 py-1 ${className}`}>
       <MvImg name={size === "lg" ? "cimory" : "cimorySm"} alt="Cimory" eager={size !== "lg"} className={`${size === "lg" ? "h-12" : "h-7"} w-auto`} />
     </span>
   );

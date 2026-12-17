@@ -6,7 +6,7 @@ import { UaucForm } from "@/components/bk3n/uauc-form";
 import { IconCamera, IconHazard, IconMapPin, IconPerson } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Daily UAUC" };
+export const metadata: Metadata = { title: { absolute: "Daily UAUC · Bulan K3 Nasional 2027" } };
 export const viewport: Viewport = { themeColor: "#101D32" };
 
 const STATUS: Record<MyReport["status"], [string, string]> = {
