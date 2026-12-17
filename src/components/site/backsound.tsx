@@ -8,6 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 const SRC = "/media/backsound-128k.mp3";
+// Halaman bertema Bulan K3 Nasional (.or-page: beranda BK3N & /uauc) memakai lagu sendiri.
+const SRC_BK3N = "/media/bk3n-backsound-128k.mp3";
+const pickTrack = () => (document.querySelector(".or-page") ? SRC_BK3N : SRC);
 const OFF_KEY = "bgm-off";
 const VOLUME = 0.35;
 
@@ -26,6 +29,18 @@ export function Backsound() {
   const [playing, setPlaying] = useState(false);
   const [off, setOff] = useState(true); // diisi dari localStorage setelah mount
   const pathname = usePathname();
+
+  // Pilih lagu sesuai halaman; saat berganti tema, lagu baru langsung diputar bila musik sedang menyala.
+  useEffect(() => {
+    const a = ref.current;
+    if (!a) return;
+    const want = pickTrack();
+    if (a.dataset.track === want) return;
+    const wasPlaying = !a.paused;
+    a.dataset.track = want;
+    a.src = want;
+    if (wasPlaying) a.play().catch(() => {});
+  }, [pathname]);
 
   useEffect(() => {
     const a = ref.current;
@@ -92,7 +107,7 @@ export function Backsound() {
 
   return (
     <>
-      <audio ref={ref} src={SRC} loop preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+      <audio ref={ref} loop preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
       <button
         ref={btn}
         type="button"
