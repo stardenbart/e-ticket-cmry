@@ -61,7 +61,7 @@ Pop-up harian hanya mengingatkan dan memberi kesempatan; tetap bisa ditutup.
 
 ### House (grup departemen)
 
-Tabel `houses` (8 baris) + `dept_houses (dept → house)`, diisi migration; tampil & bisa dicek admin. Peta awal (usulan, dikonfirmasi HSE):
+Tabel `houses` (8 baris) + `dept_houses (dept → house)` sebagai peta **bawaan**, ditambah `employee_houses (ident → house)` sebagai **override per karyawan** yang diatur admin (keputusan user: admin bisa mengeluarkan atau memasukkan karyawan tertentu, mis. ke/dari Office). House karyawan = override bila ada, kalau tidak dari dept. Admin mengatur override di Data Karyawan (kolom House, dropdown) dan melihat daftar dept yang belum terpetakan. Peta bawaan awal (usulan, dikonfirmasi HSE):
 
 | House | Departemen (`employees.dept`) |
 |---|---|
@@ -80,7 +80,8 @@ Belum terpetakan (perlu keputusan HSE): `Blow Moulding` (9 OS), `Production` (2 
 
 House dengan karyawan sedikit tidak boleh kalah hanya karena jumlah orang.
 
-- **Skor house = total poin anggota CMD + OS ÷ jumlah karyawan CMD + OS house itu × 100** ("poin per 100 karyawan").
+- **Skor per bagian event = total poin anggota CMD + OS dari bagian itu ÷ jumlah karyawan CMD + OS house itu × 100** ("poin per 100 karyawan"). UAUC adalah bagian pertama.
+- **Skor total house = Σ (bobot bagian × skor per bagian)** (keputusan user: poin akan masuk dari bagian event lain, dan tiap bagian punya bobot). Bobot disimpan di tabel `point_segments (segment, label, weight)`; saat ini hanya `UAUC` dengan bobot 1. Setiap `source` di ledger milik satu `segment`.
 - Penyebut = semua karyawan CMD + OS di Data Karyawan yang dept-nya masuk house tersebut — **bukan** hanya yang punya akun atau yang melapor, supaya house tidak diuntungkan oleh karyawan yang pasif.
 - *Keputusan saya:* tabel `houses` punya kolom `headcount_override` (opsional). Kosong = hitung dari Data Karyawan; diisi HSE bila Data Karyawan tidak lengkap untuk 2027 (karyawan baru, di luar daftar Gathering). Departemen baru/berganti nama dari import atau sinkron SaTSet otomatis berstatus "belum terpetakan" dan ditandai di admin.
 - Karyawan VIP boleh melapor dan mendapat poin individu, tetapi **tidak** dihitung di pembilang maupun penyebut skor house (brief: bobot dari CMD + OS). *Keputusan saya — koreksi bila VIP juga harus menyumbang.*
@@ -118,7 +119,7 @@ Judul field bahasa Inggris, sub-judul Indonesia, petunjuk singkat di bawahnya.
 | Finding Description / Deskripsi Temuan | teks bebas | wajib, 20–1.000 karakter; `spellcheck`, `autocorrect` keyboard aktif |
 | Finding Location / Lokasi Temuan | teks bebas | wajib, 3–200 karakter; spellcheck aktif |
 | Suggested Control / Usulan Pengendalian ("Apakah ada pengendalian yang dapat dilakukan…?") | teks bebas | opsional, ≤ 1.000 |
-| Documentation / Dokumentasi | foto **Before** dan **After** | opsional; masing-masing ≤ 3 foto, ≤ 10 MB, JPG/PNG/HEIC→webp ≤ 1.600 px, EXIF/GPS dibuang |
+| Documentation / Dokumentasi | foto **Before** dan **After** | opsional; **1 foto Before + 1 foto After** (keputusan user), ≤ 10 MB, JPG/PNG/HEIC→webp ≤ 1.600 px, EXIF/GPS dibuang |
 | Is it an improvement? / Apakah pengendalian ini improvement? | Ya / Tidak | tampil hanya bila Suggested Control diisi atau ada foto After; Ya → tautan ke **sumbangsarancimory.web.id** (tab baru) |
 
 Pengingat keselamatan di atas tombol kirim: "Jangan memasuki area terlarang atau mendekati mesin berjalan demi foto. Fokus pada kondisi/perilaku, bukan nama orang."
@@ -144,7 +145,8 @@ Setelah kirim: layar terima kasih Burhan + "+5 poin untuk [house]" (atau "lapora
 
 - `houses (id, name, short_name, crest, color, sort_order)`, `dept_houses (dept PK, house_id)`.
 - `uauc_reports (id, user_id, ident, reporter_name, business_unit, dept, house_id, phone, kind, description, location, control_suggestion, is_improvement, status, validity, carousel_show, carousel_from, carousel_until, validated_by, validated_at, created_at, updated_at)`.
-- `uauc_photos (id, report_id, phase before|after, path, sort_order)`.
+- `uauc_photos (id, report_id, phase before|after, path)`, unik per `(report_id, phase)`.
+- `employee_houses (ident PK, house_id, set_by, set_at)`; `point_segments (segment PK, label, weight)`.
 - `points_ledger (id, user_id, ident, house_id, source, ref_id, points, created_at)`, unik per `(source, ref_id)`.
 - Foto di `storage/uploads/uauc/…`; dilayani `GET /api/uauc/photos/:id` (wajib login; peserta hanya foto laporannya sendiri, admin semua; foto carousel untuk semua yang login).
 
