@@ -20,7 +20,7 @@ export function SiteFooter() {
         </p>
         {/* Halaman bertema Bulan K3 (.or-page) memakai teks ini; lihat theme-order.css. */}
         <p className="site-bk3n-only mx-auto mt-5 hidden max-w-md text-balance text-sm">
-          Bulan K3 Nasional 2027 bersama The Order of Safety.
+          Bulan K3 Nasional 2027 · The Magic of Safety.
           <br />
           Laporkan unsafe action &amp; unsafe condition, kumpulkan poin untuk house Anda.
         </p>
@@ -36,7 +36,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-[#9afcff]/15 py-4 text-center text-xs text-[#b9c4f0]">
         <span className="site-mv-only">© 2026 CMD Employee Gathering · Mooniverse · PT Cisarua Mountain Dairy Tbk</span>
-        <span className="site-bk3n-only hidden">© 2027 Bulan K3 Nasional · The Order of Safety · PT Cisarua Mountain Dairy Tbk</span>
+        <span className="site-bk3n-only hidden">© 2027 Bulan K3 Nasional · The Magic of Safety · PT Cisarua Mountain Dairy Tbk</span>
       </div>
     </footer>
   );

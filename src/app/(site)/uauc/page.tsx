@@ -33,7 +33,7 @@ export default async function UaucPage({ searchParams }: { searchParams: Promise
       <header className="flex items-end justify-between gap-4 px-1">
         <div>
           <h1 className="or-display or-title text-[3.2rem] text-[var(--or-ivory)] sm:text-[4.2rem]">Daily UAUC</h1>
-          <p className="or-cinzel mt-1 text-sm font-bold text-[var(--or-gold)]">The Order of Safety · BK3N 2027</p>
+          <p className="or-cinzel mt-1 text-sm font-bold text-[var(--or-gold)]">The Magic of Safety · BK3N 2027</p>
           <div aria-hidden className="or-rule mt-4 max-w-xs">
             <i />
           </div>

@@ -99,11 +99,11 @@ export function UaucPopup() {
         <div className="relative px-6 pb-6 pt-7 text-center">
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(60%_100%_at_50%_0%,rgba(215,168,78,0.28),transparent)]" />
             {/* eslint-disable-next-line @next/next/no-img-element -- aset statis */}
-            <img src="/images/bk3n/burhan-letter.webp" alt="Burhan, burung hantu penjaga Order, membawa surat" width={180} height={232} className="or-owl-enter relative mx-auto h-48 w-auto drop-shadow-[0_12px_18px_rgba(0,0,0,0.5)]" />
+            <img src="/images/bk3n/burhan-letter.webp" alt="Burhan, burung hantu maskot Bulan K3, membawa surat" width={180} height={232} className="or-owl-enter relative mx-auto h-48 w-auto drop-shadow-[0_12px_18px_rgba(0,0,0,0.5)]" />
             <h2 id="uauc-popup-title" className="or-display mt-3 text-[2.6rem] text-[var(--or-ivory)]">
               Daily UAUC
             </h2>
-            <p className="or-cinzel mt-1 text-xs font-bold text-[var(--or-gold)]">The Order of Safety · BK3N 2027</p>
+            <p className="or-cinzel mt-1 text-xs font-bold text-[var(--or-gold)]">The Magic of Safety · BK3N 2027</p>
             <p className="mx-auto mt-3 max-w-xs text-[0.95rem] leading-relaxed text-[var(--or-ivory)]/85">
               Burhan membawa pengingat hari ini: sudahkah Anda melihat <em className="not-italic text-[var(--or-yellow)]">unsafe action</em> atau{" "}
               <em className="not-italic text-[var(--or-yellow)]">unsafe condition</em>? Laporkan, dapatkan poin untuk Anda dan house Anda.
