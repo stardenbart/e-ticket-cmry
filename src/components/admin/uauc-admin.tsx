@@ -72,6 +72,7 @@ export function UaucAdmin() {
     <div>
       {toastNode}
       <PageTitle title="UAUC (BK3N)" subtitle="Validasi laporan Daily UAUC: status tindak lanjut, validitas (poin tambahan), dan tayang di carousel beranda." />
+      <HomePanel onSaved={(m) => toast({ tone: "ok", text: m })} />
       <PeriodPanel onSaved={(m) => toast({ tone: "ok", text: m })} />
 
       <Card className="mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,1fr)]">
@@ -209,6 +210,68 @@ export function UaucAdmin() {
         />
       )}
     </div>
+  );
+}
+
+type HomeCfg = { theme: "MOONIVERSE" | "BK3N"; hDayAt: string | null };
+
+/** Tampilan beranda (Mooniverse / Bulan K3 Nasional) dan hari H untuk countdown beranda. */
+function HomePanel({ onSaved }: { onSaved: (msg: string) => void }) {
+  const [cfg, setCfg] = useState<HomeCfg | null>(null);
+  const [theme, setTheme] = useState<HomeCfg["theme"]>("MOONIVERSE");
+  const [hDay, setHDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const apply = (x: HomeCfg) => {
+    setCfg(x);
+    setTheme(x.theme);
+    setHDay(toLocal(x.hDayAt));
+  };
+  useEffect(() => {
+    api<HomeCfg>("/api/admin/bk3n-home").then(apply).catch((e) => setErr(e.message));
+  }, []);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    try {
+      apply(await api<HomeCfg>("/api/admin/bk3n-home", { method: "PUT", json: { theme, hDayAt: toIso(hDay) } }));
+      onSaved("Pengaturan beranda disimpan.");
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="mb-4 p-4">
+      <form onSubmit={save} className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto">
+          <p className="font-semibold">Beranda &amp; Hari H</p>
+          <p className="text-sm text-muted">
+            {cfg ? (cfg.theme === "BK3N" ? "Beranda menampilkan Bulan K3 Nasional 2027 dengan countdown hari H." : "Beranda menampilkan Mooniverse Employee Gathering.") : "Memuat…"}
+          </p>
+        </div>
+        <Field label="Tampilan beranda" htmlFor="home-theme">
+          <Select id="home-theme" value={theme} onChange={(x) => setTheme(x.target.value as HomeCfg["theme"])} className="w-56">
+            <option value="MOONIVERSE">Mooniverse</option>
+            <option value="BK3N">Bulan K3 Nasional 2027</option>
+          </Select>
+        </Field>
+        <Field label="Hari H (WIB)" htmlFor="home-hday">
+          <Input id="home-hday" type="datetime-local" value={hDay} onChange={(x) => setHDay(x.target.value)} className="w-56" />
+        </Field>
+        <Button type="submit" disabled={busy}>
+          Simpan beranda
+        </Button>
+      </form>
+      {cfg && !cfg.hDayAt && <p className="mt-2 text-sm text-muted">Hari H kosong: beranda menulis &ldquo;Tanggal segera diumumkan&rdquo;.</p>}
+      {err && (
+        <Alert tone="red" className="mt-3">
+          {err}
+        </Alert>
+      )}
+    </Card>
   );
 }
 

@@ -44,10 +44,10 @@ export function UserMenu({ user }: { user: U }) {
       <div className="flex items-center gap-2">
         {!user && (
           <>
-            <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="font-hud hidden h-10 items-center rounded-full border border-[#9afcff]/60 bg-white/[0.05] px-4 text-[15px] font-bold uppercase tracking-[0.08em] text-white transition hover:bg-[#9afcff]/15 hover:shadow-[0_0_14px_rgba(154,252,255,0.45)] sm:inline-flex">
+            <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="site-login font-hud hidden h-10 items-center rounded-full border border-[#9afcff]/60 bg-white/[0.05] px-4 text-[15px] font-bold uppercase tracking-[0.08em] text-white transition hover:bg-[#9afcff]/15 hover:shadow-[0_0_14px_rgba(154,252,255,0.45)] sm:inline-flex">
               Masuk
             </Link>
-            <Link href="/daftar" className="font-hud inline-flex h-10 items-center gap-1.5 rounded-full bg-[linear-gradient(100deg,#f714f7,#9b2cf5_50%,#05a5ef)] px-4 text-[15px] font-bold uppercase tracking-[0.08em] text-white shadow-[0_0_18px_rgba(247,20,247,0.55)] ring-1 ring-white/30 transition hover:brightness-110">
+            <Link href="/daftar" className="site-daftar font-hud inline-flex h-10 items-center gap-1.5 rounded-full bg-[linear-gradient(100deg,#f714f7,#9b2cf5_50%,#05a5ef)] px-4 text-[15px] font-bold uppercase tracking-[0.08em] text-white shadow-[0_0_18px_rgba(247,20,247,0.55)] ring-1 ring-white/30 transition hover:brightness-110">
               <span aria-hidden>✦</span> Daftar
             </Link>
           </>

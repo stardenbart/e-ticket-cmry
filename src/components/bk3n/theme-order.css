@@ -240,3 +240,45 @@
 /* Logo Cimory tanpa pil gelap; bayangan lembut agar tetap menonjol di latar navy. */
 .theme-mooniverse:has(.or-page) .site-cimory { background: transparent; padding: 0; }
 .theme-mooniverse:has(.or-page) .site-cimory img { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9)) drop-shadow(0 2px 6px rgb(0 0 0 / 0.55)) drop-shadow(0 0 12px rgb(244 232 211 / 0.25)); }
+
+/* ---------- Beranda Bulan K3 Nasional ---------- */
+.or-home-bg { animation: or-drift 40s ease-in-out infinite alternate; transform-origin: 58% 40%; }
+@keyframes or-drift { from { transform: scale(1.03); } to { transform: scale(1.1); } }
+/* Gradien navy-emas di atas lanskap: header terbaca di atas, teks tengah kontras, menyatu ke latar di bawah. */
+.or-home-veil {
+  background:
+    linear-gradient(180deg, rgb(8 17 31 / 0.82) 0%, rgb(8 17 31 / 0.2) 20%, transparent 42%, rgb(16 29 50 / 0.55) 74%, #101d32 100%),
+    radial-gradient(58% 52% at 50% 52%, rgb(16 29 50 / 0.78), rgb(16 29 50 / 0.35) 62%, transparent 88%),
+    radial-gradient(40% 30% at 50% 8%, rgb(215 168 78 / 0.18), transparent 70%);
+}
+.or-count {
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.8rem;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgb(23 42 71 / 0.88), rgb(16 29 50 / 0.94));
+  border: 1px solid rgb(215 168 78 / 0.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 26px -12px rgb(0 0 0 / 0.8), 0 0 18px -6px rgb(215 168 78 / 0.35);
+}
+.or-count > span {
+  font-family: var(--font-cinzel), serif;
+  font-weight: 700;
+  font-size: 2.1rem;
+  font-variant-numeric: tabular-nums lining-nums;
+  background: linear-gradient(180deg, #fbefd2 15%, #e2b862 60%, #b9873a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.or-count-sep { margin-top: 1.1rem; font-family: var(--font-cinzel), serif; font-size: 1.6rem; color: rgb(215 168 78 / 0.7); display: none; }
+@media (min-width: 640px) {
+  .or-count { width: 6rem; height: 6.6rem; border-radius: 18px; }
+  .or-count > span { font-size: 3rem; }
+  .or-count-sep { display: block; margin-top: 1.9rem; font-size: 2.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .or-home-bg { animation: none; } }
+.theme-mooniverse:has(.or-page) .site-login { border-color: rgb(215 168 78 / 0.6); background: rgb(16 29 50 / 0.6); color: #f4e8d3; box-shadow: none; }
+.theme-mooniverse:has(.or-page) .site-login:hover { background: rgb(215 168 78 / 0.15); }
+.theme-mooniverse:has(.or-page) .site-daftar { background: linear-gradient(180deg, #f9d061, #f7c541 55%, #e0a92a); color: #101d32; box-shadow: 0 8px 20px -8px rgb(247 197 65 / 0.6); --tw-ring-color: rgb(255 255 255 / 0.35); }
+.theme-mooniverse:has(.or-page) .backsound-btn { border-color: rgb(215 168 78 / 0.55); background: rgb(16 29 50 / 0.9); color: #d7a84e; box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.6); }

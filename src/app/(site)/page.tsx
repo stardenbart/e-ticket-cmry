@@ -9,6 +9,8 @@ import { About, Highlights, HowItWorks } from "@/components/site/landing";
 import { loadCategoryPanel } from "@/components/site/event-panel-data";
 import { FEATURED_SLUG } from "@/components/site/config";
 import { FrameTitle, StickerNote } from "@/components/site/ornaments";
+import { homeSettings } from "@/lib/bk3n/home";
+import { Bk3nHome } from "@/components/bk3n/home";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +32,10 @@ async function heroCountdown(e: EventRow) {
 }
 
 export default async function HomePage() {
+  // Admin bisa mengganti beranda ke Bulan K3 Nasional 2027; tampilan Mooniverse di bawah tetap utuh.
+  const home = await homeSettings();
+  if (home.theme === "BK3N") return <Bk3nHome hDay={home.hDayAt} />;
+
   const events = await listPublicEvents({});
   const featuredRow = (await getEventBySlug(FEATURED_SLUG)) ?? (events[0] ? await getEventBySlug(events[0].slug) : null);
   const featuredCard = featuredRow ? events.find((e) => e.id === featuredRow.id) : undefined;
