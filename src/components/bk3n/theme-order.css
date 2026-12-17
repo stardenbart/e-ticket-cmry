@@ -282,3 +282,9 @@
 .theme-mooniverse:has(.or-page) .site-login:hover { background: rgb(215 168 78 / 0.15); }
 .theme-mooniverse:has(.or-page) .site-daftar { background: linear-gradient(180deg, #f9d061, #f7c541 55%, #e0a92a); color: #101d32; box-shadow: 0 8px 20px -8px rgb(247 197 65 / 0.6); --tw-ring-color: rgb(255 255 255 / 0.35); }
 .theme-mooniverse:has(.or-page) .backsound-btn { border-color: rgb(215 168 78 / 0.55); background: rgb(16 29 50 / 0.9); color: #d7a84e; box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.6); }
+/* Ikon & teks footer khusus Bulan K3 pada halaman .or-page */
+.theme-mooniverse:has(.or-page) .site-logo-bk3n-icon { display: block; filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.5)); }
+.theme-mooniverse:has(.or-page) .site-mv-only { display: none; }
+.theme-mooniverse:has(.or-page) p.site-bk3n-only { display: block; color: rgb(244 232 211 / 0.82); }
+.theme-mooniverse:has(.or-page) a.site-bk3n-only,
+.theme-mooniverse:has(.or-page) span.site-bk3n-only { display: inline; }
