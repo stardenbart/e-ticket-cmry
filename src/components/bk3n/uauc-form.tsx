@@ -46,7 +46,7 @@ function Field({ title, sub, hint, htmlFor, error, children }: { title: string; 
 
 const textProps = { spellCheck: true, lang: "id", autoCapitalize: "sentences", autoCorrect: "on" } as const;
 
-export function UaucForm({ profile, onSubmitted, onDirtyChange }: { profile: ReporterProfile; onSubmitted?: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+export function UaucForm({ profile }: { profile: ReporterProfile }) {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const [kind, setKind] = useState<"UNSAFE_ACTION" | "UNSAFE_CONDITION" | "">("");
@@ -93,10 +93,6 @@ export function UaucForm({ profile, onSubmitted, onDirtyChange }: { profile: Rep
     setPhoto(phase, blob);
   }
 
-  // Beri tahu pop-up bila sudah ada isian (agar tidak tertutup tanpa konfirmasi).
-  const dirty = !done && (!!kind || desc.trim() !== "" || !!photos.before || !!photos.after);
-  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
-
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -126,7 +122,6 @@ export function UaucForm({ profile, onSubmitted, onDirtyChange }: { profile: Rep
       }
       setDone({ points: body.points, houseName: body.house?.name ?? null });
       router.refresh();
-      onSubmitted?.();
     } catch {
       setFormError("Gagal mengirim laporan. Periksa koneksi lalu coba lagi.");
     } finally {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertUploadSize } from "@/lib/bk3n/photos";
 import { photoTooLarge } from "@/components/bk3n/upload-rules";
-import { closeAction } from "@/components/bk3n/popup-rules";
 import { changedFields } from "@/components/admin/uauc-patch";
 
 describe("unggahan terlalu besar → pesan ukuran yang jelas", () => {
@@ -23,17 +22,5 @@ describe("edit admin hanya mengirim field yang berubah", () => {
   });
   it("tanggal carousel dikirim bila diisi/berubah", () => {
     expect(changedFields(row, { status: "OPEN", validity: "VALID", show: true, from: "2027-01-04", until: "" })).toEqual({ validity: "VALID", carouselShow: true, carouselFrom: "2027-01-04" });
-  });
-});
-
-describe("pop-up form tidak hilang karena sentuhan tak sengaja", () => {
-  it("tap latar di tahap form diabaikan", () => expect(closeAction("form", true, "backdrop")).toBe("ignore"));
-  it("Esc/× saat form sudah diisi minta konfirmasi", () => {
-    expect(closeAction("form", true, "esc")).toBe("confirm");
-    expect(closeAction("form", true, "x")).toBe("confirm");
-  });
-  it("form kosong atau tahap surat langsung tutup", () => {
-    expect(closeAction("form", false, "x")).toBe("close");
-    expect(closeAction("letter", false, "backdrop")).toBe("close");
   });
 });
