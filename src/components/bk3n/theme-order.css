@@ -156,7 +156,7 @@
 
 /* Header */
 .theme-mooniverse:has(.or-page) .site-header { border-bottom-color: transparent; }
-.mv-scrolled .theme-mooniverse:has(.or-page) .site-header {
+.mv-scrolled-any .theme-mooniverse:has(.or-page) .site-header {
   background: rgb(16 29 50 / 0.94);
   border-bottom-color: rgb(215 168 78 / 0.35);
   backdrop-filter: blur(6px);
@@ -288,3 +288,35 @@
 .theme-mooniverse:has(.or-page) p.site-bk3n-only { display: block; color: rgb(244 232 211 / 0.82); }
 .theme-mooniverse:has(.or-page) a.site-bk3n-only,
 .theme-mooniverse:has(.or-page) span.site-bk3n-only { display: inline; }
+
+/* Cahaya kerlip yang terbang di beranda BK3N. Lapis luar: melayang naik berkelok + muncul/hilang
+   (agar tidak terlihat melompat saat animasi berulang). Lapis dalam: berkedip. Hanya transform & opacity. */
+.or-fly {
+  position: absolute;
+  opacity: 0;
+  animation: or-fly-path linear infinite;
+  will-change: transform, opacity;
+}
+.or-fly > i {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff6d8 0%, #f7c541 45%, rgb(247 197 65 / 0) 72%);
+  box-shadow: 0 0 10px 3px rgb(247 197 65 / 0.55), 0 0 22px 6px rgb(215 168 78 / 0.25);
+  animation: or-fly-blink ease-in-out infinite;
+}
+@keyframes or-fly-path {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: 1; }
+  25% { transform: translate(28px, -60px); }
+  50% { transform: translate(-22px, -130px); }
+  75% { transform: translate(34px, -200px); }
+  90% { opacity: 1; }
+  100% { transform: translate(-10px, -270px); opacity: 0; }
+}
+@keyframes or-fly-blink {
+  0%, 100% { opacity: 0.25; }
+  45% { opacity: 1; }
+}
+@media (max-width: 639px) { .or-fly:nth-child(n + 13) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .or-fly, .or-fly > i { animation: none; opacity: 0.6; } }

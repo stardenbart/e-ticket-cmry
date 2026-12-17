@@ -44,12 +44,16 @@ export function PillNav() {
 export function ScrollFlag() {
   useEffect(() => {
     const el = document.documentElement;
-    const on = () => el.classList.toggle("mv-scrolled", window.scrollY > 120);
+    const on = () => {
+      el.classList.toggle("mv-scrolled", window.scrollY > 120);
+      // Tema Order (BK3N): latar header muncul begitu halaman mulai di-scroll.
+      el.classList.toggle("mv-scrolled-any", window.scrollY > 4);
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => {
       window.removeEventListener("scroll", on);
-      el.classList.remove("mv-scrolled");
+      el.classList.remove("mv-scrolled", "mv-scrolled-any");
     };
   }, []);
   return null;

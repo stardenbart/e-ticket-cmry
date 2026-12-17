@@ -17,9 +17,15 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
         <span className={`${lg ? "text-sm" : "text-[11px] sm:text-xs"} site-logo-sub mt-1 font-bold uppercase tracking-[0.22em] text-[#9afcff]`}>Gathering 2026</span>
       </span>
       {/* Judul BK3N (teks Grand Design); hanya tampil di halaman bertema Order (.or-page), lihat theme-order.css. */}
-      <span className="site-logo-bk3n hidden flex-col text-left leading-none">
-        <span className={`${lg ? "text-xl" : "text-[15px] sm:text-[17px]"} font-bold uppercase`}>Bulan K3 Nasional</span>
-        <span className={`${lg ? "text-sm" : "text-[11px] sm:text-[12px]"} mt-1 font-bold`}>2027 · The Magic of Safety</span>
+      <span className="site-logo-bk3n hidden flex-col whitespace-nowrap text-left leading-none">
+        <span className={`${lg ? "text-xl" : "text-[14px] sm:text-[17px]"} font-bold uppercase`}>
+          Bulan K3<span className={lg ? "" : "hidden sm:inline"}> Nasional</span>
+        </span>
+        {/* Layar sempit: "Bulan K3 / Nasional 2027" (seperti logo Grand Design) agar tidak menabrak tombol header. */}
+        <span className={`${lg ? "text-sm" : "text-[11px] sm:text-[12px]"} mt-1 font-bold`}>
+          {!lg && <span className="sm:hidden">NASIONAL 2027</span>}
+          <span className={lg ? "" : "hidden sm:inline"}>2027 · The Magic of Safety</span>
+        </span>
       </span>
       <span className="sr-only">, beranda</span>
     </Link>
