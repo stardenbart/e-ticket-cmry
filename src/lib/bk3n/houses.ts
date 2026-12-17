@@ -82,3 +82,17 @@ export async function unmappedDepts(): Promise<{ dept: string; employees: number
       AND NOT EXISTS (SELECT 1 FROM employee_houses eh WHERE eh.ident = e.ident)
     GROUP BY e.dept ORDER BY e.dept`;
 }
+
+export type HouseAdminRow = House & { headcountOverride: number | null; computedHeadcount: number };
+
+/** Panel admin: 8 house + jumlah karyawan CMD+OS terhitung + override HSE. */
+export async function housesWithHeadcount(): Promise<HouseAdminRow[]> {
+  const rows = await sql<(HouseRow & { headcount_override: number | null; computed: number })[]>`
+    SELECT h.id, h.name, h.short_name, h.crest, h.color, h.headcount_override,
+      (SELECT count(*)::int FROM employees e
+         LEFT JOIN employee_houses eh ON eh.ident = e.ident
+         LEFT JOIN dept_houses dh ON dh.dept = e.dept
+       WHERE COALESCE(eh.house_id, dh.house_id) = h.id AND e.category IN ('CMD','OS')) AS computed
+    FROM houses h ORDER BY h.sort_order`;
+  return rows.map((r) => ({ ...toHouse(r), headcountOverride: r.headcount_override, computedHeadcount: r.computed }));
+}

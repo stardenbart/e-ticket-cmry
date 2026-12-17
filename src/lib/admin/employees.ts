@@ -34,6 +34,10 @@ export type EmployeeRow = {
   ticket_category: string | null;
   shirt_size: string | null;
   ticket_issued_at: Date | null;
+  /** house BK3N efektif (override admin, kalau tidak dari departemen) */
+  house_id: string | null;
+  /** true bila house di-set manual per karyawan */
+  house_override: boolean;
   checked_in_at: Date | null;
   status: EmployeeAccountStatus;
 };
@@ -75,7 +79,9 @@ export async function queryEmployees(f: EmployeeFilter) {
            u.id AS user_id, u.email AS user_email, u.phone AS user_phone, u.created_at AS user_registered_at, (u.google_sub IS NOT NULL) AS user_google,
            t.id AS ticket_id, t.status AS ticket_status, t.category_name AS ticket_category, t.shirt_size,
            t.issued_at AS ticket_issued_at, t.checked_in_at,
-           ${statusExpr()} AS status
+           ${statusExpr()} AS status,
+           COALESCE((SELECT house_id FROM employee_houses WHERE ident = e.ident), (SELECT house_id FROM dept_houses WHERE dept = e.dept)) AS house_id,
+           EXISTS (SELECT 1 FROM employee_houses WHERE ident = e.ident) AS house_override
     ${baseFrom(f.eventId)}
     ${filterSql(f)}
     ORDER BY e.category, e.dept, e.name

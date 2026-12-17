@@ -27,7 +27,10 @@ type Row = {
   ticket_issued_at: string | null;
   checked_in_at: string | null;
   status: Status;
+  house_id: string | null;
+  house_override: boolean;
 };
+type HouseOpt = { id: string; name: string; shortName: string; crest: string; headcountOverride: number | null; computedHeadcount: number };
 type Status = "BELUM_DAFTAR" | "BELUM_KLAIM" | "BELUM_CHECKIN" | "SUDAH_CHECKIN";
 type Stats = {
   total: number;
@@ -54,6 +57,8 @@ type ListRes = {
   eventId: string | null;
   drawCategories: DrawCat[];
   draws: { map: Record<string, string[]>; winners: Record<string, string> };
+  houses: HouseOpt[];
+  unmapped: { dept: string; employees: number }[];
 };
 type Preview = {
   token: string;
@@ -219,6 +224,13 @@ export function Employees() {
 
       {err && <Alert tone="red" className="mb-4">{err}</Alert>}
 
+      {data && data.unmapped.length > 0 && (
+        <Alert tone="amber" className="mb-4" title="Departemen belum punya house BK3N">
+          {data.unmapped.map((d) => `${d.dept || "(tanpa dept)"} (${fmtNumber(d.employees)})`).join(" · ")}. Atur house per karyawan di kolom House, atau minta pemetaan departemen ke tim.
+        </Alert>
+      )}
+      {data && data.houses.length > 0 && <HousePanel houses={data.houses} onSaved={(msg, ok = true) => { toast({ tone: ok ? "ok" : "err", text: msg }); if (ok) load(); }} />}
+
       <Card className="overflow-x-auto">
         <table className="w-full min-w-[1120px]">
           <thead>
@@ -232,6 +244,7 @@ export function Employees() {
               <Th>Tiket</Th>
               <Th>Baju</Th>
               <Th>Undian</Th>
+              <Th>House</Th>
               <Th>Kirim Akun/Tiket</Th>
               <Th />
             </tr>
@@ -288,6 +301,9 @@ export function Employees() {
                 <Td className="font-semibold">{r.shirt_size ?? "—"}</Td>
                 <Td className="min-w-40">
                   <DrawCell row={r} data={data} onEdit={() => setDrawEdit(r)} />
+                </Td>
+                <Td className="min-w-48">
+                  <HouseCell row={r} houses={data.houses} onSaved={(msg, ok = true) => { toast({ tone: ok ? "ok" : "err", text: msg }); if (ok) load(); }} />
                 </Td>
                 <Td className="min-w-48">
                   <AccountEmailCell row={r} onSent={(msg) => { toast({ tone: "ok", text: msg }); load(); }} />
@@ -732,7 +748,7 @@ function AccountEmailCell({ row, onSent }: { row: Row; onSent: (msg: string) => 
   );
 }
 
-function EditModal({ row, onClose, onSaved }: { row: Row | null; onClose: () => void; onSaved: (msg: string) => void }) {
+function EditModal({ row, onClose, onSaved }: { row: Row | null; onClose: () => void; onSaved: (msg: string, ok?: boolean) => void }) {
   const [f, setF] = useState({ nik: row?.nik ?? "", nik_ktp: row?.nik_ktp ?? "", name: row?.name ?? "", dept: row?.dept ?? "", category: row?.category ?? "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -908,5 +924,101 @@ function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: (msg: s
         )}
       </div>
     </Modal>
+  );
+}
+
+/** House BK3N karyawan: ikut departemen, atau dipindah manual (mis. masuk/keluar Office). */
+function HouseCell({ row, houses, onSaved }: { row: Row; houses: HouseOpt[]; onSaved: (msg: string, ok?: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  const house = houses.find((h) => h.id === row.house_id);
+  async function change(value: string) {
+    setBusy(true);
+    try {
+      await api(`/api/admin/employees/${encodeURIComponent(row.ident)}/house`, { method: "PUT", json: { houseId: value || null } });
+      onSaved(value ? `${row.name} dipindah ke house ${houses.find((h) => h.id === value)?.name}.` : `${row.name} kembali ikut departemen.`);
+    } catch (e) {
+      onSaved(e instanceof ClientApiError ? e.message : "Gagal menyimpan house.", false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex items-center gap-2">
+      {house ? (
+        // eslint-disable-next-line @next/next/no-img-element -- aset statis kecil
+        <img src={house.crest} alt="" width={24} height={28} className="h-7 w-6 object-contain" />
+      ) : (
+        <span className="h-7 w-6 rounded bg-amber-100" title="Belum punya house" />
+      )}
+      <Select
+        aria-label={`House ${row.name}`}
+        value={row.house_override ? (row.house_id ?? "") : ""}
+        disabled={busy}
+        onChange={(e) => change(e.target.value)}
+        className="!py-1.5 text-sm"
+      >
+        <option value="">Ikut departemen{!row.house_override && house ? ` (${house.shortName})` : !row.house_override ? " (belum ada)" : ""}</option>
+        {houses.map((h) => (
+          <option key={h.id} value={h.id}>
+            {h.name}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
+
+/** Jumlah karyawan pembagi skor house (CMD+OS); HSE bisa mengoreksi bila Data Karyawan belum lengkap. */
+function HousePanel({ houses, onSaved }: { houses: HouseOpt[]; onSaved: (msg: string, ok?: boolean) => void }) {
+  return (
+    <details className="mb-4 rounded-xl border border-line bg-white">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">House BK3N · jumlah karyawan untuk pembobotan skor</summary>
+      <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-4">
+        {houses.map((h) => (
+          <HouseHeadcount key={h.id} house={h} onSaved={onSaved} />
+        ))}
+      </div>
+      <p className="px-4 pb-3 text-xs text-muted">Kosongkan angka untuk memakai hitungan otomatis dari Data Karyawan (CMD + OS, termasuk pindahan manual).</p>
+    </details>
+  );
+}
+
+function HouseHeadcount({ house, onSaved }: { house: HouseOpt; onSaved: (msg: string, ok?: boolean) => void }) {
+  const [value, setValue] = useState(house.headcountOverride?.toString() ?? "");
+  const [busy, setBusy] = useState(false);
+  const dirty = value !== (house.headcountOverride?.toString() ?? "");
+  async function save() {
+    const n = value.trim() === "" ? null : Number(value);
+    if (n !== null && (!Number.isInteger(n) || n <= 0)) return onSaved("Jumlah karyawan harus bilangan bulat positif.", false);
+    setBusy(true);
+    try {
+      await api(`/api/admin/bk3n-houses/${house.id}`, { method: "PUT", json: { headcountOverride: n } });
+      onSaved(`Jumlah karyawan house ${house.name} disimpan.`);
+    } catch (e) {
+      onSaved(e instanceof ClientApiError ? e.message : "Gagal menyimpan.", false);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-line p-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- aset statis kecil */}
+      <img src={house.crest} alt="" width={32} height={38} className="h-10 w-8 object-contain" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{house.name}</p>
+        <p className="text-xs text-muted">Terhitung {fmtNumber(house.computedHeadcount)} orang</p>
+      </div>
+      <Input
+        aria-label={`Override jumlah karyawan ${house.name}`}
+        inputMode="numeric"
+        placeholder="Auto"
+        value={value}
+        onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+        className="!w-20 !py-1.5 text-sm"
+      />
+      <Button variant="secondary" className="!px-2.5 !py-1.5 text-xs" disabled={!dirty || busy} onClick={save}>
+        Simpan
+      </Button>
+    </div>
   );
 }

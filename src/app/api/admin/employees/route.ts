@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { syncAutoTicketsForEmployee } from "@/lib/admin/manual-ticket";
 import { drawMapFor, listDrawCategories } from "@/lib/admin/lucky-draw";
+import { housesWithHeadcount, unmappedDepts } from "@/lib/bk3n/houses";
 import { assertIdentityFree, identOf, employeeEvents, employeeStats, normalizeEmployee, queryEmployees, saveEmployee } from "@/lib/admin/employees";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,8 @@ export const GET = route(async (req) => {
   const [drawCategories, draws] = eventId
     ? await Promise.all([listDrawCategories(eventId), drawMapFor(eventId, rows.map((r) => r.ident))])
     : [[], { map: {}, winners: {} }];
-  return json({ rows, total, page, pageSize: PAGE, stats, events, eventId, drawCategories, draws });
+  const [houses, unmapped] = await Promise.all([housesWithHeadcount(), unmappedDepts()]);
+  return json({ rows, total, page, pageSize: PAGE, stats, events, eventId, drawCategories, draws, houses, unmapped });
 });
 
 const schema = z.object({ nik: z.string(), nik_ktp: z.string().default(""), name: z.string(), dept: z.string().default(""), category: z.string().default("") });
