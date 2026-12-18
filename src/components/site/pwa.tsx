@@ -4,6 +4,7 @@
 // Browser memicu `beforeinstallprompt` bila situs memenuhi syarat; event itu disimpan agar
 // tombol di banner maupun di menu bisa membuka dialog pemasangan.
 import { useEffect, useSyncExternalStore } from "react";
+import { useK3StageMounted } from "@/components/k3/stage-presence";
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -43,6 +44,8 @@ export function useCanInstall() {
 /** Dipasang sekali di layout situs. */
 export function PwaSetup() {
   const available = useCanInstall();
+  // Bulan K3: tanpa banner pasang di atas stage satu layar maupun gerbang rilisnya.
+  const stage = useK3StageMounted();
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw-site.js", { scope: "/" }).catch(() => {});
@@ -63,7 +66,7 @@ export function PwaSetup() {
     };
   }, []);
 
-  if (!available || recentlyDismissed()) return null;
+  if (stage || !available || recentlyDismissed()) return null;
 
   function dismiss() {
     try {

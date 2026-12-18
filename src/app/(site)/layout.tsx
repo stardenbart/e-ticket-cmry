@@ -10,6 +10,7 @@ import { HelpBubble, RevealOnScroll } from "@/components/site/site-chrome";
 import { PwaSetup } from "@/components/site/pwa";
 import { Backsound } from "@/components/site/backsound";
 import { LogoutNotice, ScrollReset } from "@/components/site/navigation-ux";
+import { TeaserChrome } from "@/components/site/teaser-chrome";
 import { UaucPopup } from "@/components/bk3n/uauc-popup";
 import { orderFontVars } from "@/components/bk3n/fonts";
 
@@ -42,27 +43,36 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#020A17" };
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
+  // Tanpa akses DB di sini: /offline, /privasi, /syarat diprerender saat build (tanpa DB).
+  // Pengalihan halaman terkunci ada di proxy.ts; chrome menyingkir sendiri selama stage K3
+  // terpasang (TeaserChrome + aturan CSS :has(.k3-stage) untuk paint pertama).
   return (
     <div className={`theme-mooniverse relative flex min-h-dvh flex-col overflow-x-clip ${jakarta.variable} ${orbitron.variable} ${rajdhani.variable} ${quicksand.variable} ${marker.variable} ${orderFontVars}`}>
       <a href="#konten" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#9afcff] focus:px-4 focus:py-2 focus:text-[#020a17]">
         Lewati ke konten
       </a>
       {/* Latar gradien + bintang statis di belakang seluruh halaman (tanpa animasi) */}
-      <div aria-hidden className="mv-backdrop pointer-events-none fixed inset-0">
-        <StarSky />
-      </div>
-      <SiteHeader />
+      <TeaserChrome>
+        <div aria-hidden className="mv-backdrop pointer-events-none fixed inset-0">
+          <StarSky />
+        </div>
+        <SiteHeader />
+      </TeaserChrome>
       <main id="konten" className="relative z-10 flex-1">
         {children}
       </main>
-      <SiteFooter />
-      <HelpBubble />
-      <RevealOnScroll />
-      <PwaSetup />
+      <TeaserChrome>
+        <SiteFooter />
+        <HelpBubble />
+        <RevealOnScroll />
+        <UaucPopup />
+      </TeaserChrome>
+      {/* Tetap terpasang selama stage K3: lagu Mooniverse sebelum retakan, lagu K3 sesudahnya. */}
       <Backsound />
+      {/* Tetap terpasang (service worker + tangkap beforeinstallprompt); banner-nya sendiri menyingkir saat stage K3. */}
+      <PwaSetup />
       <ScrollReset />
       <LogoutNotice />
-      <UaucPopup />
     </div>
   );
 }

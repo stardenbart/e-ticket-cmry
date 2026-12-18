@@ -8,9 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 const SRC = "/media/backsound-128k.mp3";
-// Halaman bertema Bulan K3 Nasional (.or-page: beranda BK3N & /uauc) memakai lagu sendiri.
+// Halaman bertema Bulan K3 Nasional (.or-page: beranda BK3N & /uauc) memakai lagu sendiri,
+// begitu juga stage teaser K3 setelah retakan terbuka (.k3-stage[data-rift]); sebelum itu lagu Mooniverse.
 const SRC_BK3N = "/media/bk3n-backsound-128k.mp3";
-const pickTrack = () => (document.querySelector(".or-page") ? SRC_BK3N : SRC);
+const pickTrack = () => (document.querySelector(".or-page, .k3-stage[data-rift]") ? SRC_BK3N : SRC);
 const OFF_KEY = "bgm-off";
 const VOLUME = 0.35;
 
@@ -31,15 +32,21 @@ export function Backsound() {
   const pathname = usePathname();
 
   // Pilih lagu sesuai halaman; saat berganti tema, lagu baru langsung diputar bila musik sedang menyala.
+  // Stage K3 mengirim "k3:track" saat retakan terbuka, agar lagu ikut berganti tanpa pindah halaman.
   useEffect(() => {
     const a = ref.current;
     if (!a) return;
-    const want = pickTrack();
-    if (a.dataset.track === want) return;
-    const wasPlaying = !a.paused;
-    a.dataset.track = want;
-    a.src = want;
-    if (wasPlaying) a.play().catch(() => {});
+    const sync = () => {
+      const want = pickTrack();
+      if (a.dataset.track === want) return;
+      const wasPlaying = !a.paused;
+      a.dataset.track = want;
+      a.src = want;
+      if (wasPlaying) a.play().catch(() => {});
+    };
+    sync();
+    window.addEventListener("k3:track", sync);
+    return () => window.removeEventListener("k3:track", sync);
   }, [pathname]);
 
   useEffect(() => {

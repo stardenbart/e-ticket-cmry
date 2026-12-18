@@ -19,15 +19,12 @@ export function GuideContent({ catalog }: { catalog: Catalog }) {
   return (
     <div className="text-sm leading-relaxed text-[#e6ecff]">
       <p>
-        Main games → kumpulkan <b>poin</b> → poin jadi <b>
+        Kumpulkan <b>
         <MooCoin /> Moo-coins
       </b> → rawat sapimu sampai jadi sapi paling bahagia, paling berat, dan penghasil susu terbaik se-Mooniverse!
       </p>
       <H>Sumber Moo-coins</H>
       <ul className="mt-1 list-disc space-y-1 pl-5">
-        <li>TTS (sekali): modal awal 150 + 3 × skor, bonus kalau sempurna & cepat.</li>
-        <li>Moordle (harian): tertebak di percobaan ke-1 = 120 koin … ke-6 = 30 koin, plus bonus cepat.</li>
-        <li>Flappy, Dino, Ular, Balap: setiap poin ditukar koin dengan kurs per game (Flappy paling tinggi, Balap paling rendah). Tidak ada batas harian — main sebanyak apa pun, semua poin jadi koin.</li>
         <li>Perah susu tiap malam (tekan Perah Susu, ketuk ember 5×) — susu dijual otomatis jadi koin.</li>
       </ul>
       <H>Jadwal harian (WIB)</H>

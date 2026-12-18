@@ -45,3 +45,12 @@ export function utcToZonedLocal(d: Date | string, tz: string): string {
   const shifted = new Date(toDate(d).getTime() + (TZ_OFFSET_H[tz] ?? 7) * 3600_000);
   return shifted.toISOString().slice(0, 16);
 }
+
+/** Durasi hitung mundur: `m:ss`, atau `h:mm:ss` bila lebih dari satu jam. */
+export function fmtDuration(ms: number) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(sec).padStart(2, "0")}`;
+}

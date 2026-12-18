@@ -143,7 +143,7 @@ async function main() {
     const ktp = `320101010190${String(i + 1).padStart(4, "0")}`;
     await sql`
       INSERT INTO employees (nik, nik_ktp, name, name_key, dept, category) VALUES (${nik}, ${ktp}, ${name}, ${nameKey(name)}, ${dept}, ${category})
-      ON CONFLICT (nik) DO UPDATE SET nik_ktp = COALESCE(employees.nik_ktp, EXCLUDED.nik_ktp)`;
+      ON CONFLICT (nik) WHERE nik IS NOT NULL DO UPDATE SET nik_ktp = COALESCE(employees.nik_ktp, EXCLUDED.nik_ktp)`;
   }
   await upsertUser("budi@example.com", "BUDI SANTOSO", "ATTENDEE", PW.attendee, "04.00001");
   await upsertUser("sari@example.com", "SARI WULANDARI", "ATTENDEE", PW.attendee, "A1.23.0001");
@@ -205,7 +205,7 @@ async function main() {
       const [cat] = await sql<{ id: string }[]>`SELECT id FROM ticket_categories WHERE event_id = ${ev.id} AND name = ${full.name}`;
       for (let k = 0; k < full.claimed!; k++) {
         const nik = `04.9${String(k + 1).padStart(4, "0")}`;
-        await sql`INSERT INTO employees (nik, name, name_key, dept, category) VALUES (${nik}, ${`PESERTA DUMMY ${k + 1}`}, ${`PESERTA DUMMY ${k + 1}`}, 'Demo', 'CMD') ON CONFLICT (nik) DO NOTHING`;
+        await sql`INSERT INTO employees (nik, name, name_key, dept, category) VALUES (${nik}, ${`PESERTA DUMMY ${k + 1}`}, ${`PESERTA DUMMY ${k + 1}`}, 'Demo', 'CMD') ON CONFLICT (nik) WHERE nik IS NOT NULL DO NOTHING`;
         const uid = await upsertUser(`dummy${k + 1}@example.com`, `PESERTA DUMMY ${k + 1}`, "ATTENDEE", randomToken(18), nik);
         await sql.begin(async (tx) => {
           await tx`UPDATE ticket_categories SET claimed = claimed + 1 WHERE id = ${cat.id}`;

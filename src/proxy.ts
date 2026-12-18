@@ -1,12 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isTeaserLockedPath, k3SettingsCached, teaserPhase, teaserRedirects } from "@/lib/k3/teaser";
 
 // Pemeriksaan optimistis saja: teruskan pathname ke server component (untuk redirect ?next=)
 // dan arahkan cepat ke login bila cookie sesi tidak ada. Otorisasi sebenarnya dicek di server per endpoint.
-export function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set("x-pathname", req.nextUrl.pathname + req.nextUrl.search);
   const hasSession = req.cookies.has("sid");
   const p = req.nextUrl.pathname;
+  // Bulan K3: selama countdown, halaman situs lain dialihkan ke "/". Dicek di sini (bukan di layout)
+  // karena layout tidak dirender ulang pada navigasi sisi-klien antar halaman.
+  if (isTeaserLockedPath(p) && teaserRedirects(teaserPhase(await k3SettingsCached(), Date.now()), p)) {
+    return NextResponse.redirect(new URL("/", req.url));
+  }
   if (!hasSession) {
     if (p.startsWith("/admin") && !p.startsWith("/admin/login")) return NextResponse.redirect(new URL(`/admin/login?next=${encodeURIComponent(p)}`, req.url));
     if (p.startsWith("/tiket-saya") || p.startsWith("/profil") || p.startsWith("/antrean") || p.startsWith("/konfirmasi")) {

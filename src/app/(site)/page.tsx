@@ -1,4 +1,5 @@
 import { sql } from "@/lib/db";
+import { k3Settings, teaserPhase } from "@/lib/k3/teaser";
 import { currentUser } from "@/lib/auth";
 import { checkinRankForUser } from "@/lib/checkin-rank";
 import { getEventBySlug, listPublicEvents, type EventRow } from "@/lib/events";
@@ -9,6 +10,7 @@ import { About, Highlights, HowItWorks } from "@/components/site/landing";
 import { loadCategoryPanel } from "@/components/site/event-panel-data";
 import { FEATURED_SLUG } from "@/components/site/config";
 import { FrameTitle, StickerNote } from "@/components/site/ornaments";
+import { K3Stage } from "@/components/k3/k3-stage";
 import { homeSettings } from "@/lib/bk3n/home";
 import { Bk3nHome } from "@/components/bk3n/home";
 
@@ -32,6 +34,14 @@ async function heroCountdown(e: EventRow) {
 }
 
 export default async function HomePage() {
+  // Bulan K3: selama teaser, "/" hanya menampilkan stage retakan (countdown → gerbang rilis).
+  const k3 = await k3Settings();
+  const phase = teaserPhase(k3, Date.now());
+  if (phase !== "off") {
+    const releaseAt = k3.releaseAt?.toISOString() ?? null;
+    const loggedIn = !!(await currentUser());
+    return <K3Stage phase={phase} releaseAt={releaseAt} loggedIn={loggedIn} />;
+  }
   // Admin bisa mengganti beranda ke Bulan K3 Nasional 2027; tampilan Mooniverse di bawah tetap utuh.
   const home = await homeSettings();
   if (home.theme === "BK3N") return <Bk3nHome hDay={home.hDayAt} />;

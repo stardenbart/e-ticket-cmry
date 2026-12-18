@@ -16,3 +16,6 @@ next-env.d.ts
 /public/images/Anakan *.png
 /public/images/Remaja *.png
 /public/images/Dewasa *.png
+
+# Bulan K3: raw Blender frame sequences (re-render with design/k3/README.md)
+/design/k3/out/

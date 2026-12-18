@@ -25,7 +25,6 @@ import {
   MOOD_EMOJI,
   newFarm,
   nextWindow,
-  playBonus,
   spriteOf,
   stageOf,
   titleOf,
@@ -33,7 +32,6 @@ import {
   type Action,
   type FarmState,
 } from "./engine";
-import { ARCADE_RATE, arcadeCoins, moordleCoins, ttsCoins, type ArcadeKey } from "./earn";
 
 type FarmRow = {
   user_id: string;
@@ -189,78 +187,13 @@ export async function farmAction(userId: string, a: Action) {
 }
 
 // ---------------------------------------------------------------------------
-// Hadiah koin dari games
+// Ringkasan koin
 // ---------------------------------------------------------------------------
 
-/** Tambah koin sekali per `ref` (aman dipanggil berulang). `play` = bonus afeksi main game hari ini. */
-async function grant(userId: string, g: { delta: number; kind: string; ref: string; game?: string; points?: number; note: string; play?: boolean }) {
-  return withFarm(userId, async (f, c) => {
-    const [ins] = await c.tx<{ id: string }[]>`
-      INSERT INTO coin_ledger (user_id, delta, kind, ref, game, points, note)
-      VALUES (${userId}, ${g.delta}, ${g.kind}, ${g.ref}, ${g.game ?? null}, ${g.points ?? null}, ${g.note})
-      ON CONFLICT (user_id, ref) WHERE ref IS NOT NULL DO NOTHING RETURNING id`;
-    if (!ins) return 0;
-    f.coins += g.delta;
-    if (g.play && c.named) playBonus(f, c.now);
-    return g.delta;
-  });
-}
-
-export async function rewardTts(userId: string, run: { status: string; score: number; duration_ms: number | null }) {
-  if (run.status === "ACTIVE" || run.status === "INVALID") return 0;
-  const coins = ttsCoins(run.score, run.duration_ms, run.status === "FINISHED");
-  return grant(userId, { delta: coins, kind: "tts", ref: "tts", game: "tts", points: run.score, note: `Modal awal TTS (skor ${run.score})` });
-}
-
-export async function rewardMoordle(userId: string, day: number, won: boolean, guesses: number, durationMs: number) {
-  const coins = moordleCoins(won, guesses, durationMs);
-  return grant(userId, {
-    delta: coins,
-    kind: "moordle",
-    ref: `moordle:${day}`,
-    game: "moordle",
-    points: won ? guesses : 0,
-    note: won ? `Moordle tertebak di percobaan ke-${guesses}` : "Moordle belum tertebak",
-    play: true,
-  });
-}
-
-/** Poin arkade yang sudah dihitung jadi koin hari ini (WIB), per game. */
-async function arcadePointsToday(userId: string, tx: Tx | typeof sql = sql) {
-  const rows = await tx<{ game: ArcadeKey; points: number }[]>`
-    SELECT game, COALESCE(sum(points), 0)::int AS points FROM coin_ledger
-    WHERE user_id = ${userId} AND kind = 'arcade'
-      AND at >= to_timestamp(${(wibDayOf(Date.now()) * 86_400_000 - 7 * 3_600_000) / 1000})
-    GROUP BY game`;
-  return Object.fromEntries((Object.keys(ARCADE_RATE) as ArcadeKey[]).map((g) => [g, rows.find((r) => r.game === g)?.points ?? 0])) as Record<ArcadeKey, number>;
-}
-
-/** Poin arkade → koin (tanpa batas harian). */
-export async function rewardArcade(userId: string, game: ArcadeKey, runId: string, score: number) {
-  return withFarm(userId, async (f, c) => {
-    const counted = Math.max(0, score);
-    const coins = arcadeCoins(game, counted);
-    const [ins] = await c.tx<{ id: string }[]>`
-      INSERT INTO coin_ledger (user_id, delta, kind, ref, game, points, note)
-      VALUES (${userId}, ${coins}, 'arcade', ${`arcade:${runId}`}, ${game}, ${counted}, ${`${ARCADE_RATE[game].name}: ${score} poin`})
-      ON CONFLICT (user_id, ref) WHERE ref IS NOT NULL DO NOTHING RETURNING id`;
-    if (ins) {
-      f.coins += coins;
-      if (c.named) playBonus(f, c.now);
-    }
-    return { coins: ins ? coins : 0, counted, wallet: f.coins };
-  });
-}
-
-/** Ringkasan untuk halaman Games: saldo + poin hari ini per game. */
+/** Ringkasan untuk halaman Games: saldo + nama sapi. */
 export async function earnings(userId: string) {
   const [w] = await sql<{ coins: number; cow_name: string | null }[]>`SELECT coins, cow_name FROM farms WHERE user_id = ${userId}`;
-  const today = await arcadePointsToday(userId);
-  return {
-    coins: w?.coins ?? 0,
-    cowName: w?.cow_name ?? null,
-    today: Object.fromEntries((Object.keys(ARCADE_RATE) as ArcadeKey[]).map((g) => [g, { used: today[g] }])) as Record<ArcadeKey, { used: number }>,
-  };
+  return { coins: w?.coins ?? 0, cowName: w?.cow_name ?? null };
 }
 
 // ---------------------------------------------------------------------------

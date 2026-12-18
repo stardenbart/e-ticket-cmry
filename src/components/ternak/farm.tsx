@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { useServerNow } from "@/components/site/use-server-now";
-import { fmtDuration } from "@/components/games/tts";
+import { fmtDuration } from "@/lib/format";
 import type { FarmView } from "@/lib/ternak/service";
 import { MooCoin } from "@/components/site/moo-coin";
 import { Barn, type BarnHandle, type StageKey } from "./barn";

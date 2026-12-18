@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FEEDS, MAX_STOCK, STAGES, underweight, MEDICINE, OUTFITS, OUTFIT_KEYS, act, advance, hearts, moodOf, newFarm, slotWindow, spriteOf, stageOf, wibDayOf, type FarmState } from "@/lib/ternak/engine";
-import { ARCADE_RATE, arcadeCoins, moordleCoins, ttsCoins } from "@/lib/ternak/earn";
 
 const T = (s: string) => Date.parse(s);
 const noLuck = () => 0.999; // tidak pernah sakit, kuantitas susu terendah yang mungkin
@@ -20,26 +19,6 @@ function farm(coins = 1000): FarmState {
   f.coins = coins;
   return f;
 }
-
-describe("Moo-coins dari poin games", () => {
-  it("TTS: 150 + 3 × skor, bonus kecepatan bila sempurna", () => {
-    expect(ttsCoins(0, 100_000, false)).toBe(150);
-    expect(ttsCoins(70, 100_000, false)).toBe(360);
-    expect(ttsCoins(100, 120_000, true)).toBe(500);
-    expect(ttsCoins(100, 240_000, true)).toBe(475);
-  });
-  it("Moordle: makin cepat tertebak makin banyak", () => {
-    expect(moordleCoins(true, 1, 30_000)).toBe(140);
-    expect(moordleCoins(true, 3, 120_000)).toBe(90);
-    expect(moordleCoins(true, 6, 600_000)).toBe(30);
-    expect(moordleCoins(false, 6, 10_000)).toBe(0);
-  });
-  it("arkade: tanpa batas harian, Flappy kurs tertinggi", () => {
-    for (const g of Object.keys(ARCADE_RATE) as (keyof typeof ARCADE_RATE)[]) expect("dailyCap" in ARCADE_RATE[g]).toBe(false);
-    expect(arcadeCoins("flappy", 10)).toBe(8);
-    expect(arcadeCoins("race", 1000)).toBe(4);
-  });
-});
 
 describe("Ternak sapi", () => {
   it("aksesori: beli sekali (+afeksi), pakai salah satu, bisa diganti/dilepas", () => {

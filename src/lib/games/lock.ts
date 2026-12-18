@@ -30,7 +30,7 @@ export async function assertGamesOpen() {
 }
 
 // ---------------------------------------------------------------------------
-// Jam main harian (WIB): games (arkade, Moordle, TTS) hanya boleh DIMULAI di luar jam kerja —
+// Jam main harian (WIB): games hanya boleh DIMULAI di luar jam kerja —
 // istirahat siang 12.00–13.30, lalu sepulang kerja 17.00 sampai 07.00 pagi. Sabtu & Minggu (WIB)
 // terkecuali — libur, jadi boleh main bebas sepanjang hari. Ini terpisah dari periode di atas dan
 // hanya menahan permulaan sesi baru; sesi yang sudah berjalan (menjawab/menebak lanjutan) tidak
