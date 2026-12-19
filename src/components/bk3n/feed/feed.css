@@ -1,0 +1,122 @@
+/* BK3N home feed (feed.tsx). Page snaps hero → feed; inside, two swipeable panes of one-per-screen posts.
+   Motion is native scrolling plus transform/opacity only. */
+
+html:has(.bk-home) { scroll-snap-type: y mandatory; }
+.bk-snap { scroll-snap-align: start; }
+/* The feed is the end of the page (like reels): no footer here, so the only snap points are hero and feed. */
+html:has(.bk-home) .site-footer { display: none; }
+
+.bk-feed {
+  --f-navy: #101d32;
+  --f-deep: #070e1b;
+  --f-gold: #d7a84e;
+  --f-gold-hi: #f2d28c;
+  --f-ivory: #f4e8d3;
+  --f-ivory-2: rgb(244 232 211 / 0.72);
+  --f-yellow: #f7c541;
+  --f-head: 5rem; /* sticky site header */
+  position: relative;
+  height: 100svh;
+  padding-top: var(--f-head);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  color: var(--f-ivory);
+  background:
+    linear-gradient(180deg, rgb(7 14 27 / 0.92), rgb(7 14 27 / 0.8) 40%, rgb(7 14 27 / 0.95)),
+    url("/images/bk3n/nightscape-1080.webp") center 70% / cover no-repeat,
+    var(--f-deep);
+}
+
+/* Tabs */
+.bk-feed-tabs { position: relative; justify-self: center; display: grid; grid-template-columns: 1fr 1fr; width: min(18rem, 80vw); }
+.bk-feed-tabs button {
+  min-height: 46px; border: 0; background: none; cursor: pointer; color: var(--f-ivory-2);
+  font: 700 0.95rem var(--font-cinzel), "Cinzel", "Palatino Linotype", serif; letter-spacing: 0.1em; text-transform: uppercase;
+  transition: color 200ms ease;
+}
+.bk-feed-tabs button[aria-selected="true"] { color: var(--f-gold-hi); }
+.bk-feed-tabs button:focus-visible { outline: 2px solid var(--f-yellow); outline-offset: -2px; border-radius: 8px; }
+.bk-feed-bar {
+  position: absolute; left: 0; bottom: 4px; width: 50%; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--f-gold) 25%, var(--f-gold) 75%, transparent);
+  transform: translateX(calc(var(--p, 0) * 100%));
+}
+
+/* Panes: horizontal swipe between tabs, vertical one-per-screen inside each. */
+.bk-feed-panes {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 100%; min-height: 0;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.bk-feed-panes::-webkit-scrollbar, .bk-pane::-webkit-scrollbar { display: none; }
+.bk-pane { min-height: 0; height: 100%; overflow-y: auto; scroll-snap-align: start; scroll-snap-type: y mandatory; scrollbar-width: none; }
+
+.bk-post { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; padding: 0.6rem 0.75rem 0.9rem; }
+.bk-frame {
+  position: relative; width: min(100%, 30rem); height: 100%; overflow: hidden; border-radius: 18px;
+  background: radial-gradient(120% 80% at 50% 30%, #18284a, #0a1426 70%);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(215 168 78 / 0.35);
+}
+.bk-media { position: absolute; inset: 0; }
+.bk-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center 38%; opacity: 0; transition: opacity 220ms ease; }
+.bk-media img[data-on] { opacity: 1; }
+
+/* Before / after switch */
+.bk-phase { position: absolute; top: 0.75rem; left: 0.75rem; display: flex; padding: 3px; border-radius: 999px; background: rgb(7 14 27 / 0.7); box-shadow: inset 0 0 0 1px rgb(215 168 78 / 0.35); }
+.bk-phase button { min-height: 36px; padding: 0 0.85rem; border: 0; border-radius: 999px; background: none; color: var(--f-ivory-2); font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
+.bk-phase button[aria-pressed="true"] { background: var(--f-gold); color: var(--f-navy); }
+
+/* Caption over the bottom of the photo */
+.bk-info {
+  position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 0.45rem; padding: 3.5rem 1rem 1rem;
+  background: linear-gradient(180deg, transparent, rgb(5 10 20 / 0.78) 38%, rgb(5 10 20 / 0.94));
+}
+.bk-who { display: flex; align-items: center; gap: 0.65rem; }
+.bk-who img, .bk-nocrest { width: 44px; height: 44px; flex: none; object-fit: contain; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.5)); }
+.bk-nocrest { border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(215 168 78 / 0.5); }
+.bk-name { margin: 0; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.bk-meta { margin: 0; font-size: 0.78rem; color: var(--f-ivory-2); }
+.bk-kind { justify-self: start; margin: 0.1rem 0 0; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.bk-kind-act { background: var(--f-yellow); color: var(--f-navy); }
+.bk-kind-cond { background: rgb(244 232 211 / 0.14); color: var(--f-ivory); box-shadow: inset 0 0 0 1px rgb(244 232 211 / 0.4); }
+.bk-desc { margin: 0; font-size: 0.92rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; max-height: 40svh; overflow-y: auto; }
+.bk-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.bk-toggle { border: 0; background: none; padding: 0; color: var(--f-gold-hi); font-weight: 700; cursor: pointer; }
+.bk-loc { margin: 0; display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: var(--f-ivory-2); overflow-wrap: anywhere; }
+.bk-loc svg { width: 15px; height: 15px; flex: none; color: var(--f-gold); }
+
+/* Post without photos: the finding itself is the picture. */
+.bk-textonly .bk-media { display: grid; place-items: center; padding: 2rem 1.6rem 12rem; }
+.bk-quote {
+  margin: 0; max-height: 100%; overflow: hidden; text-align: center; text-wrap: pretty;
+  font: 600 clamp(1.05rem, 4.6vw, 1.35rem) / 1.45 var(--font-cinzel), "Cinzel", "Palatino Linotype", serif; color: var(--f-ivory);
+}
+
+/* Empty, sign-in and "soon" cards */
+.bk-empty { align-content: center; justify-items: center; gap: 0.8rem; text-align: center; padding: 1.5rem; }
+.bk-empty > img { width: 84px; height: 84px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.5)); }
+.bk-empty h2 { margin: 0; font: 700 1.35rem var(--font-cinzel), "Cinzel", "Palatino Linotype", serif; color: var(--f-gold-hi); text-wrap: balance; }
+.bk-empty p { margin: 0; max-width: 24rem; color: var(--f-ivory-2); line-height: 1.5; text-wrap: pretty; }
+.bk-empty .or-btn { margin-top: 0.4rem; }
+.bk-soon-tag { margin-top: 0.3rem !important; padding: 0.3rem 0.9rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--f-navy) !important; background: var(--f-gold); }
+.bk-more { height: 30%; }
+.bk-loading { color: var(--f-ivory-2); font-size: 0.85rem; }
+
+/* Hero → feed cue */
+.bk-cue {
+  position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.1rem;
+  min-height: 44px; padding: 0.25rem 0.9rem; border: 0; background: none; cursor: pointer; color: var(--f-ivory-2, rgb(244 232 211 / 0.72));
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.bk-cue svg { width: 18px; height: 18px; }
+.bk-cue:focus-visible { outline: 2px solid #f7c541; outline-offset: 2px; border-radius: 10px; }
+
+@media (min-width: 900px) {
+  .bk-post { padding: 0.75rem 0 1.25rem; }
+  .bk-frame { width: min(30rem, calc((100svh - 9rem) * 0.68)); }
+}
+@media (max-width: 899px) {
+  .bk-post { padding: 0.4rem 0.5rem 0.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk-media img, .bk-phase button, .bk-feed-tabs button { transition: none; }
+}

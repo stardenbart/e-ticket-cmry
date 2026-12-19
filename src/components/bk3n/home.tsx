@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { currentUser } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { uaucFeed } from "@/lib/bk3n/feed";
+import { Bk3nFeed } from "./feed/feed";
 
 // Cahaya kerlip yang melayang: posisi & tempo tetap (tanpa acak) agar render server = klien.
 const FLIES: [number, number, number, number, number][] = [
@@ -12,11 +16,14 @@ const FLIES: [number, number, number, number, number][] = [
 /**
  * Beranda Bulan K3 Nasional 2027: lanskap malam Cimory + logo event. Countdown hari H dilepas:
  * hitung mundurnya sekarang ada di stage retakan Bulan K3 (components/k3).
+ * Gulir ke bawah (snap) ke feed: temuan UAUC yang VALID | Goodness Challenge.
  */
-export function Bk3nHome() {
+export async function Bk3nHome() {
+  const loggedIn = !!(await currentUser());
+  const feed = loggedIn ? await uaucFeed() : null;
   return (
-    <div className="theme-order or-page -mb-24">
-      <section className="relative -mt-20 flex min-h-[100svh] items-center overflow-hidden" aria-labelledby="bk3n-title">
+    <div className="bk-home theme-order or-page -mb-24">
+      <section className="bk-snap relative -mt-20 flex min-h-[100svh] items-center overflow-hidden" aria-labelledby="bk3n-title">
         {/* eslint-disable-next-line @next/next/no-img-element -- latar statis dengan srcset sendiri */}
         <img
           src="/images/bk3n/nightscape-1672.webp"
@@ -56,7 +63,14 @@ export function Bk3nHome() {
             </Link>
           </div>
         </div>
+        <a href="#bk-feed" className="bk-cue">
+          Feed
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </a>
       </section>
+      <Bk3nFeed initial={feed} loggedIn={loggedIn} googleEnabled={env.GOOGLE_ENABLED} />
     </div>
   );
 }
