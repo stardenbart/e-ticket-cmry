@@ -453,6 +453,11 @@
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
 }
 .k3-corner-done {
+  /* One line: the ✓ and the words side by side (the .k3-corner grid would stack them). */
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
   padding: 0.45rem 0.9rem;
   border: 1px solid rgb(215 168 78 / 0.55);
   border-radius: 999px;
