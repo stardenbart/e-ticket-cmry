@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { OrderCountdown } from "./order-countdown";
 
 // Cahaya kerlip yang melayang: posisi & tempo tetap (tanpa acak) agar render server = klien.
 const FLIES: [number, number, number, number, number][] = [
@@ -10,10 +9,11 @@ const FLIES: [number, number, number, number, number][] = [
   [57, 52, 5, 23, -8], [77, 26, 7, 20, -15], [90, 90, 5, 21, -1],
 ];
 
-const fmtHDay = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-/** Beranda Bulan K3 Nasional 2027: lanskap malam Cimory + countdown hari H (teks & font Grand Design). */
-export function Bk3nHome({ hDay }: { hDay: Date | null }) {
+/**
+ * Beranda Bulan K3 Nasional 2027: lanskap malam Cimory + logo event. Countdown hari H dilepas:
+ * hitung mundurnya sekarang ada di stage retakan Bulan K3 (components/k3).
+ */
+export function Bk3nHome() {
   return (
     <div className="theme-order or-page -mb-24">
       <section className="relative -mt-20 flex min-h-[100svh] items-center overflow-hidden" aria-labelledby="bk3n-title">
@@ -36,24 +36,20 @@ export function Bk3nHome({ hDay }: { hDay: Date | null }) {
           ))}
         </div>
         <div className="relative mx-auto w-full max-w-4xl px-4 pb-20 pt-32 text-center">
-          <h1 id="bk3n-title" className="or-display or-title text-[4.2rem] leading-[0.92] sm:text-[6.5rem] lg:text-[7.5rem]">
-            Bulan K3
-            <br />
-            Nasional 2027
+          <h1 id="bk3n-title" className="mx-auto w-[min(88vw,40rem,calc((100svh-16rem)*1.61))]">
+            {/* Logo event (sama dengan logo setelah ledakan di stage retakan, supaya serah-terimanya menyatu). */}
+            {/* eslint-disable-next-line @next/next/no-img-element -- logo statis dengan srcset sendiri */}
+            <img
+              src="/images/bk3n/bulan-k3-nasional-2027.webp"
+              srcSet="/images/bk3n/bulan-k3-nasional-2027-480.webp 490w, /images/bk3n/bulan-k3-nasional-2027.webp 981w"
+              sizes="(max-width: 640px) 88vw, 40rem"
+              width={981}
+              height={608}
+              alt="Bulan K3 Nasional 2027 — The Magic of Safety"
+              fetchPriority="high"
+              className="block h-auto w-full [filter:drop-shadow(0_0.4rem_1.2rem_rgb(0_0_0/0.55))_drop-shadow(0_0_1.6rem_rgb(242_196_109/0.18))]"
+            />
           </h1>
-          <p className="or-cinzel mt-3 text-lg font-bold text-[var(--or-gold)] sm:text-2xl">The Magic of Safety</p>
-          <div aria-hidden className="or-rule mx-auto mt-6 max-w-sm">
-            <i />
-          </div>
-          <p className="or-cinzel mt-6 text-sm font-bold uppercase text-[var(--or-ivory)]/85 sm:text-base">Menuju Hari H</p>
-          <div className="mt-4">
-            {hDay ? (
-              <OrderCountdown target={hDay.toISOString()} />
-            ) : (
-              <p className="or-cinzel text-2xl font-bold text-[var(--or-ivory)] sm:text-3xl">Tanggal segera diumumkan</p>
-            )}
-          </div>
-          {hDay && <p className="mt-4 text-sm text-[var(--or-ivory)]/80 sm:text-base">{fmtHDay.format(hDay).replace(" pukul ", " · ")} WIB</p>}
           <div className="mt-9 flex justify-center">
             <Link href="/uauc" className="or-btn or-btn-primary px-7">
               Laporkan Daily UAUC

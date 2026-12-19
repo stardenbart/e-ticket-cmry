@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { sql } from "@/lib/db";
 import { k3Settings, teaserPhase } from "@/lib/k3/teaser";
 import { currentUser } from "@/lib/auth";
@@ -40,11 +41,21 @@ export default async function HomePage() {
   if (phase !== "off") {
     const releaseAt = k3.releaseAt?.toISOString() ?? null;
     const loggedIn = !!(await currentUser());
+    // Setelah rilis, peserta yang sudah login diserahkan ke beranda BK3N: lewat ledakan dulu
+    // (stage memasang cookie k3_unveiled), kunjungan berikutnya langsung ke beranda.
+    if (phase === "released" && loggedIn) {
+      if ((await cookies()).get("k3_unveiled")?.value === "1") return <Bk3nHome />;
+      return (
+        <K3Stage phase={phase} releaseAt={releaseAt} loggedIn>
+          <Bk3nHome />
+        </K3Stage>
+      );
+    }
     return <K3Stage phase={phase} releaseAt={releaseAt} loggedIn={loggedIn} />;
   }
   // Admin bisa mengganti beranda ke Bulan K3 Nasional 2027; tampilan Mooniverse di bawah tetap utuh.
   const home = await homeSettings();
-  if (home.theme === "BK3N") return <Bk3nHome hDay={home.hDayAt} />;
+  if (home.theme === "BK3N") return <Bk3nHome />;
 
   const events = await listPublicEvents({});
   const featuredRow = (await getEventBySlug(FEATURED_SLUG)) ?? (events[0] ? await getEventBySlug(events[0].slug) : null);

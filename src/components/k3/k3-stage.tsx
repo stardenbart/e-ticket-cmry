@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { TeaserPhase } from "@/lib/k3/teaser";
 import { serverOffset } from "@/lib/client-api";
 import { splitDuration, useServerNow } from "@/components/site/use-server-now";
@@ -67,15 +67,54 @@ function storage(): Storage | null {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function K3Stage({ phase, releaseAt, loggedIn }: { phase: TeaserPhase; releaseAt: string | null; loggedIn: boolean }) {
+/** How long the event logo stays on the K3 world after the shatter before the stage hands off to the home. */
+const LOGO_HOLD_MS = 3400;
+/** Cookie twin of UNVEILED_KEY: lets the server render the BK3N home straight away on later visits. */
+const UNVEILED_COOKIE = "k3_unveiled=1; path=/; max-age=31536000; samesite=lax";
+
+/**
+ * During the hand-off the stage logo slides and scales onto the home's logo (already mounted
+ * underneath), so the cross-fade shows one logo settling into place instead of two.
+ * Transform only (the individual `translate`/`scale` properties; the CSS transition is on .k3-gap-next).
+ */
+function glideLogoToHome(stage: HTMLElement | null) {
+  const gap = stage?.querySelector<HTMLElement>(".k3-gap-next");
+  const to = document.querySelector("#bk3n-title img")?.getBoundingClientRect();
+  if (!stage || !gap || !to || !gap.offsetWidth || !to.width) return;
+  // The logo rests centred on the stage (.k3-gap: left 50%, top --k3-gap-y = 50%). Layout sizes
+  // only, so the glide already applied doesn't feed back into the measurement.
+  const k = to.width / gap.offsetWidth;
+  // `scale` is applied before .k3-gap's own translate(-50%, -50%) centring, so it shrinks that
+  // offset too; add the difference back.
+  const dx = to.left + to.width / 2 - stage.clientWidth / 2 - ((1 - k) * gap.offsetWidth) / 2;
+  const dy = to.top + to.height / 2 - stage.clientHeight / 2 - ((1 - k) * gap.offsetHeight) / 2;
+  gap.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
+  gap.style.scale = k.toFixed(4);
+}
+
+export function K3Stage({
+  phase,
+  releaseAt,
+  loggedIn,
+  children,
+}: {
+  phase: TeaserPhase;
+  releaseAt: string | null;
+  loggedIn: boolean;
+  /** The page after the release (BK3N home). Without it the stage stays on the logo. */
+  children?: ReactNode;
+}) {
   const releaseMs = releaseAt ? Date.parse(releaseAt) : null;
   const root = useRef<HTMLDivElement>(null);
   const tapped = useRef(false);
 
-  useLayoutEffect(() => registerK3Stage(), []);
-
   const [boot, setBoot] = useState<Boot | null>(null);
   const [view, setView] = useState<StageView>("intro");
+  // Hand-off: the stage fades out over the BK3N home, which is already mounted underneath.
+  const [leaving, setLeaving] = useState(false);
+  const handedOff = leaving || view === "home";
+  // The site chrome (header, footer…) comes back as soon as the hand-off starts.
+  useLayoutEffect(() => (handedOff ? undefined : registerK3Stage()), [handedOff]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [quake, setQuake] = useState(false);
@@ -173,8 +212,37 @@ export function K3Stage({ phase, releaseAt, loggedIn }: { phase: TeaserPhase; re
   };
   const onShattered = useCallback(() => {
     markSeen(storage(), UNVEILED_KEY);
+    document.cookie = UNVEILED_COOKIE;
     setView((v) => (v === "shattering" ? "next" : v));
   }, []);
+  const hasHome = children != null;
+  useEffect(() => {
+    if (view !== "next" || !hasHome) return;
+    const t = setTimeout(
+      () => {
+        if (boot?.reduced) return setView("home");
+        setLeaving(true);
+      },
+      boot?.reduced ? 1200 : LOGO_HOLD_MS,
+    );
+    return () => clearTimeout(t);
+  }, [view, hasHome, boot?.reduced]);
+
+  // Measure only once the header and scrollbar are back (they move the home's logo).
+  useEffect(() => {
+    if (!leaving) return;
+    // The header, footer and scrollbar come back over a few frames; keep re-aiming until then
+    // (the CSS transition just retargets).
+    const t0 = performance.now();
+    let id = 0;
+    const aim = () => {
+      glideLogoToHome(root.current);
+      if (performance.now() - t0 < 600) id = requestAnimationFrame(aim);
+    };
+    id = requestAnimationFrame(aim);
+    return () => cancelAnimationFrame(id);
+  }, [leaving]);
+
   const onGrown = useCallback(() => {
     if (view === "cracking") finishIntro("ended");
     else {
@@ -183,6 +251,11 @@ export function K3Stage({ phase, releaseAt, loggedIn }: { phase: TeaserPhase; re
     }
   }, [view, finishIntro, target]);
 
+  const home = hasHome && (view === "next" || view === "home") && (
+    // Mounted under the stage while the logo shows, so its picture is ready when the stage fades.
+    <div inert={!handedOff || undefined}>{children}</div>
+  );
+  if (view === "home") return home;
   if (!boot) return <div ref={root} className={`k3-stage ${k3FontClass}`} tabIndex={-1} data-booting />;
 
   const mode: RiftMode =
@@ -200,11 +273,17 @@ export function K3Stage({ phase, releaseAt, loggedIn }: { phase: TeaserPhase; re
   const showCount = view === "idle" || view === "cracking";
 
   return (
+    <>
+    {home}
     <div
       ref={root}
       className={`k3-stage ${k3FontClass}`}
       tabIndex={-1}
       data-view={view}
+      data-leaving={leaving || undefined}
+      onAnimationEnd={(e) => {
+        if (leaving && e.target === e.currentTarget) setView("home");
+      }}
       data-rift={riftOpen || undefined}
       style={{ "--k3-hole": 0 } as CSSProperties}
     >
@@ -309,6 +388,7 @@ export function K3Stage({ phase, releaseAt, loggedIn }: { phase: TeaserPhase; re
         </span>
       )}
     </div>
+    </>
   );
 }
 

@@ -9,10 +9,11 @@
  *   gate       released, not logged in → non-dismissable login card
  *   unveil     released, logged in, not yet shattered → "Sentuh" to break the Mooniverse
  *   shattering the Mooniverse breaks apart and falls, revealing the K3 world
- *   next       shattered (now or on an earlier visit) → K3 world, next-stage placeholder
+ *   next       just shattered → K3 world with the event logo, then hands off to the BK3N home
+ *   home       the stage is gone; the BK3N home (passed in by the page) is the page
  */
 
-export type StageView = "intro" | "waiting" | "cracking" | "idle" | "gate" | "unveil" | "shattering" | "next";
+export type StageView = "intro" | "waiting" | "cracking" | "idle" | "gate" | "unveil" | "shattering" | "next" | "home";
 
 /** localStorage key that marks "this device already saw the crack intro". */
 export const SEEN_KEY = "k3_crack_seen";
@@ -23,7 +24,7 @@ export const RIFT_T_KEY = "k3_rift_t";
 
 function releasedView(loggedIn: boolean, unveiled = false): StageView {
   if (!loggedIn) return "gate";
-  return unveiled ? "next" : "unveil";
+  return unveiled ? "home" : "unveil";
 }
 
 export function initialView(o: {

@@ -24,7 +24,7 @@ describe("initialView", () => {
   it("released + logged in, not shattered yet → unveil (tap to shatter)", () =>
     expect(initialView({ seen: false, reducedMotion: false, released: true, loggedIn: true })).toBe("unveil"));
   it("released + logged in, already shattered on this device → next", () =>
-    expect(initialView({ seen: true, reducedMotion: false, released: true, loggedIn: true, unveiled: true })).toBe("next"));
+    expect(initialView({ seen: true, reducedMotion: false, released: true, loggedIn: true, unveiled: true })).toBe("home"));
 });
 
 describe("growFrom (rift grows day by day)", () => {
@@ -86,7 +86,7 @@ describe("introWatchdogMs", () => {
   it("waiting gives up after WAIT_GIVE_UP_MS", () => expect(introWatchdogMs("waiting")).toBe(WAIT_GIVE_UP_MS));
   it("cracking is capped at INTRO_MAX_MS", () => expect(introWatchdogMs("cracking")).toBe(INTRO_MAX_MS));
   it("cap leaves room for a ~3 s clip plus a stall", () => expect(INTRO_MAX_MS).toBeGreaterThanOrEqual(9_000));
-  it.each(["intro", "idle", "gate", "unveil", "shattering", "next"] as const)("%s has no watchdog", (v) => expect(introWatchdogMs(v)).toBeNull());
+  it.each(["intro", "idle", "gate", "unveil", "shattering", "next", "home"] as const)("%s has no watchdog", (v) => expect(introWatchdogMs(v)).toBeNull());
 });
 
 describe("introEndMarksSeen", () => {
