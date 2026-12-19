@@ -25,6 +25,12 @@ import {
   type StageView,
 } from "./stage-state";
 import "./k3-stage.css";
+import dynamic from "next/dynamic";
+import type { K3AuthMode } from "@/components/bk3n/auth/k3-auth";
+
+// The sign-in panel loads on demand (prefetched shortly after the stage settles) to keep the countdown light.
+const loadAuth = () => import("@/components/bk3n/auth/k3-auth");
+const K3AuthPanel = dynamic(() => loadAuth().then((m) => m.K3AuthPanel), { ssr: false });
 
 /**
  * Bulan K3 teaser stage. Layers, back to front:
@@ -98,16 +104,35 @@ export function K3Stage({
   phase,
   releaseAt,
   loggedIn,
+  googleEnabled = false,
   children,
 }: {
   phase: TeaserPhase;
   releaseAt: string | null;
   loggedIn: boolean;
+  /** Show "Lanjut dengan Google" in the sign-in panel. */
+  googleEnabled?: boolean;
   /** The page after the release (BK3N home). Without it the stage stays on the logo. */
   children?: ReactNode;
 }) {
   const releaseMs = releaseAt ? Date.parse(releaseAt) : null;
   const root = useRef<HTMLDivElement>(null);
+
+  // Masuk / Daftar open a panel over the stage instead of leaving the page.
+  const [auth, setAuth] = useState<K3AuthMode | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const openAuth = (m: K3AuthMode) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab: plain link
+    e.preventDefault();
+    setAuth(m);
+    setAuthOpen(true);
+  };
+  const closeAuth = useCallback(() => setAuthOpen(false), []);
+  useEffect(() => {
+    if (loggedIn) return;
+    const t = setTimeout(() => void loadAuth(), 2500);
+    return () => clearTimeout(t);
+  }, [loggedIn]);
   const tapped = useRef(false);
 
   const [boot, setBoot] = useState<Boot | null>(null);
@@ -379,10 +404,10 @@ export function K3Stage({
         {showCorner && (
           <nav className="k3-corner" aria-label="Akun">
             <div className="k3-corner-btns">
-              <a className="k3-acc k3-acc-in" href={LOGIN_HREF}>
+              <a className="k3-acc k3-acc-in" href={LOGIN_HREF} onClick={openAuth("masuk")}>
                 Masuk
               </a>
-              <a className="k3-acc" href={SIGNUP_HREF}>
+              <a className="k3-acc" href={SIGNUP_HREF} onClick={openAuth("daftar")}>
                 Daftar
               </a>
             </div>
@@ -396,12 +421,13 @@ export function K3Stage({
         )}
       </div>
 
-      {view === "gate" && <Gate />}
+      {view === "gate" && <Gate onAuth={openAuth} paused={authOpen} />}
       {(view === "gate" || view === "next") && (
         <span className="sr-only" role="status">
           {RELEASED_TITLE}
         </span>
       )}
+      {auth && !loggedIn && <K3AuthPanel open={authOpen} mode={auth} next="/" googleEnabled={googleEnabled} onClose={closeAuth} onSignedIn={closeAuth} />}
     </div>
     </>
   );
@@ -487,14 +513,20 @@ function Countdown({
 }
 
 /** Release gate for logged-out visitors: cannot be closed, Esc does nothing, focus stays inside. */
-function Gate() {
+function Gate({ onAuth, paused }: { onAuth: (m: K3AuthMode) => (e: React.MouseEvent) => void; paused: boolean }) {
   const card = useRef<HTMLDivElement>(null);
+  // While the sign-in panel is open over the gate, the panel owns the keyboard.
+  const pausedRef = useRef(paused);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     const el = card.current;
     if (!el) return;
     el.querySelector<HTMLElement>("a[href]")?.focus({ focusVisible: true } as FocusOptions);
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (pausedRef.current) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -546,10 +578,10 @@ function Gate() {
               Masuk atau daftar dulu untuk melanjutkan langkahmu.
             </p>
             <div className="k3-banner-actions">
-              <a href={LOGIN_HREF} className="k3-plaque k3-plaque-gold">
+              <a href={LOGIN_HREF} className="k3-plaque k3-plaque-gold" onClick={onAuth("masuk")}>
                 Masuk
               </a>
-              <a href={SIGNUP_HREF} className="k3-plaque k3-plaque-parch">
+              <a href={SIGNUP_HREF} className="k3-plaque k3-plaque-parch" onClick={onAuth("daftar")}>
                 Daftar
               </a>
             </div>

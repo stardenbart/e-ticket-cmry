@@ -17,17 +17,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const next = safeNext(sp.next, "/");
   if (await currentUser()) redirect(next);
   if (await authUsesK3Theme()) {
-    return (
-      <K3Auth mode="daftar" next={next} title="Daftar dengan NIK">
-        {env.GOOGLE_ENABLED && (
-          <>
-            <GoogleButton next={next} label="Daftar dengan Google" />
-            <OrDivider />
-          </>
-        )}
-        <RegisterForm next={next} />
-      </K3Auth>
-    );
+    return <K3Auth mode="daftar" next={next} googleEnabled={env.GOOGLE_ENABLED} />;
   }
   return (
     <AuthShell

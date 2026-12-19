@@ -3,7 +3,9 @@
 /* First paint: hide the site chrome before the client unmounts it (same as the K3 stage). */
 .theme-mooniverse:has(.k3-auth) [data-site-chrome] { display: none; }
 
-.k3-auth {
+/* Tokens on both the /login page and the panel opened over the countdown. */
+.k3-auth,
+.k3a-panel {
   --a-navy: #101d32;
   --a-navy-deep: #0a1424;
   --a-field: #0c1729;
@@ -17,7 +19,7 @@
   --a-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--a-ivory);
 }
-.k3-auth ::selection { background: var(--a-safety); color: var(--a-navy); }
+.k3a-panel ::selection { background: var(--a-safety); color: var(--a-navy); }
 
 /* The page underneath: full-screen painting, never resized or moved by the drawer. */
 .k3a-scene { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; overflow: hidden; background: var(--a-navy-deep); }
@@ -29,16 +31,15 @@
   animation: k3a-fly 7s ease-in-out infinite; }
 @keyframes k3a-fly { 0%, 100% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 0.9; } 60% { opacity: 0.4; transform: translate(14px, -22px); } }
 
-.k3a-scrim { position: fixed; inset: 0; z-index: 41; background: rgb(6 12 24 / 0.32); opacity: 0; pointer-events: none; transition: opacity 300ms ease; }
-.k3-auth[data-open] .k3a-scrim { opacity: 1; pointer-events: auto; }
+.k3a-scrim { position: fixed; inset: 0; z-index: 100; background: rgb(6 12 24 / 0.32); opacity: 0; pointer-events: none; transition: opacity 300ms ease; }
+.k3a-panel[data-open] .k3a-scrim { opacity: 1; pointer-events: auto; }
 
 /* Drawer: phone = bottom sheet, desktop = right panel. Exit is quicker than entry. */
-.k3a-drawer { position: fixed; z-index: 42; right: 0; bottom: 0; left: 0; max-height: 90svh; overflow-y: auto; overscroll-behavior: contain;
+.k3a-drawer { position: fixed; z-index: 101; right: 0; bottom: 0; left: 0; max-height: 90svh; overflow-y: auto; overscroll-behavior: contain;
   background: var(--a-navy); border-radius: 22px 22px 0 0; border-top: 1px solid rgb(215 168 78 / 0.55); box-shadow: 0 -14px 36px rgb(0 0 0 / 0.5);
   padding: 0.6rem 1.25rem calc(2rem + env(safe-area-inset-bottom)); transform: translateY(105%); visibility: hidden;
   transition: transform 260ms cubic-bezier(0.4, 0, 1, 1), visibility 0s 260ms; font-family: var(--font-jakarta), system-ui, sans-serif; }
-.k3-auth[data-open] .k3a-drawer { transform: none; visibility: visible; transition: transform 460ms var(--a-ease-out), visibility 0s; }
-.k3-auth[data-instant] .k3a-drawer, .k3-auth[data-instant] .k3a-scrim { transition: none; }
+.k3a-panel[data-open] .k3a-drawer { transform: none; visibility: visible; transition: transform 460ms var(--a-ease-out), visibility 0s; }
 .k3a-grab { width: 44px; height: 4px; border-radius: 4px; background: rgb(215 168 78 / 0.45); margin: 0 auto 0.6rem; }
 .k3a-bar { display: flex; justify-content: flex-end; margin: -0.2rem -0.5rem 0.2rem 0; }
 
@@ -51,8 +52,13 @@
 .k3a-x .s2 { transform: rotate(135deg); }
 .k3a-x .s i { position: absolute; right: -2px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; opacity: 0;
   background: radial-gradient(circle, #fff6d6 0 1px, var(--a-gold-hi) 2px, rgb(242 210 140 / 0) 3px); }
-.k3a-x .spark { position: absolute; left: 50%; top: 30%; width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 0; pointer-events: none;
+.k3a-x .spark { position: absolute; left: calc(50% + 7.5px); top: calc(50% + 2px); width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 0; pointer-events: none;
   background: radial-gradient(circle, #fff6d6 0 1.5px, rgb(247 197 65 / 0.8) 2.5px, rgb(247 197 65 / 0) 7px); }
+
+/* Duel lightning: spans from the attacking wand's tip to the defender's (see useXDuel). */
+.k3a-x .bolt { position: absolute; left: calc(50% - 8px); top: calc(50% - 2px); width: 16px; height: 8px; opacity: 0; transform-origin: 0 50%; pointer-events: none; }
+.k3a-x .bolt svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.k3a-x .bolt path { fill: none; stroke: #fff3c9; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
 /* Member card */
 .k3a-card { position: relative; width: 84%; margin: 0 auto; aspect-ratio: 1.586; border-radius: 14px; padding: 5% 6%; overflow: hidden;
@@ -61,7 +67,6 @@
     linear-gradient(135deg, #1b3157, #0f1d34 60%, #0b1628);
   box-shadow: 0 14px 28px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(215 168 78 / 0.6), inset 0 0 0 6px #0f1d34, inset 0 0 0 7px rgb(215 168 78 / 0.35);
   display: grid; grid-template-rows: auto 1fr auto; animation: k3a-deal 800ms var(--a-ease-out) 300ms both; }
-.k3-auth[data-instant] .k3a-card { animation: none; }
 @keyframes k3a-deal { from { transform: translateY(18px); opacity: 0; } }
 .k3a-card .hd { display: flex; align-items: center; gap: 0.6rem; }
 .k3a-card .hd img { width: 12%; height: auto; }
@@ -85,10 +90,10 @@
 
 /* Masuk | Daftar */
 .k3a-seg { display: grid; grid-template-columns: 1fr 1fr; position: relative; border-bottom: 1px solid rgb(215 168 78 / 0.28); }
-.k3a-seg a { display: grid; place-items: center; min-height: 46px; font-family: var(--a-ceremonial); font-weight: 700; letter-spacing: 0.08em; text-decoration: none; color: var(--a-ivory-2); }
-.k3a-seg a[aria-current] { color: var(--a-gold-hi); }
-.k3a-seg a:focus-visible { outline: 2px solid var(--a-safety); outline-offset: -2px; }
-.k3a-seg::after { content: ""; position: absolute; bottom: -1px; left: 0; width: 50%; height: 2px; background: var(--a-gold); }
+.k3a-seg button { display: grid; place-items: center; min-height: 46px; border: 0; background: none; cursor: pointer; padding: 0; font-family: var(--a-ceremonial); font-weight: 700; letter-spacing: 0.08em; text-decoration: none; color: var(--a-ivory-2); }
+.k3a-seg button[aria-pressed="true"] { color: var(--a-gold-hi); }
+.k3a-seg button:focus-visible { outline: 2px solid var(--a-safety); outline-offset: -2px; }
+.k3a-seg::after { content: ""; position: absolute; bottom: -1px; left: 0; width: 50%; height: 2px; background: var(--a-gold); transition: transform 280ms var(--a-ease-out); }
 .k3a-seg[data-on="daftar"]::after { transform: translateX(100%); }
 .k3a-body { margin-top: 1.2rem; }
 
@@ -147,12 +152,12 @@
 @media (max-width: 899px) {
   .k3a-scene { place-items: start center; padding-top: 14px; }
   .k3a-logo { width: 54vw; }
-  .k3-auth:has(.k3a-seg[data-on="masuk"]) .k3a-card { width: 70%; }
-  .k3-auth:has(.k3a-seg[data-on="masuk"]) .k3a-note { display: none; }
-  .k3-auth:has(.k3a-seg[data-on="masuk"]) .k3a-seg { margin-top: 0.9rem; }
+  .k3a-panel:has(.k3a-seg[data-on="masuk"]) .k3a-card { width: 70%; }
+  .k3a-panel:has(.k3a-seg[data-on="masuk"]) .k3a-note { display: none; }
+  .k3a-panel:has(.k3a-seg[data-on="masuk"]) .k3a-seg { margin-top: 0.9rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .k3a-drawer, .k3-auth[data-open] .k3a-drawer, .k3a-scrim { transition: none; }
+  .k3a-drawer, .k3a-panel[data-open] .k3a-drawer, .k3a-scrim, .k3a-seg::after { transition: none; }
   .k3a-card, .k3a-card .slot img { animation: none; }
   .k3a-flies i { animation: none; opacity: 0.6; }
 }

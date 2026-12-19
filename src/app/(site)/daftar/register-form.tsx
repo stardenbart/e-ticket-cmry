@@ -7,13 +7,13 @@ import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
 import { api, ClientApiError } from "@/lib/client-api";
 import { PasswordInput } from "@/components/site/password-input";
 import { NameField, NikField, PhoneField, checkBiodata } from "@/components/site/nik-fields";
-import { useK3Celebrate } from "@/components/bk3n/auth/k3-auth";
+import { useK3Auth } from "@/components/bk3n/auth/k3-auth-context";
 
 /** Daftar akun dengan NIK karyawan atau NIK KTP. NIK + nama dicek ke daftar karyawan eligible di server. */
 export function RegisterForm({ next }: { next: string }) {
   const router = useRouter();
   // Di laci Bulan K3: tampilkan kartu anggota + House dulu, baru lanjut.
-  const celebrate = useK3Celebrate();
+  const celebrate = useK3Auth()?.celebrate;
   const [f, setF] = useState({ nik: "", fullName: "", phone: "", email: "", password: "", agree: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

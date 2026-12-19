@@ -25,6 +25,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const next = safeNext(sp.next, "/");
   const u = await currentUser();
   if (u) redirect(next);
+  const serverNotes = (
+    <>
+      {sp.google && GOOGLE_MSG[sp.google] && (
+        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-warn ring-1 ring-amber-200">{GOOGLE_MSG[sp.google]}</p>
+      )}
+      {sp.reset === "1" && <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-ok ring-1 ring-green-200">Password berhasil diubah. Silakan masuk.</p>}
+    </>
+  );
+  // Bulan K3: panel masuk di atas lukisan malam (tampilan Mooniverse di bawah tetap utuh).
+  if (await authUsesK3Theme()) {
+    return <K3Auth mode="masuk" next={next} googleEnabled={env.GOOGLE_ENABLED} loginExtra={serverNotes} />;
+  }
   const notices = (
     <>
       {sp.google && GOOGLE_MSG[sp.google] && (
@@ -39,15 +51,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {sp.reset === "1" && <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-ok ring-1 ring-green-200">Password berhasil diubah. Silakan masuk.</p>}
     </>
   );
-  // Bulan K3: laci masuk di atas lukisan malam (tampilan Mooniverse di bawah tetap utuh).
-  if (await authUsesK3Theme()) {
-    return (
-      <K3Auth mode="masuk" next={next} title="Masuk ke akun Anda">
-        {notices}
-        <LoginForm next={next} />
-      </K3Auth>
-    );
-  }
   return (
     <AuthShell
       title="Masuk ke akun Anda"

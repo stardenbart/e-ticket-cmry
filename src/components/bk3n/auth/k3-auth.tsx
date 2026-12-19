@@ -1,31 +1,51 @@
 "use client";
 
 import "./k3-auth.css";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { registerK3Stage } from "@/components/k3/stage-presence";
+import { GoogleButton, OrDivider } from "@/components/site/google-button";
+import { LoginForm } from "@/app/(site)/login/login-form";
+import { RegisterForm } from "@/app/(site)/daftar/register-form";
+import { K3AuthCtx, type K3AuthHooks, type K3Joined } from "./k3-auth-context";
 
 /**
- * Bulan K3 sign-in / sign-up: the night painting fills the screen and a drawer slides over it
- * (from the right on desktop, from the bottom on phones). A member card at the top of the
- * drawer fills in with the NIK and name as they are typed; after sign-up the House crest lands
- * on it. The close button is an X that, now and then, comes apart into two wands for a short duel.
+ * Bulan K3 sign-in / sign-up panel: slides over the page (from the right on desktop, from the
+ * bottom on phones). Masuk/Daftar switch inside the panel without leaving the page. A member
+ * card at the top fills in with the NIK and name as they are typed; after sign-up the House
+ * crest lands on it. The close X now and then comes apart into two wands for a short duel.
+ *
+ * - `K3AuthPanel`: the panel alone, opened over the countdown stage.
+ * - `K3Auth`: the /login and /daftar pages (night painting behind the panel).
  */
 
-export type K3Joined = { name?: string; house: { name: string; crest: string } | null; verified: boolean; go: string };
+export type K3AuthMode = "masuk" | "daftar";
 
-const CelebrateCtx = createContext<((j: K3Joined) => void) | null>(null);
-/** Inside the K3 drawer: show the welcome card instead of navigating straight away. */
-export const useK3Celebrate = () => useContext(CelebrateCtx);
+const TITLE: Record<K3AuthMode, string> = { masuk: "Masuk ke akun Anda", daftar: "Daftar dengan NIK" };
 
-// Switching between /login and /daftar remounts the drawer: skip its entrance when that happens.
-let lastUnmount = 0;
-
-export function K3Auth({ mode, next, title, children }: { mode: "masuk" | "daftar"; next: string; title: string; children: ReactNode }) {
+export function K3AuthPanel({
+  open,
+  mode: initialMode,
+  next,
+  googleEnabled,
+  loginExtra,
+  onClose,
+  onModeChange,
+  onSignedIn,
+}: {
+  open: boolean;
+  mode: K3AuthMode;
+  next: string;
+  googleEnabled: boolean;
+  /** Server notices above the login form (Google error, password reset). */
+  loginExtra?: ReactNode;
+  onClose: () => void;
+  onModeChange?: (m: K3AuthMode) => void;
+  onSignedIn?: () => void;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [instant, setInstant] = useState(false);
+  const [mode, setMode] = useState(initialMode);
+  const [shown, setShown] = useState(false);
   const [nik, setNik] = useState("");
   const [name, setName] = useState("");
   const [joined, setJoined] = useState<K3Joined | null>(null);
@@ -33,37 +53,44 @@ export function K3Auth({ mode, next, title, children }: { mode: "masuk" | "dafta
   const xBtn = useRef<HTMLButtonElement>(null);
   const lastType = useRef(-1e9);
 
-  // Hide the site chrome (header, footer, help bubble) while this screen is up.
-  useLayoutEffect(() => registerK3Stage(), []);
+  // Reopening starts on the tab that was asked for, with a fresh card.
+  useEffect(() => {
+    if (!open) return;
+    setMode(initialMode);
+    setNik("");
+    setName("");
+    setJoined(null);
+  }, [open, initialMode]);
+
+  // One frame closed first, so the drawer slides in even when it mounts already open.
+  useEffect(() => {
+    if (!open) return setShown(false);
+    const t = setTimeout(() => setShown(true), 30);
+    return () => clearTimeout(t);
+  }, [open]);
 
   useEffect(() => {
-    const quick = performance.now() - lastUnmount < 1500;
-    setInstant(quick);
-    const t = setTimeout(() => setOpen(true), quick ? 0 : 60);
-    return () => {
-      clearTimeout(t);
-      lastUnmount = performance.now();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!open || instant) return;
+    if (!shown) return;
     const t = setTimeout(() => drawer.current?.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus({ preventScroll: true }), 480);
     return () => clearTimeout(t);
-  }, [open, instant]);
-
-  const close = useCallback(() => {
-    setOpen(false);
-    setTimeout(() => router.push("/"), 260);
-  }, [router]);
+  }, [shown, mode]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [close]);
+  }, [open, onClose]);
 
-  // Live card: read the form fields by id (forms stay unaware of the card).
+  const switchTo = (m: K3AuthMode) => {
+    if (m === mode) return;
+    setMode(m);
+    setNik("");
+    setName("");
+    onModeChange?.(m);
+  };
+
+  // Live card: read the form fields by id (the forms stay unaware of the card).
   const onInput = (e: React.FormEvent<HTMLElement>) => {
     lastType.current = performance.now();
     const t = e.target as HTMLInputElement;
@@ -71,32 +98,25 @@ export function K3Auth({ mode, next, title, children }: { mode: "masuk" | "dafta
     if (t.id === "fullName") setName(t.value.trim().toUpperCase());
   };
 
-  useXDuel(xBtn, open && !joined, lastType);
+  const hooks = useMemo<K3AuthHooks>(() => ({ celebrate: setJoined, signedIn: () => onSignedIn?.() }), [onSignedIn]);
 
-  const qs = next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+  useXDuel(xBtn, shown && !joined, lastType);
+
   const shownName = joined?.name ?? name;
   const crest = joined?.house?.crest;
 
   return (
-    <div className="k3-auth" data-open={open || undefined} data-instant={instant || undefined}>
-      <div className="k3a-scene" aria-hidden>
-        <img
-          className="k3a-bg"
-          src="/images/bk3n/nightscape-1672.webp"
-          srcSet="/images/bk3n/nightscape-1080.webp 1080w, /images/bk3n/nightscape-1672.webp 1672w"
-          sizes="100vw"
-          alt=""
-          fetchPriority="high"
-        />
-        <Fireflies />
-        <img className="k3a-logo" src="/images/bk3n/bulan-k3-nasional-2027.webp" srcSet="/images/bk3n/bulan-k3-nasional-2027-480.webp 480w, /images/bk3n/bulan-k3-nasional-2027.webp 981w" sizes="(min-width: 900px) 560px, 54vw" width={981} height={608} alt="" />
-      </div>
-      <div className="k3a-scrim" onClick={close} aria-hidden />
-
-      <section ref={drawer} className="k3a-drawer" aria-labelledby="k3a-title" onInput={onInput}>
+    <div className="k3a-panel" data-open={shown || undefined}>
+      <div className="k3a-scrim" onClick={onClose} aria-hidden />
+      <section ref={drawer} className="k3a-drawer" role="dialog" aria-modal={open} aria-labelledby="k3a-title" onInput={onInput} inert={!open}>
         <div className="k3a-grab" aria-hidden />
         <div className="k3a-bar">
-          <button ref={xBtn} type="button" className="k3a-x" onClick={close} aria-label="Tutup">
+          <button ref={xBtn} type="button" className="k3a-x" onClick={onClose} aria-label="Tutup">
+            <span className="bolt">
+              <svg viewBox="0 0 24 10" preserveAspectRatio="none">
+                <path d="M0 5 L5 2 L9 7 L13 2.5 L17 7.5 L20 3.5 L24 5" />
+              </svg>
+            </span>
             <span className="s s1"><i /></span>
             <span className="s s2"><i /></span>
             <span className="spark" />
@@ -135,7 +155,15 @@ export function K3Auth({ mode, next, title, children }: { mode: "masuk" | "dafta
             <p className="k3a-sub">
               {joined.verified ? "Akunmu sudah aktif. Kartu Anggota tersimpan di akunmu." : "Akunmu sudah dibuat. Masukkan kode verifikasi yang dikirim ke email untuk mengaktifkannya."}
             </p>
-            <button type="button" className="k3a-go" onClick={() => { router.push(joined.go); router.refresh(); }}>
+            <button
+              type="button"
+              className="k3a-go"
+              onClick={() => {
+                if (joined.verified) onSignedIn?.();
+                router.push(joined.go);
+                router.refresh();
+              }}
+            >
               {joined.verified ? "LANJUT" : "MASUKKAN KODE"}
             </button>
           </div>
@@ -144,17 +172,81 @@ export function K3Auth({ mode, next, title, children }: { mode: "masuk" | "dafta
             <p className="k3a-note">
               {mode === "masuk" ? "Selamat datang kembali. Masuk sebelum hari H supaya tidak antre." : "Kartumu terisi saat kamu mengetik. House-mu muncul setelah akun dibuat."}
             </p>
-            <nav className="k3a-seg" data-on={mode} aria-label="Masuk atau daftar">
-              <Link href={`/login${qs}`} aria-current={mode === "masuk" ? "page" : undefined} replace>MASUK</Link>
-              <Link href={`/daftar${qs}`} aria-current={mode === "daftar" ? "page" : undefined} replace>DAFTAR</Link>
-            </nav>
-            <h1 id="k3a-title" className="sr-only">{title}</h1>
+            <div className="k3a-seg" data-on={mode} role="group" aria-label="Masuk atau daftar">
+              <button type="button" aria-pressed={mode === "masuk"} onClick={() => switchTo("masuk")}>MASUK</button>
+              <button type="button" aria-pressed={mode === "daftar"} onClick={() => switchTo("daftar")}>DAFTAR</button>
+            </div>
+            <h1 id="k3a-title" className="sr-only">{TITLE[mode]}</h1>
             <div className="k3a-body">
-              <CelebrateCtx.Provider value={setJoined}>{children}</CelebrateCtx.Provider>
+              <K3AuthCtx.Provider value={hooks}>
+                {mode === "masuk" ? (
+                  <>
+                    {loginExtra}
+                    {googleEnabled && (
+                      <>
+                        <GoogleButton next={next} />
+                        <OrDivider />
+                      </>
+                    )}
+                    <LoginForm key="masuk" next={next} />
+                  </>
+                ) : (
+                  <>
+                    {googleEnabled && (
+                      <>
+                        <GoogleButton next={next} label="Daftar dengan Google" />
+                        <OrDivider />
+                      </>
+                    )}
+                    <RegisterForm key="daftar" next={next} />
+                  </>
+                )}
+              </K3AuthCtx.Provider>
             </div>
           </>
         )}
       </section>
+    </div>
+  );
+}
+
+/** /login and /daftar: the night painting fills the screen and the panel slides over it. */
+export function K3Auth({ mode, next, googleEnabled, loginExtra }: { mode: K3AuthMode; next: string; googleEnabled: boolean; loginExtra?: ReactNode }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(true);
+
+  // Hide the site chrome (header, footer, help bubble) while this screen is up.
+  useLayoutEffect(() => registerK3Stage(), []);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setTimeout(() => router.push("/"), 260);
+  }, [router]);
+
+  // Keep the address in step with the tab, without a navigation.
+  const onModeChange = useCallback(
+    (m: K3AuthMode) => {
+      const qs = next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+      window.history.replaceState(null, "", `${m === "masuk" ? "/login" : "/daftar"}${qs}`);
+    },
+    [next],
+  );
+
+  return (
+    <div className="k3-auth">
+      <div className="k3a-scene" aria-hidden>
+        <img
+          className="k3a-bg"
+          src="/images/bk3n/nightscape-1672.webp"
+          srcSet="/images/bk3n/nightscape-1080.webp 1080w, /images/bk3n/nightscape-1672.webp 1672w"
+          sizes="100vw"
+          alt=""
+          fetchPriority="high"
+        />
+        <Fireflies />
+        <img className="k3a-logo" src="/images/bk3n/bulan-k3-nasional-2027.webp" srcSet="/images/bk3n/bulan-k3-nasional-2027-480.webp 480w, /images/bk3n/bulan-k3-nasional-2027.webp 981w" sizes="(min-width: 900px) 560px, 54vw" width={981} height={608} alt="" />
+      </div>
+      <K3AuthPanel open={open} mode={mode} next={next} googleEnabled={googleEnabled} loginExtra={loginExtra} onClose={close} onModeChange={onModeChange} />
     </div>
   );
 }
@@ -170,59 +262,77 @@ function Fireflies() {
 }
 
 /**
- * Easter egg: every 25–50 s (first after 12–24 s) the X splits into two wands that duel and
- * snap back. transform/opacity only; skipped while typing, when the drawer is closed, when
- * the tab is hidden, and with reduced motion. The button stays clickable throughout.
+ * Easter egg, every 25–50 s (first after 12–24 s): the X comes apart into two wands. The left
+ * wand takes aim at the right one, winds up and casts a small bolt of lightning across; the right
+ * wand is knocked back, then both fold back into the X. ~3 s, transform/opacity only. Skipped
+ * while typing, when the panel is closed, when the tab is hidden, and with reduced motion. The
+ * button stays clickable throughout.
  */
 function useXDuel(btn: React.RefObject<HTMLButtonElement | null>, active: boolean, lastType: React.RefObject<number>) {
   useEffect(() => {
     if (!active) return;
     let timer: ReturnType<typeof setTimeout>;
     let running = false;
-    const D = 1500;
-    const ease = "cubic-bezier(0.3, 0, 0.2, 1)";
+    const D = 3000;
+    const ease = "cubic-bezier(0.45, 0, 0.25, 1)";
     const duel = () => {
       const b = btn.current;
       if (!b || running || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (performance.now() - lastType.current < 4000) return;
-      const s1 = b.querySelector<HTMLElement>(".s1"), s2 = b.querySelector<HTMLElement>(".s2"), spark = b.querySelector<HTMLElement>(".spark");
-      if (!s1 || !s2 || !spark) return;
+      const q = (s: string) => b.querySelector<HTMLElement>(s);
+      const s1 = q(".s1"), s2 = q(".s2"), spark = q(".spark"), bolt = q(".bolt");
+      if (!s1 || !s2 || !spark || !bolt) return;
       running = true;
+      // Attacker: steps left, raises the wand (.22), aims (.34), flicks (.42), holds, comes home.
       s1.animate(
         [
           { transform: "rotate(45deg)" },
-          { transform: "translate(-9px, 3px) rotate(-55deg)", offset: 0.14 },
-          { transform: "translate(-3px, 0) rotate(-25deg)", offset: 0.3 },
-          { transform: "translate(-9px, 3px) rotate(-60deg)", offset: 0.44 },
-          { transform: "translate(-7px, 2px) rotate(-40deg)", offset: 0.6 },
-          { transform: "translate(-9px, 3px) rotate(-55deg)", offset: 0.78 },
+          { transform: "translate(-17px, 6px) rotate(-40deg)", offset: 0.16 },
+          { transform: "translate(-17px, 6px) rotate(-58deg)", offset: 0.3 },
+          { transform: "translate(-18px, 6px) rotate(-22deg)", offset: 0.4 },
+          { transform: "translate(-18px, 6px) rotate(-20deg)", offset: 0.66 },
+          { transform: "translate(-17px, 6px) rotate(-30deg)", offset: 0.8 },
           { transform: "rotate(45deg)" },
         ],
         { duration: D, easing: ease },
       );
+      // Defender: steps right facing the attacker, is knocked back by the bolt (.46), recovers.
       s2.animate(
         [
           { transform: "rotate(135deg)" },
-          { transform: "translate(9px, 3px) rotate(235deg)", offset: 0.14 },
-          { transform: "translate(7px, 2px) rotate(220deg)", offset: 0.3 },
-          { transform: "translate(9px, 3px) rotate(240deg)", offset: 0.44 },
-          { transform: "translate(3px, 0) rotate(205deg)", offset: 0.6 },
-          { transform: "translate(9px, 3px) rotate(235deg)", offset: 0.78 },
+          { transform: "translate(18px, 6px) rotate(200deg)", offset: 0.16 },
+          { transform: "translate(18px, 6px) rotate(200deg)", offset: 0.43 },
+          { transform: "translate(22px, 4px) rotate(232deg)", offset: 0.5 },
+          { transform: "translate(19px, 6px) rotate(206deg)", offset: 0.66 },
+          { transform: "translate(18px, 6px) rotate(200deg)", offset: 0.8 },
           { transform: "rotate(135deg)" },
         ],
         { duration: D, easing: ease },
       );
-      b.querySelectorAll<HTMLElement>(".s i").forEach((t) => t.animate([{ opacity: 0 }, { opacity: 1, offset: 0.14 }, { opacity: 1, offset: 0.78 }, { opacity: 0 }], { duration: D }));
+      b.querySelectorAll<HTMLElement>(".s i").forEach((t) => t.animate([{ opacity: 0 }, { opacity: 1, offset: 0.16 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: D }));
+      // The bolt grows from the attacker's tip to the defender's, flickers, and fades.
+      bolt.animate(
+        [
+          { opacity: 0, transform: "scaleX(0)" },
+          { opacity: 0, transform: "scaleX(0)", offset: 0.4 },
+          { opacity: 1, transform: "scaleX(1)", offset: 0.45 },
+          { opacity: 0.35, transform: "scaleX(1)", offset: 0.49 },
+          { opacity: 1, transform: "scaleX(1)", offset: 0.52 },
+          { opacity: 0.45, transform: "scaleX(1)", offset: 0.56 },
+          { opacity: 1, transform: "scaleX(1)", offset: 0.59 },
+          { opacity: 0, transform: "scaleX(1)", offset: 0.65 },
+          { opacity: 0, transform: "scaleX(1)" },
+        ],
+        { duration: D },
+      );
       spark
         .animate(
           [
             { opacity: 0, transform: "scale(0.3)" },
-            { opacity: 0, transform: "scale(0.3)", offset: 0.27 },
-            { opacity: 1, transform: "scale(1.2)", offset: 0.31 },
-            { opacity: 0, transform: "scale(0.6)", offset: 0.4 },
-            { opacity: 0, transform: "scale(0.3)", offset: 0.57 },
-            { opacity: 1, transform: "scale(1.2)", offset: 0.61 },
-            { opacity: 0, transform: "scale(0.6)", offset: 0.7 },
+            { opacity: 0, transform: "scale(0.3)", offset: 0.44 },
+            { opacity: 1, transform: "scale(1.3)", offset: 0.47 },
+            { opacity: 0.7, transform: "scale(0.9)", offset: 0.53 },
+            { opacity: 0, transform: "scale(0.5)", offset: 0.62 },
             { opacity: 0 },
           ],
           { duration: D },
@@ -236,6 +346,8 @@ function useXDuel(btn: React.RefObject<HTMLButtonElement | null>, active: boolea
       }, first ? 12000 + Math.random() * 12000 : 25000 + Math.random() * 25000);
     };
     schedule(true);
+    // Dev hook for checking the duel: window.__k3Duel?.()
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __k3Duel?: () => void }).__k3Duel = () => ((lastType.current = -1e9), duel());
     return () => clearTimeout(timer);
   }, [btn, active, lastType]);
 }

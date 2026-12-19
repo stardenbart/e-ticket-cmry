@@ -7,6 +7,7 @@ import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
 import { api, ClientApiError } from "@/lib/client-api";
 import { PasswordInput } from "@/components/site/password-input";
 import { OtpInput } from "@/components/site/otp-input";
+import { useK3Auth } from "@/components/bk3n/auth/k3-auth-context";
 
 type LoginRes = { ok: boolean; role?: string; needVerify?: boolean; needOtp?: boolean; challengeId?: string; email?: string; message?: string; mustChangePassword?: boolean };
 
@@ -18,6 +19,8 @@ function destination(role: string | undefined, next: string) {
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
+  // Di panel Bulan K3 (mis. di atas countdown): panel menutup sendiri setelah berhasil masuk.
+  const k3 = useK3Auth();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,6 +46,7 @@ export function LoginForm({ next }: { next: string }) {
         return;
       }
       const dest = destination(r.role, next);
+      k3?.signedIn();
       router.push(r.mustChangePassword ? `/ganti-password?next=${encodeURIComponent(dest)}` : dest);
       router.refresh();
     } catch (err) {
@@ -57,6 +61,7 @@ export function LoginForm({ next }: { next: string }) {
     setError(null);
     try {
       const r = await api<LoginRes>("/api/auth/login-2fa", { json: { challengeId: challenge, code: value } });
+      k3?.signedIn();
       router.push(destination(r.role, next));
       router.refresh();
     } catch (err) {

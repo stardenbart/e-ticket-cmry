@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { sql } from "@/lib/db";
 import { k3Settings, teaserPhase } from "@/lib/k3/teaser";
 import { currentUser } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { checkinRankForUser } from "@/lib/checkin-rank";
 import { getEventBySlug, listPublicEvents, type EventRow } from "@/lib/events";
 import { fmtDate } from "@/lib/format";
@@ -51,7 +52,7 @@ export default async function HomePage() {
         </K3Stage>
       );
     }
-    return <K3Stage phase={phase} releaseAt={releaseAt} loggedIn={loggedIn} />;
+    return <K3Stage phase={phase} releaseAt={releaseAt} loggedIn={loggedIn} googleEnabled={env.GOOGLE_ENABLED} />;
   }
   // Admin bisa mengganti beranda ke Bulan K3 Nasional 2027; tampilan Mooniverse di bawah tetap utuh.
   const home = await homeSettings();
