@@ -9,9 +9,10 @@ import { usePathname } from "next/navigation";
 
 const SRC = "/media/backsound-128k.mp3";
 // Halaman bertema Bulan K3 Nasional (.or-page: beranda BK3N & /uauc) memakai lagu sendiri,
-// begitu juga stage teaser K3 setelah retakan terbuka (.k3-stage[data-rift]); sebelum itu lagu Mooniverse.
+// begitu juga stage teaser K3 setelah retakan terbuka (.k3-stage[data-rift]) dan laci masuk/daftar K3 (.k3-auth);
+// sebelum itu lagu Mooniverse.
 const SRC_BK3N = "/media/bk3n-backsound-128k.mp3";
-const pickTrack = () => (document.querySelector(".or-page, .k3-stage[data-rift]") ? SRC_BK3N : SRC);
+const pickTrack = () => (document.querySelector(".or-page, .k3-stage[data-rift], .k3-auth") ? SRC_BK3N : SRC);
 const OFF_KEY = "bgm-off";
 const VOLUME = 0.35;
 

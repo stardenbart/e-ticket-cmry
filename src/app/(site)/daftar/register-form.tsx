@@ -7,10 +7,13 @@ import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
 import { api, ClientApiError } from "@/lib/client-api";
 import { PasswordInput } from "@/components/site/password-input";
 import { NameField, NikField, PhoneField, checkBiodata } from "@/components/site/nik-fields";
+import { useK3Celebrate } from "@/components/bk3n/auth/k3-auth";
 
 /** Daftar akun dengan NIK karyawan atau NIK KTP. NIK + nama dicek ke daftar karyawan eligible di server. */
 export function RegisterForm({ next }: { next: string }) {
   const router = useRouter();
+  // Di laci Bulan K3: tampilkan kartu anggota + House dulu, baru lanjut.
+  const celebrate = useK3Celebrate();
   const [f, setF] = useState({ nik: "", fullName: "", phone: "", email: "", password: "", agree: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,14 +32,17 @@ export function RegisterForm({ next }: { next: string }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ verified?: boolean }>("/api/auth/register", {
+      const r = await api<{ verified?: boolean; name?: string; house?: { name: string; crest: string } | null }>("/api/auth/register", {
         json: { ...f, email: f.email.trim(), fullName: f.fullName.trim() },
       });
-      if (r.verified) {
-        router.push(next);
+      const go = r.verified ? next : `/verifikasi?email=${encodeURIComponent(f.email.trim().toLowerCase())}&next=${encodeURIComponent(next)}`;
+      if (celebrate) {
+        celebrate({ name: r.name, house: r.house ?? null, verified: !!r.verified, go });
+      } else if (r.verified) {
+        router.push(go);
         router.refresh();
       } else {
-        router.push(`/verifikasi?email=${encodeURIComponent(f.email.trim().toLowerCase())}&next=${encodeURIComponent(next)}`);
+        router.push(go);
       }
     } catch (err) {
       const e = err instanceof ClientApiError ? err : null;

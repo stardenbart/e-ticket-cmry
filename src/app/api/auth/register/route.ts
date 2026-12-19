@@ -11,6 +11,7 @@ import { createSession } from "@/lib/auth";
 import { checkEligibility, nikIdentityHash } from "@/lib/employees";
 import { validatePhone } from "@/lib/employee-shared";
 import { ensureAutoTickets } from "@/lib/admin/manual-ticket";
+import { houseOfEmployee } from "@/lib/bk3n/houses";
 
 const schema = z.object({
   nik: z.string().trim().min(1, "NIK wajib diisi.").max(24),
@@ -77,15 +78,21 @@ export const POST = route(async (req) => {
     throw e;
   }
 
+  // House Bulan K3 hanya dikirim setelah akun dibuat (NIK + nama sudah cocok): untuk momen kartu anggota.
+  // Gagal membaca house tidak boleh menggagalkan pendaftaran.
+  const house = await houseOfEmployee(emp.ident)
+    .then((h) => (h ? { name: h.name, crest: h.crest } : null))
+    .catch(() => null);
+
   if (verifiedNow) {
     await createSession(userId, "ATTENDEE", { ip, userAgent: req.headers.get("user-agent") ?? undefined });
     await ensureAutoTickets(userId); // mis. karyawan VIP → VIP Pass langsung terbit
-    return json({ ok: true, verified: true, name: emp.name });
+    return json({ ok: true, verified: true, name: emp.name, house });
   }
   try {
     await issueOtp({ userId, email: d.email, name: emp.name, purpose: "VERIFY_EMAIL", ip });
   } catch (e) {
     if (!(e instanceof ApiError && (e.code === "COOLDOWN" || e.code === "RATE_LIMITED"))) throw e;
   }
-  return json({ ok: true, verified: false, message: "Kode verifikasi sudah dikirim ke email Anda." });
+  return json({ ok: true, verified: false, name: emp.name, house, message: "Kode verifikasi sudah dikirim ke email Anda." });
 });

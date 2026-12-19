@@ -6,6 +6,8 @@ import { AuthShell, safeNext } from "@/components/site/auth-shell";
 import { LoginForm } from "./login-form";
 import { GoogleButton, OrDivider } from "@/components/site/google-button";
 import { env } from "@/lib/env";
+import { authUsesK3Theme } from "@/lib/bk3n/auth-theme";
+import { K3Auth } from "@/components/bk3n/auth/k3-auth";
 
 const GOOGLE_MSG: Record<string, string> = {
   batal: "Login dengan Google dibatalkan.",
@@ -23,6 +25,29 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const next = safeNext(sp.next, "/");
   const u = await currentUser();
   if (u) redirect(next);
+  const notices = (
+    <>
+      {sp.google && GOOGLE_MSG[sp.google] && (
+        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-warn ring-1 ring-amber-200">{GOOGLE_MSG[sp.google]}</p>
+      )}
+      {env.GOOGLE_ENABLED && (
+        <>
+          <GoogleButton next={next} />
+          <OrDivider />
+        </>
+      )}
+      {sp.reset === "1" && <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-ok ring-1 ring-green-200">Password berhasil diubah. Silakan masuk.</p>}
+    </>
+  );
+  // Bulan K3: laci masuk di atas lukisan malam (tampilan Mooniverse di bawah tetap utuh).
+  if (await authUsesK3Theme()) {
+    return (
+      <K3Auth mode="masuk" next={next} title="Masuk ke akun Anda">
+        {notices}
+        <LoginForm next={next} />
+      </K3Auth>
+    );
+  }
   return (
     <AuthShell
       title="Masuk ke akun Anda"
@@ -35,16 +60,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </>
       }
     >
-      {sp.google && GOOGLE_MSG[sp.google] && (
-        <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-warn ring-1 ring-amber-200">{GOOGLE_MSG[sp.google]}</p>
-      )}
-      {env.GOOGLE_ENABLED && (
-        <>
-          <GoogleButton next={next} />
-          <OrDivider />
-        </>
-      )}
-      {sp.reset === "1" && <p className="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-ok ring-1 ring-green-200">Password berhasil diubah. Silakan masuk.</p>}
+      {notices}
       <LoginForm next={next} />
     </AuthShell>
   );
