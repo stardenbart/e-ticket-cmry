@@ -32,7 +32,7 @@ const fieldError = (status: number, code: string, field: string, message: string
 export const POST = route(async (req) => {
   const ip = clientIp(req);
   await rateLimit(`register:ip:${ip}`, 20, 3600);
-  const d = await body(req, schema);
+  const d = await body(req, schema, { maxBytes: 16_384 });
 
   const elig = await checkEligibility(d.nik, d.fullName);
   if (!elig.ok) throw fieldError(elig.code === "NOT_ELIGIBLE" ? 403 : 400, elig.code, elig.field, elig.message);
@@ -94,5 +94,5 @@ export const POST = route(async (req) => {
   } catch (e) {
     if (!(e instanceof ApiError && (e.code === "COOLDOWN" || e.code === "RATE_LIMITED"))) throw e;
   }
-  return json({ ok: true, verified: false, name: emp.name, house, message: "Kode verifikasi sudah dikirim ke email Anda." });
+  return json({ ok: true, verified: false, house, message: "Kode verifikasi sudah dikirim ke email Anda." });
 });

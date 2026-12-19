@@ -23,7 +23,7 @@ const schema = z
 
 export const POST = route(async (req) => {
   const ip = clientIp(req);
-  const d = await body(req, schema);
+  const d = await body(req, schema, { maxBytes: 16_384 });
   const { key, byEmail, where } = accountLookup(d.identifier || d.email || "");
   // Hanya PERCOBAAN GAGAL yang mengisi kuota (lihat assertNotLimited) — supaya satu IP kantor (NAT
   // bersama) yang dipakai ratusan karyawan login bersamaan (mis. saat war tiket) tidak saling mengunci

@@ -129,7 +129,7 @@ export function K3AuthPanel({
             <p>KARTU ANGGOTA<span>BULAN K3 NASIONAL 2027</span></p>
           </div>
           <div className="bd">
-            <p className={`nm${shownName ? "" : " empty"}`}>{shownName || "NAMA KAMU"}</p>
+            <p className={`nm${shownName ? (shownName.length > 40 ? " xlong" : shownName.length > 22 ? " long" : "") : " empty"}`}>{shownName || "NAMA KAMU"}</p>
             <p className={`nk${nik ? "" : " empty"}`}>{nik || "04.•••••"}</p>
           </div>
           <div className="ft">

@@ -13,7 +13,7 @@ const schema = z.object({ challengeId: z.string().uuid(), code: otpSchema });
 export const POST = route(async (req) => {
   const ip = clientIp(req);
   await rateLimit(`2fa:ip:${ip}`, 30, 900);
-  const d = await body(req, schema);
+  const d = await body(req, schema, { maxBytes: 16_384 });
   const userId = await redis.get(`2fa:${d.challengeId}`);
   if (!userId) throw new ApiError(400, "CHALLENGE_EXPIRED", "Sesi login kedaluwarsa. Ulangi login.");
   await verifyOtp(userId, "LOGIN_2FA", d.code);

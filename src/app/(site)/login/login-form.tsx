@@ -103,6 +103,7 @@ export function LoginForm({ next }: { next: string }) {
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value.includes("@") ? e.target.value : e.target.value.toUpperCase().replace(/\s+/g, ""))}
           placeholder="04.12345 atau nama@email.com"
+          maxLength={254}
         />
       </Field>
       <Field label="Password" htmlFor="password">

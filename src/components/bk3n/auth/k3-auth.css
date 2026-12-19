@@ -77,6 +77,8 @@
   overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .k3a-card .nk { font: 600 clamp(0.82rem, 3.4vw, 1rem) / 1.2 var(--font-jakarta), system-ui, sans-serif; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; margin: 0.3rem 0 0;
   color: var(--a-gold-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k3a-card .nm.long { font-size: clamp(0.85rem, 4vw, 1.15rem); }
+.k3a-card .nm.xlong { font-size: clamp(0.74rem, 3.3vw, 0.95rem); letter-spacing: 0.03em; }
 .k3a-card .empty { color: rgb(244 232 211 / 0.35); }
 .k3a-card .ft { display: flex; align-items: end; justify-content: space-between; gap: 1rem; }
 .k3a-card .ft small { font-size: clamp(0.56rem, 2.2vw, 0.68rem); letter-spacing: 0.16em; color: var(--a-ivory-2); font-family: var(--a-ceremonial); }

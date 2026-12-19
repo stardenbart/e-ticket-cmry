@@ -64,11 +64,17 @@ export function clientIp(req: NextRequest | Request): string {
   );
 }
 
-export async function body<T>(req: Request, schema: { parse: (v: unknown) => T }): Promise<T> {
+/** `maxBytes`: tolak body yang lebih besar (413) — dipakai endpoint publik kecil seperti masuk/daftar. */
+export async function body<T>(req: Request, schema: { parse: (v: unknown) => T }, opts?: { maxBytes?: number }): Promise<T> {
+  const max = opts?.maxBytes;
+  if (max && Number(req.headers.get("content-length") ?? 0) > max) throw new ApiError(413, "TOO_LARGE", "Data terlalu besar.");
   let data: unknown;
   try {
-    data = await req.json();
-  } catch {
+    const text = await req.text();
+    if (max && text.length > max) throw new ApiError(413, "TOO_LARGE", "Data terlalu besar.");
+    data = JSON.parse(text);
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
     throw new ApiError(400, "BAD_JSON", "Body harus JSON.");
   }
   return schema.parse(data);

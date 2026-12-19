@@ -4,6 +4,11 @@
 import { Field, Input, Select } from "@/components/ui";
 import { SHIRT_SIZES, apostropheToSpace, parseIdentity, validateName, validatePhone } from "@/lib/employee-shared";
 
+/** Batas ketik (anti-spam/tampilan). NIK: sama dengan batas server pendaftaran; KTP = 16 digit. */
+export const NIK_MAX = 24;
+/** Nama: cukup untuk nama Indonesia yang panjang; nama di akun tetap diambil dari daftar karyawan. */
+export const NAME_MAX = 70;
+
 export function NikField({ value, onChange, error, id = "nik" }: { value: string; onChange: (v: string) => void; error?: string; id?: string }) {
   const parsed = value ? parseIdentity(value) : null;
   const detected =
@@ -34,13 +39,13 @@ export function NikField({ value, onChange, error, id = "nik" }: { value: string
       <Input
         id={id}
         value={value}
-        onChange={(e) => onChange(e.target.value.toUpperCase().replace(/\s+/g, ""))}
+        onChange={(e) => onChange(e.target.value.toUpperCase().replace(/\s+/g, "").slice(0, NIK_MAX))}
         placeholder="04.12345 / A1.23.4567 / 3201xxxxxxxxxxxx"
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
         inputMode="text"
-        maxLength={30}
+        maxLength={NIK_MAX}
         className="font-mono tracking-wider"
       />
     </Field>
@@ -68,12 +73,12 @@ export function NameField({ value, onChange, error, id = "fullName", hint }: { v
         id={id}
         value={value}
         // Huruf otomatis menjadi kapital dan tanda ' otomatis menjadi spasi saat diketik.
-        onChange={(e) => onChange(apostropheToSpace(e.target.value.toUpperCase()))}
+        onChange={(e) => onChange(apostropheToSpace(e.target.value.toUpperCase()).slice(0, NAME_MAX))}
         placeholder="NAMA SESUAI KARTU KARYAWAN"
         autoComplete="name"
         autoCapitalize="characters"
         spellCheck={false}
-        maxLength={150}
+        maxLength={NAME_MAX}
         className="uppercase"
       />
     </Field>
