@@ -7,7 +7,7 @@ import { SHIRT_SIZES, apostropheToSpace, parseIdentity, validateName, validatePh
 /** Batas ketik (anti-spam/tampilan). NIK: sama dengan batas server pendaftaran; KTP = 16 digit. */
 export const NIK_MAX = 24;
 /** Nama: cukup untuk nama Indonesia yang panjang; nama di akun tetap diambil dari daftar karyawan. */
-export const NAME_MAX = 70;
+export const NAME_MAX = 47;
 
 export function NikField({ value, onChange, error, id = "nik" }: { value: string; onChange: (v: string) => void; error?: string; id?: string }) {
   const parsed = value ? parseIdentity(value) : null;
