@@ -41,6 +41,8 @@ const WAIT_TEXT = "retakan…";
 const RELEASED_TITLE = "Bulan K3 dimulai";
 const UNVEIL_LINE = "Retakan sudah tak tertahan";
 const LOGIN_HREF = "/login?next=/";
+/** Why log in now: spreads logins over the countdown instead of all at release. */
+const EARLY_LOGIN_HINT = "Masuk sekarang agar tidak antre saat hari H.";
 const SIGNUP_HREF = "/daftar?next=/";
 /** Intro opening, seconds. Daily re-growth is shorter. */
 const INTRO_GROW_SEC = 3.6;
@@ -271,6 +273,8 @@ export function K3Stage({
   const from = view === "cracking" ? 0 : boot.from;
   const showCorner = !loggedIn && (view === "intro" || view === "waiting" || view === "idle");
   const showCount = view === "idle" || view === "cracking";
+  // Logged in before the release: nothing to do on the day but tap.
+  const showSignedIn = loggedIn && view === "idle";
 
   return (
     <>
@@ -374,10 +378,21 @@ export function K3Stage({
 
         {showCorner && (
           <nav className="k3-corner" aria-label="Akun">
-            <a href={LOGIN_HREF}>Masuk</a>
-            <span aria-hidden> / </span>
-            <a href={SIGNUP_HREF}>Daftar</a>
+            <div className="k3-corner-btns">
+              <a className="k3-acc k3-acc-in" href={LOGIN_HREF}>
+                Masuk
+              </a>
+              <a className="k3-acc" href={SIGNUP_HREF}>
+                Daftar
+              </a>
+            </div>
+            <p className="k3-corner-hint">{EARLY_LOGIN_HINT}</p>
           </nav>
+        )}
+        {showSignedIn && (
+          <p className="k3-corner k3-corner-done" role="status">
+            <span aria-hidden>✓</span> Sudah masuk
+          </p>
         )}
       </div>
 
