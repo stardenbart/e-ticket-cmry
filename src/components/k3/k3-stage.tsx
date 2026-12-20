@@ -188,7 +188,7 @@ export function K3Stage({
     setView((v) => stageAfterTick(v, { now: serverNow, releaseAt: releaseMs, loggedIn }));
   }, [now, offset, releaseMs, loggedIn]);
 
-  // Music: the backsound plays the Mooniverse song until the rift is open, then the K3 song.
+  // Music: silent on "Sentuh" and while the crack plays; the backsound starts once the rift is open.
   const riftOpen = view !== "intro" && view !== "waiting" && view !== "cracking";
   useEffect(() => {
     window.dispatchEvent(new Event("k3:track"));

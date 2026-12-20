@@ -8,8 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 // Satu lagu untuk seluruh situs (countdown, beranda BK3N, /uauc, masuk/daftar).
+// Di stage teaser K3 musik baru masuk setelah retakan selesai terbuka (.k3-stage[data-rift]);
+// sebelum itu (layar "Sentuh" dan animasi retak) hening. Stage mengirim "k3:track" saat itu terjadi.
 const SRC = "/media/k3-backsound-128k.mp3";
-const pickTrack = () => SRC;
+const pickTrack = () => (document.querySelector(".k3-stage:not([data-rift])") ? null : SRC);
 const OFF_KEY = "bgm-off";
 const VOLUME = 0.35;
 
@@ -29,18 +31,26 @@ export function Backsound() {
   const [off, setOff] = useState(true); // diisi dari localStorage setelah mount
   const pathname = usePathname();
 
-  // Pilih lagu sesuai halaman; saat berganti tema, lagu baru langsung diputar bila musik sedang menyala.
-  // Stage K3 mengirim "k3:track" saat retakan terbuka, agar lagu ikut berganti tanpa pindah halaman.
+  // Pasang lagu saat halaman siap; di stage K3 tunggu sampai retakan terbuka ("k3:track").
   useEffect(() => {
     const a = ref.current;
     if (!a) return;
     const sync = () => {
       const want = pickTrack();
+      if (!want) {
+        if (a.dataset.track) {
+          a.pause();
+          a.removeAttribute("src");
+          a.load();
+          a.dataset.track = "";
+        }
+        return;
+      }
       if (a.dataset.track === want) return;
-      const wasPlaying = !a.paused;
       a.dataset.track = want;
       a.src = want;
-      if (wasPlaying) a.play().catch(() => {});
+      // Gesture "Sentuh" sudah membuka izin audio browser, jadi lagu bisa langsung masuk.
+      if (!muted.current && !readOff()) a.play().catch(() => {});
     };
     sync();
     window.addEventListener("k3:track", sync);
@@ -58,6 +68,9 @@ export function Backsound() {
     const start = (e?: Event) => {
       // Sentuhan pertama pada tombol speaker ditangani oleh toggle(), bukan di sini.
       if (muted.current || (e && btn.current?.contains(e.target as Node))) return;
+      // Belum ada lagu (stage K3 sebelum retakan terbuka): jangan play() tanpa sumber,
+      // nanti sync() yang memutar saat lagu dipasang.
+      if (!a.getAttribute("src")) return;
       a.play().then(
         () => cleanup(),
         () => {},
@@ -90,9 +103,19 @@ export function Backsound() {
   function toggle() {
     const a = ref.current;
     if (!a) return;
-    if (a.paused) {
+    const hasTrack = !!a.getAttribute("src");
+    if (a.paused || !hasTrack) {
+      if (!hasTrack && !muted.current && !readOff()) {
+        // Hening karena stage belum membuka retakan: tombol ini berarti "matikan musik nanti".
+        muted.current = true;
+        setOff(true);
+        try {
+          localStorage.setItem(OFF_KEY, "1");
+        } catch {}
+        return;
+      }
       muted.current = false;
-      a.play().catch(() => {});
+      if (hasTrack) a.play().catch(() => {});
       setOff(false);
       try {
         localStorage.removeItem(OFF_KEY);
