@@ -7,12 +7,9 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-const SRC = "/media/backsound-128k.mp3";
-// Halaman bertema Bulan K3 Nasional (.or-page: beranda BK3N & /uauc) memakai lagu sendiri,
-// begitu juga stage teaser K3 setelah retakan terbuka (.k3-stage[data-rift]) dan halaman masuk/daftar K3 (.k3a-scene);
-// sebelum itu lagu Mooniverse.
-const SRC_BK3N = "/media/bk3n-backsound-128k.mp3";
-const pickTrack = () => (document.querySelector(".or-page, .k3-stage[data-rift], .k3a-scene") ? SRC_BK3N : SRC);
+// Satu lagu untuk seluruh situs (countdown, beranda BK3N, /uauc, masuk/daftar).
+const SRC = "/media/k3-backsound-128k.mp3";
+const pickTrack = () => SRC;
 const OFF_KEY = "bgm-off";
 const VOLUME = 0.35;
 
