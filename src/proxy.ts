@@ -15,6 +15,8 @@ export async function proxy(req: NextRequest) {
   }
   // Tiket Saya digantikan halaman Status (QR anggota); tautan lama (mis. di email) diarahkan ke sana.
   if (p === "/tiket-saya" || p.startsWith("/tiket-saya/")) return NextResponse.redirect(new URL("/status", req.url));
+  // Halaman event Mooniverse lama (/event/<slug>) digantikan hub Event Bulan K3.
+  if (p.startsWith("/event/")) return NextResponse.redirect(new URL("/event", req.url));
   if (!hasSession) {
     if (p.startsWith("/admin") && !p.startsWith("/admin/login")) return NextResponse.redirect(new URL(`/admin/login?next=${encodeURIComponent(p)}`, req.url));
     if (p.startsWith("/status") || p.startsWith("/profil") || p.startsWith("/antrean") || p.startsWith("/konfirmasi")) {

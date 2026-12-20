@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
-import { FEATURED_PATH } from "./config";
+import { K3_EVENTS, K3_EVENT_GROUPS } from "@/components/bk3n/events/catalog";
+import { EventIcon } from "@/components/bk3n/events/event-icon";
 
 /**
  * Site navigation, one list for both places it shows:
@@ -25,7 +26,7 @@ const I = (d: string) => (
 
 export const NAV: NavItem[] = [
   { href: "/", label: "Beranda", match: (p) => p === "/", icon: I("M4 11.5 12 5l8 6.5M6 10v9h4.5v-5h3v5H18v-9") },
-  { href: FEATURED_PATH, label: "Event", match: (p) => p.startsWith("/event"), icon: I("M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z") },
+  { href: "/event", label: "Event", match: (p) => p.startsWith("/event"), icon: I("M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z") },
   { href: "/status", label: "Status", short: "Status", match: (p) => p.startsWith("/status"), icon: I("M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM12 8.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 14.5l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z") },
   { href: "/leaderboard", label: "Leaderboard", match: (p) => p.startsWith("/leaderboard"), icon: I("M3.5 20h17M5 20v-6h4.5v6M9.5 20V8h5v12M14.5 20v-8.5H19V20M12 3.2l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z") },
   { href: "/faq", label: "FAQ", match: (p) => p.startsWith("/faq"), icon: I("M12 20.5a8.5 8.5 0 1 0-8.5-8.5c0 1.5.4 3 1.1 4.2L3.5 20.5l4.3-1.1a8.4 8.4 0 0 0 4.2 1.1zM9.6 9.5a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.8-.9 1.4v.4M12 16.3v.1") },
@@ -96,20 +97,59 @@ export function PillNav() {
         <i />
         <i />
       </span>
-      {NAV.map((n, i) => (
-        <Link
-          key={n.href}
-          href={n.href}
-          data-nav-item=""
-          onClick={onPick(n.href)}
-          transitionTypes={["nav-page"]}
-          aria-current={i === active ? "page" : undefined}
-          className="site-nav-link font-hud relative rounded-full px-4 py-1.5 text-[15px] font-bold uppercase tracking-[0.08em]"
-        >
-          {n.label}
-        </Link>
-      ))}
+      {NAV.map((n, i) => {
+        const link = (
+          <Link
+            key={n.href}
+            href={n.href}
+            data-nav-item=""
+            onClick={onPick(n.href)}
+            transitionTypes={["nav-page"]}
+            aria-current={i === active ? "page" : undefined}
+            aria-haspopup={n.href === "/event" ? "true" : undefined}
+            className="site-nav-link font-hud relative rounded-full px-4 py-1.5 text-[15px] font-bold uppercase tracking-[0.08em]"
+          >
+            {n.label}
+          </Link>
+        );
+        return n.href === "/event" ? (
+          <div key={n.href} className="site-nav-drop">
+            {link}
+            <EventMenu onPick={onPick("/event")} />
+          </div>
+        ) : (
+          link
+        );
+      })}
     </nav>
+  );
+}
+
+/**
+ * Event dropdown (PC): opens on hover or keyboard focus, lists every Bulan K3 event by group and
+ * jumps to its section on /event. Phone & tablet get chips on the page instead (no hover there).
+ */
+function EventMenu({ onPick }: { onPick: (e: MouseEvent<HTMLAnchorElement>) => void }) {
+  return (
+    <div className="site-nav-menu">
+      <div className="site-nav-menu-in">
+        {K3_EVENT_GROUPS.map((g) => (
+          <div key={g.group}>
+            <p>{g.label}</p>
+            <ul>
+              {K3_EVENTS.filter((e) => e.group === g.group).map((e) => (
+                <li key={e.key}>
+                  <Link href={`/event#${e.key}`} onClick={onPick}>
+                    <EventIcon d={e.icon} />
+                    {e.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

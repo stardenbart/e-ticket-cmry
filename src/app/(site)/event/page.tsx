@@ -1,40 +1,78 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { listFilterOptions, listPublicEvents } from "@/lib/events";
-import { PageHero, StickerNote } from "@/components/site/ornaments";
-import { EventCard } from "@/components/site/event-card";
-import { EventFilters, parseFilters } from "@/components/site/event-filters";
+import { currentUser } from "@/lib/auth";
+import { mySignups, signupCounts } from "@/lib/bk3n/event-signups";
+import { K3_EVENTS, K3_EVENT_DATES, K3_EVENT_GROUPS } from "@/components/bk3n/events/catalog";
+import { EventIcon } from "@/components/bk3n/events/event-icon";
+import { SignupButton } from "@/components/bk3n/events/signup-button";
+import "./events.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Jelajah Event" };
+export const metadata: Metadata = { title: "Event" };
+export const viewport: Viewport = { themeColor: "#101D32" };
 
-export default async function ExplorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const sp = await searchParams;
-  const { values, query } = parseFilters(sp);
-  const showPast = sp.selesai === "1";
-  const [events, opts] = await Promise.all([listPublicEvents({ ...query, includePast: showPast, limit: 120 }), listFilterOptions()]);
+/** Semua event Bulan K3 dalam satu halaman; navbar (PC) dan chip (HP) melompat ke #key tiap event. */
+export default async function EventsPage() {
+  const u = await currentUser();
+  const [mine, counts] = await Promise.all([u ? mySignups(u.id) : Promise.resolve(new Set<string>()), signupCounts()]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-16 sm:pt-20">
-      <PageHero title="Jelajah Event" subtitle={`${events.length} event ditemukan`}>
-        <Link href={showPast ? "/event" : "/event?selesai=1"} className="mt-4 inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold text-[#9afcff] ring-1 ring-[#9afcff]/40 hover:bg-white/10">
-          {showPast ? "Sembunyikan event yang sudah selesai" : "Tampilkan juga event yang sudah selesai"}
-        </Link>
-      </PageHero>
-      <EventFilters action="/event" values={values} cities={opts.cities} types={opts.types} />
-      <div className="mt-10">
-        {events.length ? (
-          <div className="grid justify-center gap-7 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),360px))]">
-            {events.map((e, i) => (
-              <EventCard key={e.id} e={e} index={i} />
-            ))}
-          </div>
-        ) : (
-          <StickerNote sticker="cowWink" title="Event tidak ditemukan">
-            Coba ubah kata kunci atau filter. <Link href="/event" className="font-semibold text-cimory-blue underline">Reset filter</Link>
-          </StickerNote>
-        )}
-      </div>
+    <div className="theme-order or-page k3e-page mx-auto max-w-6xl px-4 pb-16 pt-10 sm:pt-14">
+      <header className="text-center lg:text-left">
+        <h1 className="or-display or-title text-[2.8rem] sm:text-[3.6rem]">Event</h1>
+        <p className="or-cinzel mt-1 text-sm font-bold text-[var(--or-gold)]">The Magic of Safety · {K3_EVENT_DATES}</p>
+        <div aria-hidden className="or-rule mx-auto mt-4 max-w-xs lg:mx-0">
+          <i />
+        </div>
+      </header>
+
+      <nav className="k3e-chips" aria-label="Lompat ke event">
+        {K3_EVENTS.map((e) => (
+          <a key={e.key} href={`#${e.key}`}>
+            {e.short}
+          </a>
+        ))}
+      </nav>
+
+      {K3_EVENT_GROUPS.map((g) => {
+        const items = K3_EVENTS.filter((e) => e.group === g.group);
+        return (
+          <section key={g.group} className="k3e-group" aria-labelledby={`g-${g.group}`}>
+            <div className="k3e-ghead">
+              <h2 id={`g-${g.group}`}>{g.label}</h2>
+              <p>{g.note}</p>
+            </div>
+            <div className="k3e-list">
+              {items.map((e) => (
+                <article key={e.key} id={e.key} className="k3e-card" data-group={e.group} aria-labelledby={`t-${e.key}`}>
+                  <div className="k3e-icon">
+                    <EventIcon d={e.icon} />
+                  </div>
+                  <div className="k3e-body">
+                    <h3 id={`t-${e.key}`}>{e.title}</h3>
+                    <p className="k3e-when">{e.when}</p>
+                    <p className="k3e-blurb">{e.blurb}</p>
+                    {e.points && <p className="k3e-points">{e.points}</p>}
+                    {e.action.type === "link" ? (
+                      <div className="k3e-act">
+                        <Link className="k3e-btn" href={e.action.href}>
+                          {e.action.label}
+                        </Link>
+                      </div>
+                    ) : e.action.type === "signup" ? (
+                      <SignupButton eventKey={e.key} initial={mine.has(e.key)} count={counts[e.key] ?? 0} signedIn={!!u} />
+                    ) : (
+                      <div className="k3e-act">
+                        <span className="k3e-soon">{e.action.label}</span>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

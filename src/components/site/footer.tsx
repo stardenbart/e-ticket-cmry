@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { CimoryLogo, Logo } from "./header";
 import { MvImg } from "./ornaments";
-import { FEATURED_PATH } from "./config";
 
 export function SiteFooter() {
   const link = "font-hud rounded-full px-3 py-1.5 text-base font-semibold tracking-wide text-[#dbe4ff] transition hover:bg-white/10 hover:text-[#9afcff]";
@@ -27,7 +26,7 @@ export function SiteFooter() {
         <nav aria-label="Tautan footer" className="mt-6 flex flex-wrap justify-center gap-1">
           <Link href="/" className={link}>Beranda</Link>
           <Link href="/uauc" className={`site-bk3n-only hidden ${link}`}>Daily UAUC</Link>
-          <Link href={FEATURED_PATH} className={`site-mv-only ${link}`}>Event</Link>
+          <Link href="/event" className={`site-mv-only ${link}`}>Event</Link>
           <Link href="/status" className={`site-mv-only ${link}`}>Status</Link>
           <Link href="/faq" className={link}>FAQ</Link>
           <Link href="/syarat" className={link}>Syarat &amp; Ketentuan</Link>

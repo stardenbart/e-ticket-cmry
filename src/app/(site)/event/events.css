@@ -1,0 +1,67 @@
+/* Event Bulan K3: kartu perkamen (mengikuti poster), teks navy, ikon hijau tua. Gerak: transform/opacity. */
+html:has(.k3e-page) { scroll-behavior: smooth; scroll-padding-top: 6.5rem; }
+@media (prefers-reduced-motion: reduce) { html:has(.k3e-page) { scroll-behavior: auto; } }
+
+.k3e-page { --p-ink: #1b2a44; --p-ink-2: #4b5468; --p-green: #1f4d3b; --p-gold: #b88a36; }
+
+/* Chip lompat: HP & tablet (PC memakai dropdown navbar). */
+.k3e-chips { display: flex; gap: 0.5rem; overflow-x: auto; margin: 1.4rem -1rem 0; padding: 0.4rem 1rem; scrollbar-width: none;
+  position: sticky; top: 4rem; z-index: 5; background: linear-gradient(rgb(10 20 36 / 0.92), rgb(10 20 36 / 0.92)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.k3e-chips::-webkit-scrollbar { display: none; }
+.k3e-chips a { flex: none; padding: 0.45rem 0.95rem; border-radius: 99px; border: 1px solid rgb(215 168 78 / 0.45); color: #f2d28c; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.k3e-chips a:active { transform: scale(0.96); }
+@media (min-width: 1024px) { .k3e-chips { display: none; } }
+
+.k3e-group { margin-top: 2.4rem; }
+.k3e-ghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 1rem; margin-bottom: 1rem; }
+.k3e-ghead h2 { margin: 0; font-family: var(--font-cinzel), "Cinzel", Palatino, serif; font-weight: 700; font-size: 1.35rem; letter-spacing: 0.08em; color: #f2d28c; }
+.k3e-ghead p { margin: 0; font-size: 0.85rem; color: rgb(244 232 211 / 0.7); }
+.k3e-list { display: grid; gap: 1.1rem; }
+@media (min-width: 768px) { .k3e-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .k3e-group:first-of-type .k3e-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.k3e-card {
+  position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1rem; padding: 1.3rem 1.3rem 1.3rem 1.2rem; border-radius: 6px;
+  color: var(--p-ink); scroll-margin-top: 7rem;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgb(255 250 235 / 0.7), transparent 55%),
+    radial-gradient(80% 70% at 100% 100%, rgb(160 120 60 / 0.25), transparent 70%),
+    linear-gradient(180deg, #f3e6c6, #e7d2a4);
+  box-shadow: inset 0 0 0 1px rgb(120 85 35 / 0.35), inset 0 0 18px rgb(120 85 35 / 0.25), 0 14px 26px -14px rgb(0 0 0 / 0.7);
+}
+/* Ujung gulungan kiri & kanan */
+.k3e-card::before, .k3e-card::after { content: ""; position: absolute; top: 6px; bottom: 6px; width: 9px; border-radius: 6px;
+  background: linear-gradient(90deg, #c9ab70, #f1e2bf 45%, #b8955a); box-shadow: 0 2px 4px rgb(0 0 0 / 0.35); }
+.k3e-card::before { left: -5px; } .k3e-card::after { right: -5px; }
+.k3e-card:target { animation: k3e-flash 1.4s var(--a-ease-out, ease-out); }
+@keyframes k3e-flash { 0% { box-shadow: inset 0 0 0 1px rgb(120 85 35 / 0.35), 0 0 0 3px rgb(247 197 65 / 0.9), 0 14px 26px -14px rgb(0 0 0 / 0.7); } }
+
+.k3e-icon { width: 3.2rem; height: 3.2rem; border-radius: 50%; display: grid; place-items: center; color: var(--p-green);
+  background: rgb(31 77 59 / 0.1); box-shadow: inset 0 0 0 1.5px rgb(31 77 59 / 0.35); }
+.k3e-icon svg { width: 1.8rem; height: 1.8rem; }
+.k3e-card[data-group="segera"] .k3e-icon { color: rgb(31 77 59 / 0.6); }
+.k3e-body { min-width: 0; }
+.k3e-body h3 { margin: 0; font-family: var(--font-cinzel), "Cinzel", Palatino, serif; font-weight: 700; font-size: 1.15rem; line-height: 1.25; color: var(--p-ink); }
+.k3e-when { margin: 0.2rem 0 0; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; color: var(--p-gold); }
+.k3e-blurb { margin: 0.55rem 0 0; font-size: 0.9rem; line-height: 1.5; color: var(--p-ink-2); text-wrap: pretty; }
+.k3e-points { margin: 0.5rem 0 0; font-size: 0.82rem; font-weight: 600; color: var(--p-green); }
+
+.k3e-act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.95rem; }
+.k3e-btn { display: inline-flex; align-items: center; min-height: 42px; padding: 0 1.3rem; border: 0; border-radius: 99px; cursor: pointer;
+  font: 700 0.85rem var(--font-cinzel), "Cinzel", Palatino, serif; letter-spacing: 0.08em; text-transform: uppercase; color: #f4e8d3;
+  background: linear-gradient(180deg, #2a5f4a, #1f4d3b); box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.5); transition: transform 120ms; }
+.k3e-btn:hover { filter: brightness(1.1); }
+.k3e-btn:active { transform: scale(0.97); }
+.k3e-btn:disabled { opacity: 0.6; cursor: default; }
+.k3e-btn:focus-visible, .k3e-undo:focus-visible, .k3e-chips a:focus-visible { outline: 2px solid #f7c541; outline-offset: 2px; }
+.k3e-soon { display: inline-flex; align-items: center; min-height: 34px; padding: 0 0.9rem; border-radius: 99px; border: 1px dashed rgb(27 42 68 / 0.45);
+  font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; color: var(--p-ink-2); }
+.k3e-done { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 42px; padding: 0 1rem; border-radius: 99px; background: rgb(31 77 59 / 0.14);
+  color: var(--p-green); font-weight: 700; font-size: 0.9rem; animation: k3e-in 360ms var(--a-ease-out, ease-out); }
+.k3e-done svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes k3e-in { from { transform: scale(0.85); opacity: 0; } }
+.k3e-undo { border: 0; background: none; padding: 0.4rem 0.2rem; font-size: 0.82rem; color: var(--p-ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.k3e-count { flex-basis: 100%; margin: 0; font-size: 0.8rem; color: var(--p-ink-2); }
+.k3e-err { flex-basis: 100%; margin: 0; font-size: 0.82rem; color: #9b2c1f; }
+
+@media (prefers-reduced-motion: reduce) { .k3e-card:target, .k3e-done { animation: none; } }
