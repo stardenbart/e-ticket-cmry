@@ -26,7 +26,7 @@ const I = (d: string) => (
 export const NAV: NavItem[] = [
   { href: "/", label: "Beranda", match: (p) => p === "/", icon: I("M4 11.5 12 5l8 6.5M6 10v9h4.5v-5h3v5H18v-9") },
   { href: FEATURED_PATH, label: "Event", match: (p) => p.startsWith("/event"), icon: I("M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z") },
-  { href: "/tiket-saya", label: "Tiket Saya", short: "Tiket", match: (p) => p.startsWith("/tiket-saya"), icon: I("M4 8a2 2 0 0 0 0 4v4h16v-4a2 2 0 0 1 0-4V4H4zM14 4v16M14 4v4m0 4v4") },
+  { href: "/status", label: "Status", short: "Status", match: (p) => p.startsWith("/status"), icon: I("M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6zM12 8.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 14.5l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z") },
   { href: "/leaderboard", label: "Leaderboard", match: (p) => p.startsWith("/leaderboard"), icon: I("M3.5 20h17M5 20v-6h4.5v6M9.5 20V8h5v12M14.5 20v-8.5H19V20M12 3.2l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z") },
   { href: "/faq", label: "FAQ", match: (p) => p.startsWith("/faq"), icon: I("M12 20.5a8.5 8.5 0 1 0-8.5-8.5c0 1.5.4 3 1.1 4.2L3.5 20.5l4.3-1.1a8.4 8.4 0 0 0 4.2 1.1zM9.6 9.5a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.8-.9 1.4v.4M12 16.3v.1") },
 ];

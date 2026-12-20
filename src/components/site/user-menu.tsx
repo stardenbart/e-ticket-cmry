@@ -79,7 +79,7 @@ export function UserMenu({ user }: { user: U }) {
               <p className="truncate text-xs text-muted">{user.email}</p>
             </div>
           )}
-          {/* Event, Tiket Saya, Leaderboard & FAQ live in the nav (header pill on PC, tab bar on phone/tablet). */}
+          {/* Event, Status, Leaderboard & FAQ live in the nav (header pill on PC, tab bar on phone/tablet). */}
           <Link href="/prize" className={item} role="menuitem">Prize &amp; Pemenang</Link>
           {user ? (
             <>

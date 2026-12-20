@@ -13,9 +13,11 @@ export async function proxy(req: NextRequest) {
   if (isTeaserLockedPath(p) && teaserRedirects(teaserPhase(await k3SettingsCached(), Date.now()), p)) {
     return NextResponse.redirect(new URL("/", req.url));
   }
+  // Tiket Saya digantikan halaman Status (QR anggota); tautan lama (mis. di email) diarahkan ke sana.
+  if (p === "/tiket-saya" || p.startsWith("/tiket-saya/")) return NextResponse.redirect(new URL("/status", req.url));
   if (!hasSession) {
     if (p.startsWith("/admin") && !p.startsWith("/admin/login")) return NextResponse.redirect(new URL(`/admin/login?next=${encodeURIComponent(p)}`, req.url));
-    if (p.startsWith("/tiket-saya") || p.startsWith("/profil") || p.startsWith("/antrean") || p.startsWith("/konfirmasi")) {
+    if (p.startsWith("/status") || p.startsWith("/profil") || p.startsWith("/antrean") || p.startsWith("/konfirmasi")) {
       return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(p + req.nextUrl.search)}`, req.url));
     }
   }

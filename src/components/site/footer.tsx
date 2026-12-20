@@ -28,7 +28,7 @@ export function SiteFooter() {
           <Link href="/" className={link}>Beranda</Link>
           <Link href="/uauc" className={`site-bk3n-only hidden ${link}`}>Daily UAUC</Link>
           <Link href={FEATURED_PATH} className={`site-mv-only ${link}`}>Event</Link>
-          <Link href="/tiket-saya" className={`site-mv-only ${link}`}>Tiket Saya</Link>
+          <Link href="/status" className={`site-mv-only ${link}`}>Status</Link>
           <Link href="/faq" className={link}>FAQ</Link>
           <Link href="/syarat" className={link}>Syarat &amp; Ketentuan</Link>
           <Link href="/privasi" className={link}>Kebijakan Privasi</Link>
