@@ -1,0 +1,30 @@
+/* FAQ Bulan K3: akordeon native <details>, panel navy-emas. */
+html:has(.k3f-page) { scroll-padding-top: 6.5rem; }
+.k3f-page { --gold: #d7a84e; --gold-hi: #f2d28c; --ivory: #f4e8d3; --ivory-2: rgb(244 232 211 / 0.74); --cinzel: var(--font-cinzel), "Cinzel", Palatino, serif; }
+.k3f-jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1.6rem; }
+.k3f-jump a { padding: 0.45rem 1rem; border-radius: 99px; border: 1px solid rgb(215 168 78 / 0.45); color: var(--gold-hi); font-size: 0.86rem; font-weight: 600; }
+.k3f-jump a:hover { background: rgb(215 168 78 / 0.1); }
+.k3f-jump a:focus-visible { outline: 2px solid #f7c541; outline-offset: 2px; }
+
+.k3f-group { margin-top: 2.2rem; }
+.k3f-group h2 { margin: 0 0 0.8rem; font-family: var(--cinzel); font-weight: 700; font-size: 1.25rem; letter-spacing: 0.08em; color: var(--gold-hi); }
+.k3f-list { display: grid; gap: 0.6rem; }
+.k3f-item { border: 1px solid rgb(215 168 78 / 0.28); border-radius: 14px; background: linear-gradient(180deg, rgb(23 42 71 / 0.7), rgb(16 29 50 / 0.88)); transition: border-color 150ms; }
+.k3f-item[open] { border-color: rgb(215 168 78 / 0.55); }
+.k3f-item summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.25rem; padding: 0.8rem 1.1rem; cursor: pointer; list-style: none;
+  font-weight: 700; font-size: 1rem; line-height: 1.35; color: var(--ivory); border-radius: 14px; }
+.k3f-item summary::-webkit-details-marker { display: none; }
+.k3f-item summary:hover span { color: var(--gold-hi); }
+.k3f-item summary:focus-visible { outline: 2px solid #f7c541; outline-offset: 2px; }
+/* Tanda + yang berputar menjadi × */
+.k3f-item summary i { position: relative; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; border: 1px solid rgb(215 168 78 / 0.55); transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms; }
+.k3f-item summary i::before, .k3f-item summary i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.7rem; height: 1.5px; background: var(--gold-hi); transform: translate(-50%, -50%); }
+.k3f-item summary i::after { transform: translate(-50%, -50%) rotate(90deg); }
+.k3f-item[open] summary i { transform: rotate(45deg); background: rgb(215 168 78 / 0.15); }
+.k3f-a { padding: 0 1.1rem 1.1rem; color: var(--ivory-2); font-size: 0.95rem; line-height: 1.6; }
+.k3f-a b { color: var(--ivory); }
+.k3f-a a { color: var(--gold-hi); text-decoration: underline; text-underline-offset: 3px; }
+.k3f-item[open] .k3f-a { animation: k3f-in 260ms ease-out; }
+@keyframes k3f-in { from { opacity: 0; transform: translateY(-4px); } }
+.k3f-more { margin: 2.4rem 0 0; text-align: center; font-size: 0.9rem; color: var(--ivory-2); }
+@media (prefers-reduced-motion: reduce) { .k3f-item summary i { transition: none; } .k3f-item[open] .k3f-a { animation: none; } }
