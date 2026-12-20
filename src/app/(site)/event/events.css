@@ -6,7 +6,7 @@ html:has(.k3e-page) { scroll-behavior: smooth; scroll-padding-top: 6.5rem; }
 
 /* Chip lompat: HP & tablet (PC memakai dropdown navbar). */
 .k3e-chips { display: flex; gap: 0.5rem; overflow-x: auto; margin: 1.4rem -1rem 0; padding: 0.4rem 1rem; scrollbar-width: none;
-  position: sticky; top: 4rem; z-index: 5; background: linear-gradient(rgb(10 20 36 / 0.92), rgb(10 20 36 / 0.92)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  position: sticky; top: calc(5rem + 1px); z-index: 5; /* under the site header: h-20 + 1px border */ background: linear-gradient(rgb(10 20 36 / 0.92), rgb(10 20 36 / 0.92)); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .k3e-chips::-webkit-scrollbar { display: none; }
 .k3e-chips a { flex: none; padding: 0.45rem 0.95rem; border-radius: 99px; border: 1px solid rgb(215 168 78 / 0.45); color: #f2d28c; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
 .k3e-chips a:active { transform: scale(0.96); }
