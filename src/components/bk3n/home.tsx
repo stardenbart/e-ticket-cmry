@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { uaucFeed } from "@/lib/bk3n/feed";
 import { Bk3nFeed } from "./feed/feed";
+import { FeedCue } from "./feed/feed-cue";
 
 // Cahaya kerlip yang melayang: posisi & tempo tetap (tanpa acak) agar render server = klien.
 const FLIES: [number, number, number, number, number][] = [
@@ -42,7 +43,7 @@ export async function Bk3nHome() {
             </span>
           ))}
         </div>
-        <div className="relative mx-auto w-full max-w-4xl px-4 pb-20 pt-32 text-center">
+        <div className="bk-hero-inner relative mx-auto w-full max-w-4xl px-4 pb-20 pt-32 text-center">
           <h1 id="bk3n-title" className="mx-auto w-[min(88vw,40rem,calc((100svh-16rem)*1.61))]">
             {/* Logo event (sama dengan logo setelah ledakan di stage retakan, supaya serah-terimanya menyatu). */}
             {/* eslint-disable-next-line @next/next/no-img-element -- logo statis dengan srcset sendiri */}
@@ -63,12 +64,7 @@ export async function Bk3nHome() {
             </Link>
           </div>
         </div>
-        <a href="#bk-feed" className="bk-cue">
-          Feed
-          <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </a>
+        <FeedCue />
       </section>
       <Bk3nFeed initial={feed} loggedIn={loggedIn} googleEnabled={env.GOOGLE_ENABLED} />
     </div>

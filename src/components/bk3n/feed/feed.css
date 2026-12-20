@@ -107,7 +107,15 @@ html:has(.bk-home) .site-footer { display: none; }
   min-height: 44px; padding: 0.25rem 0.9rem; border: 0; background: none; cursor: pointer; color: var(--f-ivory-2, rgb(244 232 211 / 0.72));
   font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
 }
-.bk-cue svg { width: 18px; height: 18px; }
+.bk-cue svg { width: 18px; height: 18px; animation: bk-cue-nudge 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.bk-cue:active svg { transform: translateY(3px); animation: none; }
+@keyframes bk-cue-nudge { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(4px); } }
+
+/* Feed button glide (feed-cue.tsx): the hero drifts back and fades while the page glides up to the feed. */
+.bk-hero-inner, .bk-home .bk-cue { transition: transform 720ms cubic-bezier(0.65, 0, 0.35, 1), opacity 520ms ease; }
+.bk-swiping .bk-hero-inner { transform: translateY(-10svh) scale(0.94); opacity: 0; }
+.bk-swiping .bk-cue { opacity: 0; }
+
 .bk-cue:focus-visible { outline: 2px solid #f7c541; outline-offset: 2px; border-radius: 10px; }
 
 @media (min-width: 900px) {
@@ -118,5 +126,6 @@ html:has(.bk-home) .site-footer { display: none; }
   .bk-post { padding: 0.4rem 0.5rem 0.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bk-media img, .bk-phase button, .bk-feed-tabs button { transition: none; }
+  .bk-media img, .bk-phase button, .bk-feed-tabs button, .bk-hero-inner, .bk-home .bk-cue { transition: none; }
+  .bk-cue svg { animation: none; }
 }
