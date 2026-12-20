@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { FEATURED_PATH } from "./config";
 import { LOGOUT_PARAM } from "./navigation-ux";
 import { InstallMenuItem } from "./pwa";
 
@@ -80,15 +79,10 @@ export function UserMenu({ user }: { user: U }) {
               <p className="truncate text-xs text-muted">{user.email}</p>
             </div>
           )}
-          <div className="md:hidden">
-            <Link href={FEATURED_PATH} className={item} role="menuitem">Event</Link>
-            <Link href="/tiket-saya" className={item} role="menuitem">Tiket Saya</Link>
-            <Link href="/prize" className={item} role="menuitem">Prize</Link>
-            <Link href="/faq" className={item} role="menuitem">FAQ</Link>
-          </div>
+          {/* Event, Tiket Saya, Leaderboard & FAQ live in the nav (header pill on PC, tab bar on phone/tablet). */}
+          <Link href="/prize" className={item} role="menuitem">Prize &amp; Pemenang</Link>
           {user ? (
             <>
-              <Link href="/tiket-saya" className={`${item} hidden md:block`} role="menuitem">Tiket Saya</Link>
               <Link href="/profil" className={item} role="menuitem">Profil &amp; Identitas</Link>
               {user.isAdmin && <Link href="/admin" className={item} role="menuitem">Panel Admin</Link>}
               {(user.isStaff || user.isAdmin) && <Link href="/scanner" className={item} role="menuitem">Aplikasi Scanner</Link>}

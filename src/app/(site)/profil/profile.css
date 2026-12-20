@@ -1,0 +1,27 @@
+/* Profil Anggota (tema Bulan K3). Token & kulit form dari bk3n/auth/k3-auth.css (.k3-form). */
+.k3p-grid { display: grid; gap: 2rem; margin-top: 2rem; }
+.k3-profile .k3a-card { width: 100%; max-width: 26rem; }
+.k3p-house { margin: 0.9rem 0 0; text-align: center; font-family: var(--a-ceremonial); letter-spacing: 0.05em; color: var(--a-ivory-2); text-wrap: balance; }
+.k3p-house b { color: var(--a-gold-hi); font-weight: 700; }
+@media (min-width: 1024px) {
+  .k3p-grid { grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); align-items: start; gap: 2.5rem; }
+  .k3p-card { position: sticky; top: 6.5rem; }
+}
+
+/* ui.tsx Card / Button / Item in K3 dress. */
+/* Replaces the Mooniverse HUD panel (pink/cyan corner brackets, theme.css) with a quiet navy-gold panel. */
+.theme-mooniverse .k3-profile .rounded-2xl.border.bg-surface {
+  color: var(--a-ivory); border-radius: 16px; border-color: rgb(215 168 78 / 0.32);
+  background: linear-gradient(180deg, rgb(23 42 71 / 0.72), rgb(16 29 50 / 0.9));
+  box-shadow: inset 0 1px 0 rgb(244 232 211 / 0.06), 0 14px 28px -12px rgb(0 0 0 / 0.55);
+}
+.k3-profile dd { color: var(--a-ivory); }
+.k3-profile dt { letter-spacing: 0.12em; }
+.theme-mooniverse .k3-profile :is(button, a).bg-cimory-blue { width: auto; min-height: 46px; padding-inline: 1.75rem; font-size: 0.9rem; }
+.theme-mooniverse .k3-profile :is(button, a).border.bg-white {
+  min-height: 46px; padding-inline: 1.4rem; border-radius: 999px; background: transparent; color: var(--a-gold-hi);
+  border: 1px solid rgb(215 168 78 / 0.55); font-family: var(--a-ceremonial); font-weight: 700; letter-spacing: 0.06em;
+}
+.theme-mooniverse .k3-profile :is(button, a).border.bg-white:hover { background: rgb(215 168 78 / 0.1); }
+.theme-mooniverse .k3-profile :is(button, a).border.bg-white:active { transform: scale(0.97); }
+.k3-profile dd .font-mono { font-family: var(--font-jakarta), system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }

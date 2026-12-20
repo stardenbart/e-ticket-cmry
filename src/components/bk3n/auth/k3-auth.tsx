@@ -1,6 +1,7 @@
 "use client";
 
 import "./k3-auth.css";
+import { K3MemberCard } from "../member-card";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { registerK3Stage } from "@/components/k3/stage-presence";
@@ -123,31 +124,7 @@ export function K3AuthPanel({
           </button>
         </div>
 
-        <div className="k3a-card" aria-hidden>
-          <div className="hd">
-            <img src="/images/bk3n/k3-logo-96.webp" width={96} height={96} alt="" />
-            <p>KARTU ANGGOTA<span>BULAN K3 NASIONAL 2027</span></p>
-          </div>
-          <div className="bd">
-            <p className={`nm${shownName ? (shownName.length > 40 ? " xlong" : shownName.length > 22 ? " long" : "") : " empty"}`}>{shownName || "NAMA KAMU"}</p>
-            <p className={`nk${nik ? "" : " empty"}`}>{nik || "04.•••••"}</p>
-          </div>
-          <div className="ft">
-            <small>THE MAGIC OF SAFETY</small>
-            <div className="slot">
-              {crest ? (
-                <img key={crest} src={crest} alt="" />
-              ) : (
-                <>
-                  <svg viewBox="0 0 82 100">
-                    <path d="M41 3 L78 14 V52 C78 76 60 90 41 97 C22 90 4 76 4 52 V14 Z" fill="rgb(10 20 36 / 0.5)" stroke="#d7a84e" strokeWidth="1.6" strokeDasharray="4 3" />
-                  </svg>
-                  <b>?</b>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+        <K3MemberCard name={shownName} nik={nik} crest={crest} />
 
         {joined ? (
           <div className="k3a-done" role="status">

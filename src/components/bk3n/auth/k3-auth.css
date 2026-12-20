@@ -5,7 +5,8 @@
 
 /* Tokens on both the /login page and the panel opened over the countdown. */
 .k3-auth,
-.k3a-panel {
+.k3a-panel,
+.k3-form {
   --a-navy: #101d32;
   --a-navy-deep: #0a1424;
   --a-field: #0c1729;
@@ -100,47 +101,47 @@
 .k3a-seg[data-on="daftar"]::after { transform: translateX(100%); }
 .k3a-body { margin-top: 1.2rem; }
 
-.theme-mooniverse .k3a-drawer h1.k3a-h { text-shadow: none; text-transform: none; letter-spacing: 0.02em; color: var(--a-gold-hi); font-family: var(--a-ceremonial); background: none; -webkit-text-fill-color: currentColor; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) h1.k3a-h { text-shadow: none; text-transform: none; letter-spacing: 0.02em; color: var(--a-gold-hi); font-family: var(--a-ceremonial); background: none; -webkit-text-fill-color: currentColor; }
 .k3a-h { font-family: var(--a-ceremonial); font-weight: 700; color: var(--a-gold-hi); font-size: 1.45rem; line-height: 1.3; margin: 0; text-wrap: balance; }
 .k3a-sub { color: var(--a-ivory-2); margin: 0; }
 .k3a-done { display: grid; gap: 0.7rem; text-align: center; margin-top: 1.4rem; }
 
 .k3a-go,
-.theme-mooniverse .k3a-drawer :is(button, a).bg-cimory-blue {
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(button, a).bg-cimory-blue {
   display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 50px; border: 0; border-radius: 999px; cursor: pointer;
   font: 700 1rem var(--a-ceremonial); letter-spacing: 0.1em; text-transform: uppercase; color: var(--a-navy);
   background: linear-gradient(180deg, var(--a-gold-hi), var(--a-gold) 60%, var(--a-gold-lo)); box-shadow: 0 0.35rem 1rem rgb(0 0 0 / 0.35); filter: none;
 }
 .k3a-go { margin-top: 0.4rem; }
-.k3a-go:active, .theme-mooniverse .k3a-drawer :is(button, a).bg-cimory-blue:active { transform: scale(0.97); }
-.k3a-go:focus-visible, .theme-mooniverse .k3a-drawer :is(button, a):focus-visible { outline: 2px solid var(--a-safety); outline-offset: 2px; }
+.k3a-go:active, .theme-mooniverse :is(.k3a-drawer, .k3-form) :is(button, a).bg-cimory-blue:active { transform: scale(0.97); }
+.k3a-go:focus-visible, .theme-mooniverse :is(.k3a-drawer, .k3-form) :is(button, a):focus-visible { outline: 2px solid var(--a-safety); outline-offset: 2px; }
 
-/* Existing form components (ui.tsx, nik-fields, password-input) re-skinned inside the drawer. */
-.theme-mooniverse .k3a-drawer :is(.text-ink, label) { color: var(--a-ivory); }
-.theme-mooniverse .k3a-drawer .text-muted { color: var(--a-ivory-2); }
-.theme-mooniverse .k3a-drawer :is(.text-muted, .k3a-note) b { color: var(--a-gold-hi); font-weight: 600; }
-.theme-mooniverse .k3a-drawer .text-ok { color: #9fd8a6; }
-.theme-mooniverse .k3a-drawer .text-warn { color: #ffd98a; }
-.theme-mooniverse .k3a-drawer .text-cimory-red-dark { color: #ffb4a8; }
-.theme-mooniverse .k3a-drawer a.text-cimory-blue, .theme-mooniverse .k3a-drawer button.text-cimory-blue { color: var(--a-gold-hi); text-underline-offset: 3px; }
-.theme-mooniverse .k3a-drawer button.text-cimory-blue:hover { background: rgb(244 232 211 / 0.08); }
-.theme-mooniverse .k3a-drawer :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+/* Existing form components (ui.tsx, nik-fields, password-input) re-skinned inside the drawer and any .k3-form page (profil). */
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(.text-ink, label) { color: var(--a-ivory); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .text-muted { color: var(--a-ivory-2); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(.text-muted, .k3a-note) b { color: var(--a-gold-hi); font-weight: 600; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .text-ok { color: #9fd8a6; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .text-warn { color: #ffd98a; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .text-cimory-red-dark { color: #ffb4a8; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) a.text-cimory-blue, .theme-mooniverse :is(.k3a-drawer, .k3-form) button.text-cimory-blue { color: var(--a-gold-hi); text-underline-offset: 3px; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) button.text-cimory-blue:hover { background: rgb(244 232 211 / 0.08); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   min-height: 48px; font-size: 16px; color: var(--a-ivory); background-color: var(--a-field); border: 1px solid rgb(215 168 78 / 0.38); border-radius: 10px; caret-color: var(--a-safety);
 }
-.theme-mooniverse .k3a-drawer :is(input, select, textarea)::placeholder { color: rgb(244 232 211 / 0.46); }
-.theme-mooniverse .k3a-drawer :is(input, select, textarea):focus { border-color: var(--a-gold); box-shadow: 0 0 0 3px rgb(215 168 78 / 0.22); outline: none; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(input, select, textarea)::placeholder { color: rgb(244 232 211 / 0.46); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(input, select, textarea):focus { border-color: var(--a-gold); box-shadow: 0 0 0 3px rgb(215 168 78 / 0.22); outline: none; }
 /* Chrome autofill would paint saved logins white. */
-.theme-mooniverse .k3a-drawer input:-webkit-autofill,
-.theme-mooniverse .k3a-drawer input:-webkit-autofill:hover { -webkit-text-fill-color: var(--a-ivory); -webkit-box-shadow: 0 0 0 100px var(--a-field) inset; transition: background-color 9999s; }
-.theme-mooniverse .k3a-drawer input:-webkit-autofill:focus { -webkit-text-fill-color: var(--a-ivory); -webkit-box-shadow: 0 0 0 100px var(--a-field) inset, 0 0 0 3px rgb(215 168 78 / 0.22); }
-.theme-mooniverse .k3a-drawer :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--a-gold); }
-.theme-mooniverse .k3a-drawer input.mv-otp { background: var(--a-field) !important; border-color: rgb(215 168 78 / 0.45) !important; color: var(--a-ivory) !important; }
-.theme-mooniverse .k3a-drawer input.mv-otp:focus { border-color: var(--a-gold) !important; box-shadow: 0 0 0 3px rgb(215 168 78 / 0.25) !important; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) input:-webkit-autofill,
+.theme-mooniverse :is(.k3a-drawer, .k3-form) input:-webkit-autofill:hover { -webkit-text-fill-color: var(--a-ivory); -webkit-box-shadow: 0 0 0 100px var(--a-field) inset; transition: background-color 9999s; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) input:-webkit-autofill:focus { -webkit-text-fill-color: var(--a-ivory); -webkit-box-shadow: 0 0 0 100px var(--a-field) inset, 0 0 0 3px rgb(215 168 78 / 0.22); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--a-gold); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) input.mv-otp { background: var(--a-field) !important; border-color: rgb(215 168 78 / 0.45) !important; color: var(--a-ivory) !important; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) input.mv-otp:focus { border-color: var(--a-gold) !important; box-shadow: 0 0 0 3px rgb(215 168 78 / 0.25) !important; }
 /* Alerts (ui.tsx Alert tones) become tinted navy notes. */
-.theme-mooniverse .k3a-drawer :is(.bg-blue-50, .bg-green-50, .bg-amber-50, .bg-red-50) { background: rgb(244 232 211 / 0.07); color: var(--a-ivory); --tw-ring-color: rgb(215 168 78 / 0.35); }
-.theme-mooniverse .k3a-drawer .bg-red-50 { --tw-ring-color: rgb(255 140 120 / 0.55); color: #ffd6ce; }
-.theme-mooniverse .k3a-drawer .bg-green-50 { --tw-ring-color: rgb(159 216 166 / 0.5); }
-.theme-mooniverse .k3a-drawer .bg-line { background: rgb(215 168 78 / 0.25); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) :is(.bg-blue-50, .bg-green-50, .bg-amber-50, .bg-red-50) { background: rgb(244 232 211 / 0.07); color: var(--a-ivory); --tw-ring-color: rgb(215 168 78 / 0.35); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .bg-red-50 { --tw-ring-color: rgb(255 140 120 / 0.55); color: #ffd6ce; }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .bg-green-50 { --tw-ring-color: rgb(159 216 166 / 0.5); }
+.theme-mooniverse :is(.k3a-drawer, .k3-form) .bg-line { background: rgb(215 168 78 / 0.25); }
 
 @media (min-width: 900px) {
   .k3a-drawer { top: 0; left: auto; width: min(32rem, 100vw); max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid rgb(215 168 78 / 0.5);

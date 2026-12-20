@@ -7,8 +7,8 @@ import { FEATURED_PATH } from "./config";
 
 /**
  * Site navigation, one list for both places it shows:
- * - PillNav: desktop pill in the header. One pill slides to the active item.
- * - TabBar: phone tab bar at the bottom. One gold marker slides to the active tab.
+ * - PillNav: PC (lg and up) pill in the header. One pill slides to the active item.
+ * - TabBar: phone & tablet (under lg) tab bar at the bottom. One gold marker slides to the active tab.
  *
  * The marker moves the moment a link is clicked (optimistic), not when the next page has loaded.
  * Nav links carry the "nav-page" transition type, which page-transition.tsx turns into the
@@ -89,7 +89,7 @@ export function PillNav() {
   const box = useRef<HTMLElement>(null);
   useMarker(box, active);
   return (
-    <nav ref={box} aria-label="Navigasi utama" className="site-nav relative hidden items-center gap-1 rounded-full p-1 md:flex">
+    <nav ref={box} aria-label="Navigasi utama" className="site-nav relative hidden items-center gap-1 rounded-full p-1 lg:flex">
       {/* Three pieces (cap, stretch, cap) so the pill can change width with transform only, without squashing its round ends. */}
       <span aria-hidden className="site-nav-pill">
         <i />
@@ -113,13 +113,13 @@ export function PillNav() {
   );
 }
 
-/** Phone tab bar (under md). A gold line slides above the active tab. */
+/** Phone & tablet tab bar (under lg, 1024px; PC uses PillNav). A gold line slides above the active tab. */
 export function TabBar() {
   const { active, onPick } = useActiveNav();
   const box = useRef<HTMLElement>(null);
   useMarker(box, active);
   return (
-    <nav ref={box} aria-label="Navigasi utama" className="site-tabbar md:hidden">
+    <nav ref={box} aria-label="Navigasi utama" className="site-tabbar">
       <span aria-hidden className="site-tabbar-mark" />
       {NAV.map((n, i) => (
         <Link
