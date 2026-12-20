@@ -3,41 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { cx } from "@/components/ui";
-import { FEATURED_PATH } from "./config";
-
-const NAV = [
-  { href: "/", label: "Beranda", match: (p: string) => p === "/" },
-  { href: FEATURED_PATH, label: "Event", match: (p: string) => p.startsWith("/event") },
-  { href: "/tiket-saya", label: "Tiket Saya", match: (p: string) => p.startsWith("/tiket-saya") },
-  { href: "/prize", label: "Prize", match: (p: string) => p.startsWith("/prize") },
-  { href: "/faq", label: "FAQ", match: (p: string) => p.startsWith("/faq") },
-];
-
-/** Navigasi pil kaca; item aktif berupa pil putih. */
-export function PillNav() {
-  const pathname = usePathname();
-  return (
-    <nav aria-label="Navigasi utama" className="site-nav hidden items-center gap-1 rounded-full border border-[#9afcff]/40 bg-[#031726]/80 p-1 md:flex">
-      {NAV.map((n) => {
-        const active = n.match(pathname);
-        return (
-          <Link
-            key={n.href}
-            href={n.href}
-            aria-current={active ? "page" : undefined}
-            className={cx(
-              "font-hud rounded-full px-4 py-1.5 text-[15px] font-bold uppercase tracking-[0.08em] transition",
-              active ? "bg-[#ffffff] text-[#0827b5] shadow-[0_0_14px_rgba(255,255,255,0.55)]" : "text-white hover:bg-white/10 hover:text-[#9afcff]",
-            )}
-          >
-            {n.label}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
 
 /** Tandai header saat halaman sudah di-scroll (warna teks nav menyesuaikan latar). */
 export function ScrollFlag() {

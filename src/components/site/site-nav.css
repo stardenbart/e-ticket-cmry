@@ -1,0 +1,96 @@
+/* Site nav (site-nav.tsx): desktop pill nav + phone tab bar, and the page-change view transition.
+   Moves transform/opacity only. Mooniverse colours here; the K3 look sets the same variables in
+   theme-order.css (.k3-chrome / .or-page). */
+
+/* ---------- Desktop pill nav ---------- */
+.site-nav {
+  --nav-ink: #fff; --nav-hover: #9afcff; --nav-hover-bg: rgb(255 255 255 / 0.1); --nav-pill: #fff; --nav-pill-ink: #0827b5;
+  --nav-ease: cubic-bezier(0.34, 1.2, 0.5, 1); --nav-dur: 460ms;
+  border: 1px solid rgb(154 252 255 / 0.4);
+  background: rgb(3 23 38 / 0.8);
+}
+.site-nav-link { z-index: 1; color: var(--nav-ink); transition: color 200ms ease 60ms, background-color 150ms ease; }
+.site-nav-link:not([aria-current]):hover { color: var(--nav-hover); background: var(--nav-hover-bg); }
+.site-nav-link[aria-current] { color: var(--nav-pill-ink); }
+/* Before JS has measured (first paint): a plain highlight on the active link. */
+.site-nav:not([data-ready]) .site-nav-link[aria-current] { background: var(--nav-pill); }
+
+/* The sliding pill: two round caps + a 1px strip scaled to the gap, all moved by transform. */
+.site-nav-pill { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.site-nav[data-ready] .site-nav-pill { opacity: 1; }
+.site-nav[data-empty] .site-nav-pill { opacity: 0; }
+.site-nav-pill > i {
+  position: absolute; left: 0; top: var(--nav-y, 4px); height: var(--nav-h, 34px); background: var(--nav-pill);
+}
+.site-nav-pill > i:nth-child(1) {
+  width: calc(var(--nav-h, 34px) / 2); border-radius: 999px 0 0 999px;
+  transform: translateX(var(--nav-x, 0px));
+}
+.site-nav-pill > i:nth-child(2) {
+  width: 1px; transform-origin: 0 50%;
+  transform: translateX(calc(var(--nav-x, 0px) + var(--nav-h, 34px) / 2 - 1.5px)) scaleX(var(--nav-mid, 1));
+}
+.site-nav-pill > i:nth-child(3) {
+  width: calc(var(--nav-h, 34px) / 2); border-radius: 0 999px 999px 0;
+  transform: translateX(calc(var(--nav-x, 0px) + var(--nav-w, 34px) - var(--nav-h, 34px) / 2));
+}
+.site-nav[data-anim] .site-nav-pill > i { transition: transform var(--nav-dur) var(--nav-ease); }
+.site-nav[data-anim] .site-nav-pill { transition: opacity 200ms ease; }
+
+/* ---------- Phone tab bar ---------- */
+.theme-mooniverse { --tabbar-h: 0px; }
+.site-tabbar {
+  --tab-bg: rgb(3 23 38); --tab-line: rgb(154 252 255 / 0.25); --tab-ink: rgb(255 255 255 / 0.62); --tab-on: #9afcff;
+  position: fixed; inset-inline: 0; bottom: 0; z-index: 35;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--tab-bg); border-top: 1px solid var(--tab-line);
+  view-transition-name: site-tabbar;
+}
+.site-tab {
+  display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 44px;
+  color: var(--tab-ink); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
+  -webkit-tap-highlight-color: transparent; transition: color 180ms ease;
+}
+.site-tab svg { width: 22px; height: 22px; transition: transform 260ms cubic-bezier(0.34, 1.4, 0.5, 1); }
+.site-tab[aria-current] { color: var(--tab-on); }
+.site-tab[aria-current] svg { transform: translateY(-1px) scale(1.08); }
+.site-tab:active svg { transform: scale(0.9); }
+.site-tabbar-mark {
+  position: absolute; top: -1px; left: 0; width: 26px; height: 3px; border-radius: 0 0 3px 3px; background: var(--tab-on);
+  transform: translateX(calc(var(--nav-x, 0px) + var(--nav-w, 0px) / 2 - 13px)); opacity: 0;
+}
+.site-tabbar[data-ready] .site-tabbar-mark { opacity: 1; }
+.site-tabbar[data-empty] .site-tabbar-mark { opacity: 0; }
+.site-tabbar[data-anim] .site-tabbar-mark { transition: transform 420ms cubic-bezier(0.34, 1.25, 0.5, 1), opacity 200ms ease; }
+
+/* While the tab bar shows (phones), everything pinned to the bottom sits above it. */
+@media (max-width: 767px) {
+  .theme-mooniverse:has(.site-tabbar):not(:has(.k3-stage, .k3-auth)) { --tabbar-h: calc(60px + env(safe-area-inset-bottom)); padding-bottom: var(--tabbar-h); }
+  .theme-mooniverse .site-buybar { bottom: var(--tabbar-h); }
+  .theme-mooniverse .backsound-btn { bottom: calc(1.25rem + var(--tabbar-h)); }
+  .theme-mooniverse .site-help { bottom: calc(1.25rem + var(--tabbar-h)); }
+  .theme-mooniverse:has(.site-buybar) .backsound-btn,
+  .theme-mooniverse:has(.site-buybar) .site-help { bottom: calc(6rem + var(--tabbar-h)); }
+  .theme-mooniverse .site-pwa-banner { bottom: calc(0.75rem + var(--tabbar-h)); }
+  .theme-mooniverse:has(.site-buybar) .site-pwa-banner { bottom: calc(5.5rem + var(--tabbar-h)); }
+}
+
+/* ---------- Page change (page-transition.tsx) ---------- */
+::view-transition { pointer-events: none; }
+::view-transition-group(site-header),
+::view-transition-group(site-tabbar) { animation: none; z-index: 100; }
+::view-transition-old(site-header),
+::view-transition-old(site-tabbar) { display: none; }
+::view-transition-new(site-header),
+::view-transition-new(site-tabbar) { animation: none; }
+::view-transition-group(.page-swap) { animation-duration: 0s; }
+::view-transition-old(.page-swap) { animation: 140ms ease-in both site-page-out; }
+::view-transition-new(.page-swap) { animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both site-page-in; }
+@keyframes site-page-out { to { opacity: 0; } }
+@keyframes site-page-in { from { opacity: 0; transform: translateY(14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-nav[data-anim] .site-nav-pill > i, .site-tabbar[data-anim] .site-tabbar-mark, .site-tab svg { transition: none; }
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}

@@ -7,6 +7,9 @@ import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
 import { StarSky } from "@/components/site/ornaments";
 import { HelpBubble, RevealOnScroll } from "@/components/site/site-chrome";
+import { TabBar } from "@/components/site/site-nav";
+import { PageTransition } from "@/components/site/page-transition";
+import "@/components/site/site-nav.css";
 import { PwaSetup } from "@/components/site/pwa";
 import { Backsound } from "@/components/site/backsound";
 import { LogoutNotice, ScrollReset } from "@/components/site/navigation-ux";
@@ -59,13 +62,14 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
       </TeaserChrome>
       <main id="konten" className="relative z-10 flex-1">
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
       <TeaserChrome>
         <SiteFooter />
         <HelpBubble />
         <RevealOnScroll />
         <UaucPopup />
+        <TabBar />
       </TeaserChrome>
       {/* Tetap terpasang selama stage K3: lagu Mooniverse sebelum retakan, lagu K3 sesudahnya. */}
       <Backsound />

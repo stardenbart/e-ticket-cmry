@@ -80,7 +80,7 @@ export function PwaSetup() {
     <div
       role="dialog"
       aria-label="Pasang aplikasi"
-      className="fixed inset-x-3 bottom-24 z-40 flex animate-fade-up items-center gap-3 rounded-2xl border border-[#9afcff]/40 bg-[#031726]/95 p-3 shadow-[0_0_24px_rgba(247,20,247,0.35)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-sm"
+      className="site-pwa-banner fixed inset-x-3 bottom-24 z-40 flex animate-fade-up items-center gap-3 rounded-2xl border border-[#9afcff]/40 bg-[#031726]/95 p-3 shadow-[0_0_24px_rgba(247,20,247,0.35)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-5 sm:max-w-sm"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/app-192.png" alt="" width={44} height={44} className="size-11 shrink-0 rounded-xl" />

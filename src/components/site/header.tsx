@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { currentUser, isAdminRole } from "@/lib/auth";
 import { UserMenu } from "./user-menu";
-import { PillNav, ScrollFlag } from "./site-chrome";
+import { ScrollFlag } from "./site-chrome";
+import { PillNav } from "./site-nav";
+import { authUsesK3Theme } from "@/lib/bk3n/auth-theme";
 import { MvImg } from "./ornaments";
 
 /** Logo situs: ikon kepala sapi + nama acara. */
@@ -49,9 +51,14 @@ export async function SiteHeader() {
   const user = u
     ? { name: u.full_name, email: u.email, isAdmin: isAdminRole(u.role), isStaff: u.role === "GATE_STAFF" }
     : null;
+  // Bulan K3 on (teaser or BK3N home theme): the whole site chrome (header, footer, backdrop, tab bar)
+  // wears the K3 look on every page, via the .k3-chrome marker (theme-order.css).
+  const k3 = await authUsesK3Theme().catch(() => false);
   return (
-    <header className="site-header sticky top-0 z-40 border-b border-transparent transition-colors [.mv-scrolled_&]:border-[#f714f7]/30 [.mv-scrolled_&]:bg-[#020a17]/95">
+    // view-transition-name keeps the header still while page content changes (page-transition.tsx).
+    <header style={{ viewTransitionName: "site-header" }} className="site-header sticky top-0 z-40 border-b border-transparent transition-colors [.mv-scrolled_&]:border-[#f714f7]/30 [.mv-scrolled_&]:bg-[#020a17]/95">
       <ScrollFlag />
+      {k3 && <span hidden className="k3-chrome" />}
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-2">
