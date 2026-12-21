@@ -3,7 +3,7 @@
 //  - navigasi halaman : selalu ke jaringan; bila offline tampilkan /offline
 //  - /api, /admin, /scanner : tidak disentuh (scanner punya service worker sendiri di /sw.js)
 // Halaman berisi data pribadi (tiket, profil) sengaja TIDAK disimpan di cache.
-const VERSION = "site-v1";
+const VERSION = "site-v2"; // v2: owl app icons replace the cow (same file names)
 const OFFLINE = "/offline";
 const SHELL = [OFFLINE, "/app.webmanifest", "/icons/app-192.png", "/icons/app-512.png"];
 // Development (localhost): never cache. `next dev` keeps the same /_next/static file names across
