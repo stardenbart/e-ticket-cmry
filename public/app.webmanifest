@@ -1,7 +1,7 @@
 {
-  "name": "CMD Employee Gathering 2026 — Mooniverse",
-  "short_name": "Mooniverse",
-  "description": "Klaim tiket CMD Employee Gathering 2026 dan simpan e-ticket Anda.",
+  "name": "Bulan K3 Nasional 2027 — The Magic of Safety",
+  "short_name": "Bulan K3",
+  "description": "Daily UAUC, poin House, dan event Bulan K3 Nasional 2027 Cimory.",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",

@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   // PWA: bisa dipasang ke layar utama (Android: dialog "Pasang aplikasi"; iPhone: Bagikan → Tambah ke Layar Utama).
   manifest: "/app.webmanifest",
   icons: { icon: [{ url: "/icons/app-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "Mooniverse", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Bulan K3", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = { themeColor: "#020A17" };
