@@ -13,7 +13,7 @@ export function Logo({ size = "md" }: { size?: "md" | "lg" }) {
     <Link href="/" className="group flex items-center gap-2.5">
       <MvImg name={lg ? "cowHead" : "cowHeadSm"} eager={!lg} className={`site-logo-mv ${lg ? "h-16" : "h-10 sm:h-11"} w-auto`} />
       {/* eslint-disable-next-line @next/next/no-img-element -- logo Bulan K3 (gear K3), hanya di halaman .or-page */}
-      <img src={lg ? "/images/bk3n/k3-logo-192.webp" : "/images/bk3n/k3-logo-96.webp"} alt="" aria-hidden width={lg ? 196 : 98} height={lg ? 192 : 96} loading="lazy" className={`site-logo-bk3n-icon hidden ${lg ? "h-16" : "h-10 sm:h-11"} w-auto`} />
+      <img src={lg ? "/images/bk3n/k3-owl-192.webp" : "/images/bk3n/k3-owl-96.webp"} alt="" aria-hidden width={lg ? 249 : 124} height={lg ? 192 : 96} loading="lazy" className={`site-logo-bk3n-icon hidden ${lg ? "h-16" : "h-10 sm:h-11"} w-auto`} />
       <span className="site-logo-mv font-hud flex flex-col text-left leading-none">
         <span className={`${lg ? "text-lg" : "text-[13px] sm:text-[15px]"} font-bold uppercase tracking-[0.14em] text-white`}>CMD Employee</span>
         <span className={`${lg ? "text-sm" : "text-[11px] sm:text-xs"} site-logo-sub mt-1 font-bold uppercase tracking-[0.22em] text-[#9afcff]`}>Gathering 2026</span>

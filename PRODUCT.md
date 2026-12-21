@@ -51,7 +51,7 @@ It only works for people on Cimory's employee list. Identity is the NIK on their
 - Event logo: `public/images/bk3n/bulan-k3-nasional-2027.webp`
 - Nightscape: `public/images/bk3n/nightscape-*.webp`
 - Eight House crests: `public/images/bk3n/crests/*.webp`
-- K3 gear logo: `public/images/bk3n/k3-logo-*.webp`
+- K3 owl mark (owl in a gold safety helmet with the K3 gear): `public/images/bk3n/k3-owl-*.webp`, cut out of the design file main-logo.jpeg (black background removed; source not committed)
 - Guild banner SVG: `src/components/k3/guild-banner.tsx`
 - Mooniverse art: `public/images/mooniverse`
 

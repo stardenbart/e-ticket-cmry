@@ -10,7 +10,7 @@
   animation: k3l-show 400ms ease-out 180ms both;
 }
 .k3-loading-logo {
-  width: 4.5rem;
+  width: 5.75rem; /* owl mark, about 1.3:1 */
   height: auto;
   filter: drop-shadow(0 0 18px rgb(247 197 65 / 0.35));
   animation: k3l-breathe 1.8s ease-in-out infinite;

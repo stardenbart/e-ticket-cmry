@@ -8,7 +8,7 @@ export function K3MemberCard({ name, nik, crest, className = "" }: { name: strin
     <div className={`k3a-card ${className}`} aria-hidden>
       <div className="hd">
         {/* eslint-disable-next-line @next/next/no-img-element -- ikon kecil statis */}
-        <img src="/images/bk3n/k3-logo-96.webp" width={96} height={96} alt="" />
+        <img src="/images/bk3n/k3-owl-96.webp" width={124} height={96} alt="" />
         <p>
           KARTU ANGGOTA<span>BULAN K3 NASIONAL 2027</span>
         </p>

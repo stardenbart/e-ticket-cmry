@@ -70,7 +70,7 @@
   display: grid; grid-template-rows: auto 1fr auto; container-type: inline-size; animation: k3a-deal 800ms var(--a-ease-out) 300ms both; }
 @keyframes k3a-deal { from { transform: translateY(18px); opacity: 0; } }
 .k3a-card .hd { display: flex; align-items: center; gap: 0.6rem; }
-.k3a-card .hd img { width: 12%; height: auto; }
+.k3a-card .hd img { width: 15%; height: auto; }
 .k3a-card .hd p { margin: 0; font-family: var(--a-ceremonial); font-weight: 700; font-size: clamp(0.6rem, 2.5vw, 0.78rem); letter-spacing: 0.12em; line-height: 1.25; color: var(--a-gold-hi); }
 .k3a-card .hd p span { display: block; color: var(--a-ivory-2); font-weight: 400; letter-spacing: 0.2em; font-size: 0.85em; }
 .k3a-card .bd { align-self: end; padding-bottom: 3%; min-width: 0; }

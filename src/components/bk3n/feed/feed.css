@@ -111,7 +111,7 @@ html:has(.bk-home) .site-footer { display: none; }
 
 /* Empty, sign-in and "soon" cards */
 .bk-empty { align-content: center; justify-items: center; gap: 0.8rem; text-align: center; padding: 1.5rem; }
-.bk-empty > img { width: 84px; height: 84px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.5)); }
+.bk-empty > img { width: auto; height: 76px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.5)); }
 .bk-empty h2 { margin: 0; font: 700 1.35rem var(--font-cinzel), "Cinzel", "Palatino Linotype", serif; color: var(--f-gold-hi); text-wrap: balance; }
 .bk-empty p { margin: 0; max-width: 24rem; color: var(--f-ivory-2); line-height: 1.5; text-wrap: pretty; }
 .bk-empty .or-btn { margin-top: 0.4rem; }

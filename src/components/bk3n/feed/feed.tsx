@@ -127,7 +127,7 @@ function UaucPane({ initial }: { initial: FeedPage }) {
   if (!posts.length) {
     return (
       <div className="bk-post bk-empty">
-        <img src="/images/bk3n/k3-logo-192.webp" width={96} height={96} alt="" />
+        <img src="/images/bk3n/k3-owl-192.webp" width={249} height={192} alt="" />
         <h2>Belum ada temuan yang tayang</h2>
         <p>Temuan Daily UAUC yang sudah dicek tim HSE akan muncul di sini.</p>
         <Link href="/uauc" className="or-btn or-btn-primary px-6">
@@ -281,7 +281,7 @@ function SignInCard({ googleEnabled }: { googleEnabled: boolean }) {
   const close = useCallback(() => setOpen(false), []);
   return (
     <div className="bk-post bk-empty">
-      <img src="/images/bk3n/k3-logo-192.webp" width={96} height={96} alt="" />
+      <img src="/images/bk3n/k3-owl-192.webp" width={249} height={192} alt="" />
       <h2>Masuk untuk melihat feed</h2>
       <p>Temuan UAUC dan Goodness Challenge hanya untuk karyawan Cimory.</p>
       <button
@@ -302,7 +302,7 @@ function SignInCard({ googleEnabled }: { googleEnabled: boolean }) {
 function GoodnessSoon() {
   return (
     <div className="bk-post bk-empty bk-soon">
-      <img src="/images/bk3n/k3-logo-192.webp" width={96} height={96} alt="" />
+      <img src="/images/bk3n/k3-owl-192.webp" width={249} height={192} alt="" />
       <h2>Goodness Challenge</h2>
       <p>Foto dirimu saat berolahraga atau menjalani kebiasaan sehat. Postingan publik yang lolos verifikasi akan tampil di sini.</p>
       <p className="bk-soon-tag">Segera dibuka</p>
