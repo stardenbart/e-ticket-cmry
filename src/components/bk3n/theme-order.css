@@ -60,6 +60,8 @@
   color: var(--or-ink);
   transition: border-color 160ms, box-shadow 160ms;
 }
+/* Input with a leading icon (e.g. the map pin on Lokasi): room for the 18px icon at left 0.75rem. */
+.theme-order .or-input.or-input-icon:not([type="checkbox"]):not([type="radio"]) { padding-left: 2.4rem; }
 .theme-order .or-input::placeholder { color: #8a7259; }
 .theme-order .or-input:focus { outline: none; border-color: var(--or-teal); box-shadow: 0 0 0 3px rgba(49, 92, 91, 0.25); }
 .theme-order .or-input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"] { border-color: var(--or-red); }

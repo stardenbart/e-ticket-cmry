@@ -55,12 +55,18 @@ export const uaucFilterSchema = z.object({
   status: z.enum(["OPEN", "IN_PROGRESS", "CLOSED"]).optional(),
   validity: z.enum(["PENDING", "VALID", "INVALID"]).optional(),
   kind: z.enum(["UNSAFE_ACTION", "UNSAFE_CONDITION"]).optional(),
-  houseId: z.string().max(40).optional(),
+  dept: z.string().trim().max(120).optional(),
   q: z.string().trim().max(100).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 export type UaucFilter = z.infer<typeof uaucFilterSchema>;
+
+/** Departemen yang pernah melapor, untuk filter admin (umum untuk event apa pun, bukan House). */
+export async function listUaucDepts(): Promise<string[]> {
+  const rows = await sql<{ dept: string }[]>`SELECT DISTINCT dept FROM uauc_reports WHERE dept <> '' ORDER BY dept`;
+  return rows.map((r) => r.dept);
+}
 
 const SELECT = sql`
   SELECT r.id, r.kind, r.description, r.location, r.control_suggestion, r.is_improvement, r.reporter_name, r.business_unit, r.dept, r.phone,
@@ -79,7 +85,7 @@ export async function listUaucAdmin(f: UaucFilter): Promise<{ rows: UaucAdminRow
     ${f.status ? sql`AND r.status = ${f.status}` : sql``}
     ${f.validity ? sql`AND r.validity = ${f.validity}` : sql``}
     ${f.kind ? sql`AND r.kind = ${f.kind}` : sql``}
-    ${f.houseId ? sql`AND r.house_id = ${f.houseId}` : sql``}
+    ${f.dept ? sql`AND r.dept = ${f.dept}` : sql``}
     ${q ? sql`AND (r.description ILIKE ${q} OR r.location ILIKE ${q} OR r.reporter_name ILIKE ${q} OR r.dept ILIKE ${q})` : sql``}
     ${f.from ? sql`AND (r.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${f.from}::date` : sql``}
     ${f.to ? sql`AND (r.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${f.to}::date` : sql``}`;

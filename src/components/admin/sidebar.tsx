@@ -15,7 +15,6 @@ const ICONS: Record<string, string> = {
   block: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9a7 7 0 0 1 14 0M19 8h4M21 6v4",
   home: "M10 19l-7-7 7-7M3 12h18",
-  gift: "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z",
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
   shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM12 9v4M12 16h.01",
 };
@@ -29,7 +28,6 @@ export function AdminSidebar({ superAdmin, name, email }: { superAdmin: boolean;
     { href: "/admin/karyawan", label: "Data Karyawan", icon: "users" },
     { href: "/admin/akun-peserta", label: "Akun Peserta", icon: "account" },
     { href: "/admin/k3", label: "Bulan K3", icon: "moon" },
-    { href: "/admin/undian", label: "Undian Doorprize", icon: "gift" },
     { href: "/admin/uauc", label: "UAUC (BK3N)", icon: "shield" },
     { href: "/admin/audit", label: "Audit Log", icon: "audit" },
     ...(superAdmin
@@ -66,7 +64,7 @@ export function AdminSidebar({ superAdmin, name, email }: { superAdmin: boolean;
         )}
       >
         <div className="bg-cimory-gradient px-5 py-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] opacity-80">CMD Employee Gathering 2026</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] opacity-80">CMD Event 2027</p>
           <p className="text-lg font-bold">Panel Admin</p>
         </div>
         <div className="px-3 pt-4">

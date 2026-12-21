@@ -87,7 +87,7 @@ html:has(.bk-home) .site-footer { display: none; }
 /* Post without photos: the finding itself is the picture. */
 .bk-textonly .bk-media { display: grid; place-items: center; padding: 2rem 1.6rem 12rem; }
 .bk-quote {
-  margin: 0; max-height: 100%; overflow: hidden; text-align: center; text-wrap: pretty;
+  margin: 0; max-height: 100%; overflow: hidden; overflow-wrap: anywhere; text-align: center; text-wrap: pretty;
   font: 600 clamp(1.05rem, 4.6vw, 1.35rem) / 1.45 var(--font-cinzel), "Cinzel", "Palatino Linotype", serif; color: var(--f-ivory);
 }
 

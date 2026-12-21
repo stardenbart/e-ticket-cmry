@@ -10,8 +10,7 @@ import { IconCamera, IconHazard, IconMapPin, IconPerson } from "@/components/ico
 import type { UaucAdminRow } from "@/lib/bk3n/uauc-admin";
 
 type Row = Omit<UaucAdminRow, "created_at" | "validated_at"> & { created_at: string; validated_at: string | null };
-type HouseOpt = { id: string; name: string; crest: string };
-type ListRes = { rows: Row[]; total: number; page: number; pageSize: number; houses: HouseOpt[] };
+type ListRes = { rows: Row[]; total: number; page: number; pageSize: number; depts: string[] };
 type Period = { startAt: string | null; endAt: string | null; open: boolean };
 
 const TZ = "Asia/Jakarta";
@@ -36,7 +35,7 @@ const VALIDITY: Record<Row["validity"], { label: string; tone: "slate" | "green"
 const KIND = { UNSAFE_ACTION: { label: "Unsafe Action", Icon: IconPerson }, UNSAFE_CONDITION: { label: "Unsafe Condition", Icon: IconHazard } } as const;
 
 export function UaucAdmin() {
-  const [filters, setFilters] = useState({ q: "", status: "", validity: "", kind: "", houseId: "", from: "", to: "" });
+  const [filters, setFilters] = useState({ q: "", status: "", validity: "", kind: "", dept: "", from: "", to: "" });
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ListRes | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,11 +97,11 @@ export function UaucAdmin() {
           <option value="UNSAFE_ACTION">Unsafe Action</option>
           <option value="UNSAFE_CONDITION">Unsafe Condition</option>
         </Select>
-        <Select value={filters.houseId} onChange={(e) => set("houseId", e.target.value)} aria-label="House">
-          <option value="">Semua house</option>
-          {data?.houses.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
+        <Select value={filters.dept} onChange={(e) => set("dept", e.target.value)} aria-label="Departemen">
+          <option value="">Semua dept</option>
+          {data?.depts.map((d) => (
+            <option key={d} value={d}>
+              {d}
             </option>
           ))}
         </Select>
@@ -157,7 +156,7 @@ export function UaucAdmin() {
                       <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
                       <Badge tone={VALIDITY[r.validity].tone}>{VALIDITY[r.validity].label}</Badge>
                     </div>
-                    <p className="line-clamp-3 text-sm">{r.description}</p>
+                    <p className="line-clamp-3 text-sm [overflow-wrap:anywhere]">{r.description}</p>
                     <p className="flex items-center gap-1 text-xs text-muted">
                       <IconMapPin size={12} /> <span className="truncate">{r.location}</span>
                     </p>
@@ -374,15 +373,15 @@ function DetailModal({ row, onClose, onSaved }: { row: Row; onClose: () => void;
         </>
       }
     >
-      <div className="grid gap-5 md:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-3">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-3">
           <div className="grid grid-cols-2 gap-2">
             {(["before_id", "after_id"] as const).map((k) => (
               <figure key={k} className="overflow-hidden rounded-lg border border-line bg-slate-50">
                 {row[k] ? (
                   <a href={`/api/uauc/photos/${row[k]}`} target="_blank" rel="noopener" title="Buka ukuran penuh">
                     {/* eslint-disable-next-line @next/next/no-img-element -- foto privat lewat API */}
-                    <img src={`/api/uauc/photos/${row[k]}`} alt={k === "before_id" ? "Foto before" : "Foto after"} className="aspect-[4/3] w-full object-cover" />
+                    <img src={`/api/uauc/photos/${row[k]}`} alt={k === "before_id" ? "Foto before" : "Foto after"} className="aspect-[4/3] w-full bg-slate-900 object-contain" />
                   </a>
                 ) : (
                   <div className="grid aspect-[4/3] place-items-center text-xs text-muted">Tidak ada foto</div>
@@ -391,7 +390,8 @@ function DetailModal({ row, onClose, onSaved }: { row: Row; onClose: () => void;
               </figure>
             ))}
           </div>
-          <dl className="grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-2 text-sm">
+          {/* minmax(0,…) + overflow-wrap: a long unbroken word wraps instead of widening the modal. */}
+          <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm [&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere]">
             <dt className="text-muted">Jenis</dt>
             <dd className="inline-flex items-center gap-1 font-semibold">
               <K.Icon size={14} /> {K.label}
@@ -435,7 +435,7 @@ function DetailModal({ row, onClose, onSaved }: { row: Row; onClose: () => void;
           </dl>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Field label="Status tindak lanjut" htmlFor="u-status">
             <Select id="u-status" value={status} onChange={(e) => setStatus(e.target.value as Row["status"])}>
               {Object.entries(STATUS).map(([k, v]) => (

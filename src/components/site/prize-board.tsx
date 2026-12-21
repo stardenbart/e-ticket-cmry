@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { IconGift, IconPlay, IconSlot, IconSparkles, IconTrophy } from "@/components/icons";
+import { IconGift, IconSparkles, IconTrophy } from "@/components/icons";
 
 type Prize = { id: string; name: string; quantity: number; won: number };
 type Cat = { id: string; name: string; is_grand: boolean; winners: number; pool: number; prizes: Prize[] };
@@ -73,38 +73,6 @@ export function PrizeBoard({ initial, isAdmin }: { initial: Board; isAdmin: bool
           ))}
           <p className="mt-2 text-sm text-[#dbe4ff]">Hubungi panitia untuk informasi lebih lanjut.</p>
         </div>
-      )}
-
-      {isAdmin && (
-        <section className="rounded-2xl border border-[#f714f7]/50 bg-[#031726]/80 p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-hud text-xl font-bold uppercase tracking-[0.12em] text-white"><IconSlot className="mr-2 text-[#f714f7]" /> Mulai undian</h2>
-            <a href="/admin/undian" className="text-sm font-semibold text-[#9afcff] hover:underline">
-              Kelola kategori, hadiah & peserta →
-            </a>
-          </div>
-          {b.categories.length === 0 ? (
-            <p className="text-[#dbe4ff]">Belum ada kategori undian.</p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {b.categories.map((c) => (
-                <a
-                  key={c.id}
-                  href={`/admin/layar-undian/${c.id}`}
-                  className="group rounded-xl border border-[#9afcff]/40 bg-[#020a17]/70 p-4 transition hover:border-[#f714f7] hover:shadow-[0_0_18px_rgba(247,20,247,0.4)]"
-                >
-                  <p className="font-hud text-lg font-bold uppercase tracking-wide text-white">{c.name}</p>
-                  <p className="text-sm text-[#dbe4ff]">
-                    Sisa peserta {c.pool} · {c.winners} pemenang
-                  </p>
-                  <p className="mt-3 inline-flex rounded-full bg-[linear-gradient(100deg,#f714f7,#9b2cf5_50%,#0827b5)] px-4 py-1.5 text-sm font-bold uppercase tracking-wider text-white">
-                    Mulai undian <IconPlay className="ml-1.5" size={12} />
-                  </p>
-                </a>
-              ))}
-            </div>
-          )}
-        </section>
       )}
 
       {/* Daftar hadiah per kategori hanya untuk admin; user biasa cukup melihat daftar pemenang. */}

@@ -24,8 +24,9 @@ export async function processUaucPhoto(buf: Buffer): Promise<Buffer> {
     throw new ApiError(400, "BAD_IMAGE", "File bukan gambar yang valid.");
   }
   if (!format || !["jpeg", "png", "webp"].includes(format)) throw new ApiError(400, "BAD_FORMAT", "Format foto harus JPG, PNG, atau WebP.");
+  // Sisi terpanjang maks 1600 px (foto panorama/screenshot sangat tinggi ikut mengecil).
   // sharp tidak menyalin metadata ke output kecuali diminta (withMetadata) → EXIF/GPS hilang.
-  return sharp(buf).rotate().resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+  return sharp(buf).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
 }
 
 /** Simpan foto yang sudah diproses; kembalikan path relatif terhadap storage/uploads. */

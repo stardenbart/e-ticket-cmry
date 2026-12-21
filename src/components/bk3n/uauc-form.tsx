@@ -313,7 +313,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
       <Field title="Lokasi Temuan" need="wajib" hint="Sebutkan area sejelas mungkin, mis. Warehouse FG lorong 3 dekat dock 2." htmlFor={`${id}-loc`} error={errors.location}>
         <div className="relative">
           <IconMapPin size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--or-brown)]" />
-          <input id={`${id}-loc`} name="location" className="or-input pl-9" maxLength={200} required aria-invalid={!!errors.location} {...textProps} />
+          <input id={`${id}-loc`} name="location" className="or-input or-input-icon" maxLength={200} required aria-invalid={!!errors.location} {...textProps} />
         </div>
       </Field>
 
