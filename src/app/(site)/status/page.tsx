@@ -120,7 +120,7 @@ export default async function StatusPage() {
           <h2 id="k3s-cal-h" className="sr-only">
             Kalender aktivitas
           </h2>
-          <StreakCalendar label={s.month.label} days={s.month.days} lead={s.month.lead} activeCount={s.month.activeCount} />
+          <StreakCalendar label={s.month.label} days={s.month.days} lead={s.month.lead} activeCount={s.month.activeCount} dailyOf={s.month.dailyOf} />
           <p className="k3s-sub k3s-rule">Streak dihitung Senin–Sabtu. Minggu libur: tidak memutus streak.</p>
         </section>
 

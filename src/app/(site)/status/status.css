@@ -73,13 +73,25 @@
 .k3s-days .day[data-future] { color: rgb(244 232 211 / 0.25); }
 .k3s-days .day[aria-selected="true"] { background: rgb(244 232 211 / 0.08); }
 .k3s-days .day[data-today] { box-shadow: inset 0 0 0 2px var(--a-safety); }
-.k3s-days .day[data-active] {
-  background: radial-gradient(circle at 35% 30%, var(--a-gold-hi), var(--a-gold) 55%, var(--a-gold-lo));
-  box-shadow: inset 0 0 0 1px rgb(255 243 201 / 0.5), 0 3px 8px -2px rgb(0 0 0 / 0.5);
+/* Rasi bintang: hari Senin–Sabtu yang sudah lewat jadi langit kecil; bintang owl menyala per aktivitas. */
+.k3s-days .day { position: relative; overflow: hidden; }
+.k3s-days .day[data-sky] {
+  background: radial-gradient(circle at 50% 38%, #1e3354, #111f38 62%, #0a1529);
+  box-shadow: inset 0 0 0 1px rgb(215 168 78 / 0.28), inset 0 -6px 10px rgb(0 0 0 / 0.35);
 }
-.k3s-days .day[data-active][data-today] { box-shadow: inset 0 0 0 1px rgb(255 243 201 / 0.5), 0 0 0 2px var(--a-safety); }
-.k3s-days .day svg { width: 56%; height: 56%; fill: #7a4f12; }
+.k3s-days .day[data-sky]:hover { background: radial-gradient(circle at 50% 38%, #24395d, #142440 62%, #0c182d); }
+.k3s-days .day[data-level="3"] { box-shadow: inset 0 0 0 1.5px rgb(242 210 140 / 0.8), inset 0 -6px 10px rgb(0 0 0 / 0.35); }
+.k3s-days .day[data-sky][data-today] { box-shadow: inset 0 0 0 1px rgb(215 168 78 / 0.28), 0 0 0 2px var(--a-safety); }
+.k3s-days .day[data-sky][aria-selected="true"]:not([data-today]) { box-shadow: inset 0 0 0 1.5px rgb(244 232 211 / 0.55); }
+.k3s-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.k3s-sky .dim { fill: #dfe6f5; opacity: 0.36; }
+.k3s-sky .neb { fill: rgb(200 162 255 / 0.12); }
+.k3s-sky .lines line { stroke: #f2d28c; stroke-opacity: 0.7; stroke-width: 1.3; stroke-linecap: round; }
+.k3s-days .day .num { position: relative; }
+.k3s-days .day[data-sky] .num { color: rgb(244 232 211 / 0.92); text-shadow: 0 1px 2px rgb(0 0 0 / 0.8); }
 .k3s-days .day[data-pop] { animation: k3s-pop 640ms var(--a-ease-out) 250ms both; }
+.k3s-days .day[data-pop][data-level="3"] .lines { animation: k3s-lines 700ms ease-out 800ms both; }
+@keyframes k3s-lines { from { opacity: 0; } to { opacity: 1; } }
 @keyframes k3s-pop { 0% { transform: scale(0.4) rotate(-20deg); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: none; } }
 .k3s-daynote { margin: 0.8rem 0 0; font-size: 0.84rem; color: var(--a-ivory-2); }
 .k3s-daynote b { color: var(--a-ivory); font-weight: 600; }
@@ -100,6 +112,6 @@
 
 @media (max-width: 420px) { .k3s-hero { grid-template-columns: 6rem 1fr; gap: 1rem; } }
 @media (prefers-reduced-motion: reduce) {
-  .k3s-days .day[data-pop] { animation: none; }
+  .k3s-days .day[data-pop], .k3s-days .day[data-pop] .lines { animation: none; }
   .k3s-next .bar i, .k3s-days .day { transition: none; }
 }

@@ -2,17 +2,18 @@
 
 import { useEffect, useState } from "react";
 import type { StatusDay } from "@/lib/bk3n/status";
+import { StarOwl, skyLevel } from "./star-owl";
 
 const HEAD = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const longDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /** Kalender aktivitas bulan ini (Senin di kiri, Minggu kanan & redup). Ketuk hari untuk rinciannya. */
-export function StreakCalendar({ label, days, lead, activeCount }: { label: string; days: StatusDay[]; lead: number; activeCount: number }) {
+export function StreakCalendar({ label, days, lead, activeCount, dailyOf }: { label: string; days: StatusDay[]; lead: number; activeCount: number; dailyOf: number }) {
   const today = days.find((d) => d.today);
   const [sel, setSel] = useState<StatusDay | undefined>(today);
   const [pop, setPop] = useState(false);
 
-  // Bintang hari ini "muncul" sekali per hari, bukan di setiap kunjungan.
+  // Rasi hari ini "muncul" sekali per hari, bukan di setiap kunjungan.
   useEffect(() => {
     if (!today?.active) return;
     const key = `k3s-pop-${today.date}`;
@@ -42,36 +43,37 @@ export function StreakCalendar({ label, days, lead, activeCount }: { label: stri
         {Array.from({ length: offset }, (_, i) => (
           <span key={`e${i}`} aria-hidden />
         ))}
-        {days.map((d) => (
+        {days.map((d) => {
+          const sky = !d.future && (!d.sunday || d.active);
+          const level = skyLevel(d.done, dailyOf);
+          return (
           <button
             key={d.date}
             type="button"
             role="gridcell"
             aria-selected={sel?.date === d.date}
-            aria-label={`${longDate(d.date)}${d.active ? ", aktif" : ""}`}
+            aria-label={`${longDate(d.date)}${d.active ? `, ${d.done}/${dailyOf} aktivitas` : ""}`}
             className="day"
             data-active={d.active || undefined}
+            data-sky={sky || undefined}
+            data-level={sky ? level : undefined}
             data-today={d.today || undefined}
             data-future={d.future || undefined}
             data-sun={d.sunday || undefined}
             data-pop={(pop && d.today) || undefined}
             onClick={() => setSel(d)}
           >
-            {d.active ? (
-              <svg viewBox="0 0 24 24" aria-hidden>
-                <path d="M12 3.2l2.5 5.3 5.8.7-4.3 4 1.1 5.7L12 16.1l-5.1 2.8 1.1-5.7-4.3-4 5.8-.7z" />
-              </svg>
-            ) : (
-              d.day
-            )}
+            {sky && <StarOwl level={level} />}
+            {!d.active && <span className="num">{d.day}</span>}
           </button>
-        ))}
+          );
+        })}
       </div>
       {sel && (
         <p className="k3s-daynote" aria-live="polite">
           <b>{longDate(sel.date)}</b>
           {" · "}
-          {sel.future ? "Belum tiba" : sel.uauc ? `UAUC ✓ (${sel.uauc} laporan)` : sel.sunday ? "Hari libur streak" : "Belum ada tantangan"}
+          {sel.future ? "Belum tiba" : sel.uauc ? `UAUC ✓ (${sel.uauc} laporan) · ${sel.done}/${dailyOf} aktivitas${sel.done >= dailyOf ? ", rasi lengkap" : ""}` : sel.sunday ? "Hari libur streak" : "Belum ada tantangan"}
         </p>
       )}
     </div>

@@ -14,7 +14,11 @@ const PLANNED: { segment: string; label: string }[] = [
   { segment: "STREAK", label: "Bonus Streak" },
 ];
 
-export type StatusDay = { date: string; day: number; active: boolean; uauc: number; future: boolean; today: boolean; sunday: boolean };
+/** Aktivitas harian (bukan mingguan/bonus); yang sudah dibuka menentukan rasi bintang "lengkap" di kalender. */
+const DAILY = ["UAUC", "QUIZ", "GOODNESS"];
+
+/** `done` = jumlah aktivitas harian yang dikerjakan hari itu. */
+export type StatusDay = { date: string; day: number; active: boolean; uauc: number; done: number; future: boolean; today: boolean; sunday: boolean };
 export type StatusData = {
   total: number;
   segments: { segment: string; label: string; points: number; live: boolean }[];
@@ -24,7 +28,7 @@ export type StatusData = {
   streak: number;
   todayDone: boolean;
   restDay: boolean;
-  month: { label: string; days: StatusDay[]; lead: number; activeCount: number };
+  month: { label: string; days: StatusDay[]; lead: number; activeCount: number; dailyOf: number };
 };
 
 /** UUID deterministik untuk ref bonus streak (sekali per orang, rangkaian, milestone). */
@@ -84,7 +88,7 @@ export async function loadStatus(u: { id: string; nik: string | null }, now = ne
   const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const days: StatusDay[] = Array.from({ length: daysIn }, (_, i) => {
     const date = `${y}-${String(m).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
-    return { date, day: i + 1, active: active.has(date), uauc: uaucByDay.get(date) ?? 0, future: date > today, today: date === today, sunday: !isStreakDay(date) };
+    return { date, day: i + 1, active: active.has(date), uauc: uaucByDay.get(date) ?? 0, done: uaucByDay.has(date) ? 1 : 0, future: date > today, today: date === today, sunday: !isStreakDay(date) };
   });
   const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); // 0 = Minggu
 
@@ -97,6 +101,6 @@ export async function loadStatus(u: { id: string; nik: string | null }, now = ne
     streak: currentStreak(active, today),
     todayDone: active.has(today),
     restDay: !isStreakDay(today),
-    month: { label: `${MONTHS[m - 1]} ${y}`, days, lead, activeCount: days.filter((d) => d.active).length },
+    month: { label: `${MONTHS[m - 1]} ${y}`, days, lead, activeCount: days.filter((d) => d.active).length, dailyOf: Math.max(1, DAILY.filter((s) => live.has(s)).length) },
   };
 }
