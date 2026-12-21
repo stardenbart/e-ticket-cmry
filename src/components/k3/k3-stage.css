@@ -56,9 +56,11 @@
   pointer-events: none;
 }
 
-/* While the wall shakes (rift opening, release shatter). Scaled up a touch so edges never show. */
+/* While the wall shakes (rift opening, release shatter). Scaled up a touch so edges never show.
+   k3-fade-in stays in the list: dropping it and adding it back when the shake stops would restart
+   it, and the whole scene would blink to black and fade in again mid-crack. */
 .k3-scene[data-quake] {
-  animation: k3-quake 420ms linear infinite;
+  animation: k3-fade-in 600ms var(--k3-ease-out) both, k3-quake 420ms linear infinite;
 }
 
 /* 1 — the K3 world behind the rift: BK3N night landscape + its veil + floating lights. */
