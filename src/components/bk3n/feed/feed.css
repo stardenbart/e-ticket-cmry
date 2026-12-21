@@ -16,8 +16,11 @@ html:has(.bk-home) .site-footer { display: none; }
   --f-yellow: #f7c541;
   --f-head: 5rem; /* sticky site header */
   position: relative;
-  height: calc(100svh - var(--tabbar-h, 0px));
+  /* Full screen tall so the page can snap it to the top; the phone tab bar's height is kept
+     clear at the bottom (it used to sit over the last 60px of every card). */
+  height: 100svh;
   padding-top: var(--f-head);
+  padding-bottom: var(--tabbar-h, 0px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   color: var(--f-ivory);
@@ -67,7 +70,9 @@ html:has(.bk-home) .site-footer { display: none; }
 
 /* Caption over the bottom of the photo */
 .bk-info {
-  position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 0.45rem; padding: 3.5rem 1rem 1rem;
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 0.45rem; padding: 3.5rem 1rem 1rem;
+  /* Open caption grows upward from the bottom, up to 75% of the card; past that the text scrolls. */
+  max-height: 75%;
   background: linear-gradient(180deg, transparent, rgb(5 10 20 / 0.78) 38%, rgb(5 10 20 / 0.94));
 }
 .bk-who { display: flex; align-items: center; gap: 0.65rem; }
@@ -78,9 +83,17 @@ html:has(.bk-home) .site-footer { display: none; }
 .bk-kind { justify-self: start; margin: 0.1rem 0 0; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .bk-kind-act { background: var(--f-yellow); color: var(--f-navy); }
 .bk-kind-cond { background: rgb(244 232 211 / 0.14); color: var(--f-ivory); box-shadow: inset 0 0 0 1px rgb(244 232 211 / 0.4); }
-.bk-desc { margin: 0; font-size: 0.92rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; max-height: 40svh; overflow-y: auto; }
-.bk-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.bk-toggle { border: 0; background: none; padding: 0; color: var(--f-gold-hi); font-weight: 700; cursor: pointer; }
+.bk-who, .bk-kind, .bk-loc, .bk-toggle { flex: none; }
+.bk-desc { margin: 0; font-size: 0.92rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+/* Collapsed: 2 lines, the whole caption is a tap target (like IG / TikTok). */
+.bk-clamp { flex: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+/* Open: takes what the 75% panel leaves, scrolls inside without dragging the feed along. */
+.bk-desc-open { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(215 168 78 / 0.5) transparent; animation: bk-caption-in 200ms ease-out; }
+.bk-desc-open:focus-visible { outline: 2px solid var(--f-gold); outline-offset: 2px; border-radius: 4px; }
+.bk-toggle { align-self: flex-start; min-height: 32px; margin-top: -0.35rem; border: 0; background: none; padding: 0; color: var(--f-gold-hi); font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.bk-scrim { position: absolute; inset: 0; background: rgb(3 7 15 / 0.66); opacity: 0; pointer-events: none; transition: opacity 220ms ease; }
+.bk-frame[data-open] .bk-scrim { opacity: 1; pointer-events: auto; }
+@keyframes bk-caption-in { from { opacity: 0.4; } to { opacity: 1; } }
 .bk-loc { margin: 0; display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: var(--f-ivory-2); overflow-wrap: anywhere; }
 .bk-loc svg { width: 15px; height: 15px; flex: none; color: var(--f-gold); }
 
@@ -126,6 +139,7 @@ html:has(.bk-home) .site-footer { display: none; }
   .bk-post { padding: 0.4rem 0.5rem 0.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bk-media img, .bk-phase button, .bk-feed-tabs button, .bk-hero-inner, .bk-home .bk-cue { transition: none; }
+  .bk-desc-open { animation: none; }
+  .bk-media img, .bk-scrim, .bk-phase button, .bk-feed-tabs button, .bk-hero-inner, .bk-home .bk-cue { transition: none; }
   .bk-cue svg { animation: none; }
 }

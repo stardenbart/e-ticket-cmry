@@ -3,7 +3,7 @@
 import "./feed.css";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
 import type { FeedPage, FeedPost } from "@/lib/bk3n/feed";
 
@@ -146,11 +146,33 @@ function UaucPost({ post, eager }: { post: FeedPost; eager: boolean }) {
   const photos = [post.beforeUrl && { url: post.beforeUrl, label: "Sebelum" }, post.afterUrl && { url: post.afterUrl, label: "Sesudah" }].filter(Boolean) as { url: string; label: string }[];
   const [shown, setShown] = useState(0);
   const [open, setOpen] = useState(false);
-  const long = post.description.length > 140;
+  // "selengkapnya" only when the 2-line caption is really cut (measured, so a long unbroken word counts too).
+  const [long, setLong] = useState(false);
+  const desc = useRef<HTMLParagraphElement>(null);
+  const descId = useId();
+  useLayoutEffect(() => {
+    const el = desc.current;
+    if (!el || open) return;
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, post.description]);
+  const toggle = (next: boolean) => {
+    setOpen(next);
+    if (!next && desc.current) desc.current.scrollTop = 0;
+  };
 
   return (
-    <article className={`bk-post${photos.length ? "" : " bk-textonly"}`} aria-label={`${KIND[post.kind]} di ${post.location}`}>
-      <div className="bk-frame">
+    <article
+      className={`bk-post${photos.length ? "" : " bk-textonly"}`}
+      aria-label={`${KIND[post.kind]} di ${post.location}`}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) toggle(false);
+      }}
+    >
+      <div className="bk-frame" data-open={open || undefined}>
       <div className="bk-media">
         {photos.map((ph, i) => (
           <img
@@ -175,6 +197,9 @@ function UaucPost({ post, eager }: { post: FeedPost; eager: boolean }) {
         </div>
       )}
 
+      {/* Caption open: the photo dims so the text reads like a highlight; tap it to close. */}
+      <div className="bk-scrim" aria-hidden onClick={() => toggle(false)} />
+
       <div className="bk-info">
         <div className="bk-who">
           {post.houseCrest ? <img src={post.houseCrest} width={44} height={44} alt="" /> : <span className="bk-nocrest" aria-hidden />}
@@ -188,14 +213,22 @@ function UaucPost({ post, eager }: { post: FeedPost; eager: boolean }) {
         </div>
         <p className={`bk-kind bk-kind-${post.kind === "UNSAFE_ACTION" ? "act" : "cond"}`}>{KIND[post.kind]}</p>
         {photos.length > 0 && (
-          <p className={`bk-desc${open || !long ? "" : " bk-clamp"}`}>
-            {post.description}{" "}
-            {long && (
-              <button type="button" className="bk-toggle" onClick={() => setOpen((o) => !o)}>
+          <>
+            <p
+              ref={desc}
+              id={descId}
+              className={`bk-desc${open ? " bk-desc-open" : " bk-clamp"}`}
+              tabIndex={open ? 0 : undefined}
+              onClick={() => long && !open && toggle(true)}
+            >
+              {post.description}
+            </p>
+            {(long || open) && (
+              <button type="button" className="bk-toggle" aria-expanded={open} aria-controls={descId} onClick={() => toggle(!open)}>
                 {open ? "lebih sedikit" : "selengkapnya"}
               </button>
             )}
-          </p>
+          </>
         )}
         <p className="bk-loc">
           <svg viewBox="0 0 24 24" aria-hidden>
