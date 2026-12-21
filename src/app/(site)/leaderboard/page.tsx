@@ -7,7 +7,7 @@ import { houseBoard, personalBoard, type PersonRow } from "@/lib/bk3n/leaderboar
 import "./leaderboard.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: { absolute: "Leaderboard · Bulan K3 Nasional 2027" } };
+export const metadata: Metadata = { title: "Leaderboard" };
 export const viewport: Viewport = { themeColor: "#101D32" };
 
 const fmt = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 1 });

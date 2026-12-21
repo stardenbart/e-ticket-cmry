@@ -35,8 +35,9 @@ const rajdhani = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: "CMD Employee Gathering 2026", template: "%s · CMD Employee Gathering 2026" },
-  description: "Mooniverse — CMD Employee Gathering 2026 by Cimory. Klaim tiket gratis khusus karyawan: satu NIK, satu tiket.",
+  // Tab: page name first (stays readable when the tab is cut short), then the short event name.
+  title: { default: "Bulan K3 Nasional 2027 — The Magic of Safety", template: "%s · Bulan K3 2027" },
+  description: "Bulan K3 Nasional 2027 Cimory — The Magic of Safety. Daily UAUC, poin House, dan event K3 untuk karyawan CMD dan OS.",
   // PWA: bisa dipasang ke layar utama (Android: dialog "Pasang aplikasi"; iPhone: Bagikan → Tambah ke Layar Utama).
   manifest: "/app.webmanifest",
   icons: { icon: [{ url: "/icons/app-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { sql } from "@/lib/db";
 import { k3Settings, teaserPhase } from "@/lib/k3/teaser";
@@ -17,6 +18,8 @@ import { homeSettings } from "@/lib/bk3n/home";
 import { Bk3nHome } from "@/components/bk3n/home";
 
 export const dynamic = "force-dynamic";
+// "/" sits in the (site) layout's own segment, so it would get the root template; name it in full.
+export const metadata: Metadata = { title: { absolute: "Bulan K3 Nasional 2027 — The Magic of Safety" } };
 
 /**
  * Countdown pemesanan untuk hero:
