@@ -79,8 +79,7 @@ export function UserMenu({ user }: { user: U }) {
               <p className="truncate text-xs text-muted">{user.email}</p>
             </div>
           )}
-          {/* Event, Status, Leaderboard & FAQ live in the nav (header pill on PC, tab bar on phone/tablet). */}
-          <Link href="/prize" className={item} role="menuitem">Prize &amp; Pemenang</Link>
+          {/* Event, Status, Leaderboard & FAQ live in the nav (header pill on PC, tab bar on phone/tablet). The old /prize page is not linked during Bulan K3. */}
           {user ? (
             <>
               <Link href="/profil" className={item} role="menuitem">Profil &amp; Identitas</Link>

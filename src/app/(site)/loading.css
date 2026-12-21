@@ -1,0 +1,46 @@
+/* Bulan K3 loading screen. Appears after a short delay so quick page changes don't flash it.
+   Opacity and transform only. */
+.k3-loading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1.1rem;
+  min-height: 62vh;
+  padding: 2rem 1rem;
+  animation: k3l-show 400ms ease-out 180ms both;
+}
+.k3-loading-logo {
+  width: 4.5rem;
+  height: auto;
+  filter: drop-shadow(0 0 18px rgb(247 197 65 / 0.35));
+  animation: k3l-breathe 1.8s ease-in-out infinite;
+}
+.k3-loading-bar {
+  position: relative;
+  width: 9rem;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(215 168 78 / 0.2);
+}
+.k3-loading-bar i {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, #f2d28c, transparent);
+  animation: k3l-sweep 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.k3-loading-text {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: rgb(242 210 140 / 0.85);
+}
+@keyframes k3l-show { from { opacity: 0; } }
+@keyframes k3l-breathe { 50% { transform: scale(1.06); opacity: 0.8; } }
+@keyframes k3l-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .k3-loading-logo, .k3-loading-bar i { animation: none; }
+  .k3-loading-bar i { transform: translateX(75%); }
+}

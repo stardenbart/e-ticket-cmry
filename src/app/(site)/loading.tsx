@@ -1,11 +1,15 @@
-import { EventGridSkeleton } from "@/components/site/event-card";
+import "./loading.css";
 
+/** Shown while a page in the site loads: the K3 gear breathing over a gold sweep. */
 export default function Loading() {
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 pt-6" aria-busy="true" aria-label="Memuat">
-      <div className="skeleton aspect-[4/3] w-full rounded-3xl sm:aspect-[2/1] lg:aspect-[5/2]" />
-      <div className="skeleton h-14 w-full" />
-      <EventGridSkeleton />
+    <div className="theme-order or-page k3-loading" role="status" aria-label="Memuat">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static logo */}
+      <img src="/images/bk3n/k3-logo-192.webp" alt="" width={196} height={192} className="k3-loading-logo" />
+      <div className="k3-loading-bar" aria-hidden>
+        <i />
+      </div>
+      <p className="or-cinzel k3-loading-text">Memuat…</p>
     </div>
   );
 }
