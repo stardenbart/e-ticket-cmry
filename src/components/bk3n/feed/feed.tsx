@@ -44,6 +44,24 @@ export function Bk3nFeed({ initial, loggedIn, googleEnabled }: { initial: FeedPa
     };
   }, []);
 
+  // Phone: while the feed fills the screen, the music button moves up into the header (next to the
+  // account button) instead of sitting on every card's caption. CSS does the move (feed.css).
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const html = document.documentElement;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) html.dataset.feedView = "";
+      else delete html.dataset.feedView;
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      delete html.dataset.feedView;
+    };
+  }, []);
+
   const go = (i: number) => {
     const el = panes.current;
     if (!el) return;
@@ -52,7 +70,7 @@ export function Bk3nFeed({ initial, loggedIn, googleEnabled }: { initial: FeedPa
   };
 
   return (
-    <section id="bk-feed" className="bk-feed bk-snap" aria-label="Feed">
+    <section ref={root} id="bk-feed" className="bk-feed bk-snap" aria-label="Feed">
       <div className="bk-feed-tabs" role="tablist" aria-label="Pilih feed">
         {TABS.map((t, i) => (
           <button key={t.id} type="button" role="tab" id={`bk-tab-${t.id}`} aria-selected={tab === i} aria-controls={`bk-pane-${t.id}`} onClick={() => go(i)}>
@@ -211,7 +229,21 @@ function UaucPost({ post, eager }: { post: FeedPost; eager: boolean }) {
             </p>
           </div>
         </div>
-        <p className={`bk-kind bk-kind-${post.kind === "UNSAFE_ACTION" ? "act" : "cond"}`}>{KIND[post.kind]}</p>
+        <p className={`bk-kind bk-kind-${post.kind === "UNSAFE_ACTION" ? "act" : "cond"}`}>
+          {post.kind === "UNSAFE_ACTION" ? (
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <circle cx="12" cy="5" r="2.2" fill="currentColor" />
+              <path d="M12 8.5v6m0 0-3 6m3-6 3 6M7.5 11h9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+              <path d="M12 10v4.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx="12" cy="16.9" r="1.2" fill="currentColor" />
+            </svg>
+          )}
+          {KIND[post.kind]}
+        </p>
         {photos.length > 0 && (
           <>
             <p
