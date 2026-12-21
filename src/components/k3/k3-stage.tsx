@@ -90,13 +90,14 @@ function glideLogoToHome(stage: HTMLElement | null) {
   const gap = stage?.querySelector<HTMLElement>(".k3-gap-next");
   const to = document.querySelector("#bk3n-title img")?.getBoundingClientRect();
   if (!stage || !gap || !to || !gap.offsetWidth || !to.width) return;
-  // The logo rests centred on the stage (.k3-gap: left 50%, top --k3-gap-y = 50%). Layout sizes
-  // only, so the glide already applied doesn't feed back into the measurement.
+  // The logo's centre is .k3-gap's left/top (translate(-50%, -50%) centres it there); the stage
+  // and its scene sit at the viewport origin. Layout sizes only, so the glide already applied
+  // doesn't feed back into the measurement.
   const k = to.width / gap.offsetWidth;
   // `scale` is applied before .k3-gap's own translate(-50%, -50%) centring, so it shrinks that
   // offset too; add the difference back.
-  const dx = to.left + to.width / 2 - stage.clientWidth / 2 - ((1 - k) * gap.offsetWidth) / 2;
-  const dy = to.top + to.height / 2 - stage.clientHeight / 2 - ((1 - k) * gap.offsetHeight) / 2;
+  const dx = to.left + to.width / 2 - gap.offsetLeft - ((1 - k) * gap.offsetWidth) / 2;
+  const dy = to.top + to.height / 2 - gap.offsetTop - ((1 - k) * gap.offsetHeight) / 2;
   gap.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
   gap.style.scale = k.toFixed(4);
 }
@@ -436,7 +437,7 @@ export function K3Stage({
               className="k3-next-logo"
               src="/images/bk3n/bulan-k3-nasional-2027.webp"
               srcSet="/images/bk3n/bulan-k3-nasional-2027-480.webp 490w, /images/bk3n/bulan-k3-nasional-2027.webp 981w"
-              sizes="(max-width: 640px) 88vw, 44rem"
+              sizes="(max-width: 640px) 88vw, 40rem"
               width={981}
               height={608}
               alt="Bulan K3 Nasional 2027 — The Magic of Safety"
