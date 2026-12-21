@@ -26,6 +26,7 @@ import {
 } from "./stage-state";
 import "./k3-stage.css";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import type { K3AuthMode } from "@/components/bk3n/auth/k3-auth";
 
 // The sign-in panel loads on demand (prefetched shortly after the stage settles) to keep the countdown light.
@@ -249,6 +250,28 @@ export function K3Stage({
     setView((v) => (v === "shattering" ? "next" : v));
   }, []);
   const hasHome = children != null;
+  // The page was rendered before the release (or before signing in), so the server sent no home.
+  // Fetch it quietly while the visitor reads "Sentuh"; the stage keeps its state through a refresh.
+  const router = useRouter();
+  useEffect(() => {
+    if (hasHome || !loggedIn) return;
+    if (view === "unveil") router.refresh();
+  }, [view, hasHome, loggedIn, router]);
+  // Signed in from the gate without a reload: the gate has done its job.
+  useEffect(() => {
+    if (loggedIn && view === "gate") setView(unveiled ? "home" : "unveil");
+  }, [loggedIn, view, unveiled]);
+  // Never stuck on the logo: if the home still hasn't arrived, ask again, then reload
+  // (the shatter already set the cookie, so the server answers with the home itself).
+  useEffect(() => {
+    if (view !== "next" || hasHome) return;
+    const a = setTimeout(() => router.refresh(), LOGO_HOLD_MS);
+    const b = setTimeout(() => window.location.reload(), LOGO_HOLD_MS + 5000);
+    return () => {
+      clearTimeout(a);
+      clearTimeout(b);
+    };
+  }, [view, hasHome, router]);
   useEffect(() => {
     if (view !== "next" || !hasHome) return;
     const t = setTimeout(
