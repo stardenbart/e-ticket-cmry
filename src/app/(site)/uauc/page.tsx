@@ -38,8 +38,8 @@ export default async function UaucPage({ searchParams }: { searchParams: Promise
             <i />
           </div>
           <p className="mt-3 max-w-lg text-[0.95rem] leading-relaxed text-[var(--or-ivory)]/80">
-            Laporkan <strong className="text-[var(--or-ivory)]">unsafe action</strong> dan <strong className="text-[var(--or-ivory)]">unsafe condition</strong> yang Anda temui. Setiap
-            laporan menambah poin Anda dan house Anda; laporan yang divalidasi tim HSE mendapat poin tambahan.
+            Laporkan <strong className="text-[var(--or-ivory)]">unsafe action</strong> dan <strong className="text-[var(--or-ivory)]">unsafe condition</strong> yang kamu temui. Setiap
+            laporan menambah poinmu dan poin House-mu; laporan yang divalidasi tim HSE mendapat poin tambahan.
           </p>
         </div>
         {profile.house && (
@@ -52,7 +52,7 @@ export default async function UaucPage({ searchParams }: { searchParams: Promise
 
       <section className="or-parchment mt-7 p-5 sm:p-8" aria-label="Form laporan UAUC">
         {!profile.ident ? (
-          <Notice title="Akun belum tertaut ke data karyawan">Hubungi admin agar akun Anda ditautkan ke NIK sebelum mengirim laporan.</Notice>
+          <Notice title="Akun belum tertaut ke data karyawan">Hubungi admin agar akunmu ditautkan ke NIK sebelum mengirim laporan.</Notice>
         ) : !open ? (
           <Notice title="Pelaporan sedang tidak dibuka">Daily UAUC hanya bisa diisi selama periode BK3N. Pantau pengumuman dari tim HSE.</Notice>
         ) : (
@@ -69,7 +69,7 @@ export default async function UaucPage({ searchParams }: { searchParams: Promise
         </div>
         {mine.rows.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-[var(--or-gold)]/35 px-5 py-8 text-center text-[var(--or-ivory)]/70">
-            Belum ada laporan. Temuan pertama Anda akan muncul di sini beserta status tindak lanjutnya.
+            Belum ada laporan. Temuan pertamamu akan muncul di sini beserta status tindak lanjutnya.
           </p>
         ) : (
           <ul className="mt-4 divide-y divide-[var(--or-gold)]/15 overflow-hidden rounded-2xl border border-[var(--or-gold)]/25 bg-[var(--or-navy)]/80">

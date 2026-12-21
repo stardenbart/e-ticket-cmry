@@ -19,7 +19,7 @@ export function OrderCountdown({ target }: { target: string }) {
             <div className="or-count">
               <span key={v} className={now == null ? "opacity-40" : "flip-digit"}>{now == null ? "--" : v}</span>
             </div>
-            <span className="or-cinzel text-[0.7rem] font-bold uppercase text-[var(--or-gold)] sm:text-xs">{label}</span>
+            <span className="or-cinzel text-[0.75rem] font-bold uppercase text-[var(--or-gold)] sm:text-xs">{label}</span>
           </div>
           {i < 3 && <span aria-hidden className="or-count-sep">:</span>}
         </div>

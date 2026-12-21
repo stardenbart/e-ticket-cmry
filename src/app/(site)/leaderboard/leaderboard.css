@@ -1,6 +1,6 @@
 /* Leaderboard Bulan K3. Batang House tumbuh sekali saat halaman dibuka (scaleY). */
 .k3l-page { --gold: #d7a84e; --gold-hi: #f2d28c; --ivory: #f4e8d3; --ivory-2: rgb(244 232 211 / 0.72); --cinzel: var(--font-cinzel), "Cinzel", Palatino, serif; }
-.k3l-temp { display: inline-block; margin: 1rem 0 0; padding: 0.3rem 0.85rem; border-radius: 99px; border: 1px dashed rgb(215 168 78 / 0.5); font-size: 0.78rem; color: var(--ivory-2); }
+.k3l-temp { display: inline-block; margin: 1rem 0 0; padding: 0.3rem 0.85rem; border-radius: 99px; border: 1px dashed rgb(215 168 78 / 0.5); font-size: 0.8rem; color: var(--ivory-2); }
 .k3l-h { margin: 0 0 1rem; font-family: var(--cinzel); font-weight: 700; font-size: 1.2rem; letter-spacing: 0.08em; color: var(--gold-hi); }
 .k3l-link { color: var(--gold-hi); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -21,7 +21,7 @@
 @keyframes k3l-grow { from { transform: scaleY(0); } }
 .k3l-col .score { font-family: var(--cinzel); font-size: 1.15rem; color: var(--ivory); font-variant-numeric: tabular-nums; }
 .k3l-col[data-lead] .score { color: var(--gold-hi); }
-.k3l-col .name { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--ivory-2); text-align: center; }
+.k3l-col .name { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--ivory-2); text-align: center; }
 @media (max-width: 767px) {
   .k3l-row { margin-right: -1rem; padding-right: 1rem; -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent); mask-image: linear-gradient(90deg, #000 80%, transparent); }
   .k3l-col img { height: 6.6rem; }
@@ -44,7 +44,7 @@
 .k3l-item[data-medal="3"] .pos { color: #3a1f0c; background: radial-gradient(circle at 35% 30%, #ffd9b8, #c98a52 60%, #8c5528); }
 .k3l-item .who { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .k3l-item .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.k3l-item .you, .k3l-item .hs { flex: none; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 99px; }
+.k3l-item .you, .k3l-item .hs { flex: none; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 99px; }
 .k3l-item .you { background: var(--gold); color: #101d32; }
 .k3l-item .hs { border: 1px solid rgb(215 168 78 / 0.4); color: var(--gold-hi); }
 .k3l-item .pts { font-family: var(--cinzel); color: var(--gold-hi); font-variant-numeric: tabular-nums; }

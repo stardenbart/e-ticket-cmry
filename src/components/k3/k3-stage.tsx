@@ -105,11 +105,14 @@ export function K3Stage({
   releaseAt,
   loggedIn,
   googleEnabled = false,
+  worldFirst = false,
   children,
 }: {
   phase: TeaserPhase;
   releaseAt: string | null;
   loggedIn: boolean;
+  /** This device already watched the shatter (cookie): paint the K3 world while the script loads. */
+  worldFirst?: boolean;
   /** Show "Lanjut dengan Google" in the sign-in panel. */
   googleEnabled?: boolean;
   /** The page after the release (BK3N home). Without it the stage stays on the logo. */
@@ -147,6 +150,8 @@ export function K3Stage({
   const [quake, setQuake] = useState(false);
   // Daily growth for returning devices: true while today's re-growth runs.
   const [regrow, setRegrow] = useState(false);
+  // This device already watched the Mooniverse shatter: a later login gate sits on the K3 world, not the rift.
+  const [unveiled, setUnveiled] = useState(false);
   const [offset, setOffset] = useState<number | null>(null);
   const synced = offset !== null;
   const now = useServerNow(1000);
@@ -173,6 +178,7 @@ export function K3Stage({
       loggedIn,
       unveiled: readSeen(s, UNVEILED_KEY),
     });
+    setUnveiled(readSeen(s, UNVEILED_KEY));
     const from = growFrom(readRiftT(s), stepSize(riftStep(Date.now(), releaseMs)));
     setBoot({ framing: pickFraming(window.innerWidth, window.innerHeight), reduced, from });
     setView(v);
@@ -283,10 +289,25 @@ export function K3Stage({
     <div inert={!handedOff || undefined}>{children}</div>
   );
   if (view === "home") return home;
-  if (!boot) return <div ref={root} className={`k3-stage ${k3FontClass}`} tabIndex={-1} data-booting />;
+  if (!boot)
+    return (
+      <div ref={root} className={`k3-stage ${k3FontClass}`} tabIndex={-1} data-booting>
+        {/* Device already past the shatter: the gate opens on the K3 world, so paint it from the server
+            HTML and the wait for the page script is the nightscape, not a black screen. */}
+        {worldFirst && (
+          <div className="k3-layer k3-world" aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static backdrop with its own srcset */}
+            <img className="k3-layer k3-world-img" src={K3_WORLD.src} srcSet={K3_WORLD.srcSet} sizes="100vw" alt="" fetchPriority="high" />
+            <div className="k3-layer or-home-veil" />
+          </div>
+        )}
+      </div>
+    );
 
   const mode: RiftMode =
-    view === "intro" || view === "waiting"
+    view === "gate" && unveiled
+      ? "gone"
+      : view === "intro" || view === "waiting"
       ? "closed"
       : view === "cracking" || regrow
         ? "grow"

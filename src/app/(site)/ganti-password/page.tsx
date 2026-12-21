@@ -11,7 +11,7 @@ export default async function GantiPasswordPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const next = safeNext(sp.next, "/tiket-saya");
   return (
-    <AuthShell title="Ganti password Anda" subtitle="Demi keamanan, atur password baru sebelum melanjutkan.">
+    <AuthShell title="Ganti passwordmu" subtitle="Demi keamanan, atur password baru sebelum melanjutkan.">
       <GantiPasswordForm next={next} />
     </AuthShell>
   );

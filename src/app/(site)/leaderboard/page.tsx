@@ -25,6 +25,8 @@ export default async function LeaderboardPage() {
     myHouse ? personalBoard({ houseId: myHouse.id, meId: u?.id }) : Promise.resolve(null),
   ]);
   const max = Math.max(...houses.map((h) => h.score), 0);
+  // Tertinggi di kiri (di HP: yang terlihat pertama). Skor sama tetap ikut urutan resmi House.
+  const ranked = [...houses].sort((x, y) => y.score - x.score);
 
   return (
     <div className="theme-order or-page k3l-page mx-auto max-w-6xl px-4 pb-16 pt-10 sm:pt-14">
@@ -42,7 +44,7 @@ export default async function LeaderboardPage() {
           Klasemen House
         </h2>
         <ol className="k3l-row">
-          {houses.map((h, i) => (
+          {ranked.map((h, i) => (
             <li
               key={h.id}
               className="k3l-col"

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { ReporterProfile } from "@/lib/bk3n/uauc";
 import { photoTooLarge } from "./upload-rules";
+import { validatePhone } from "@/lib/employee-shared";
 import { IconAlert, IconCamera, IconCheck, IconExternal, IconHazard, IconMapPin, IconPerson, IconX } from "@/components/icons";
 
 type Phase = "before" | "after";
@@ -26,12 +27,19 @@ async function shrinkPhoto(file: File): Promise<Blob> {
   }
 }
 
-function Field({ title, sub, hint, htmlFor, error, children }: { title: string; sub: string; hint?: ReactNode; htmlFor?: string; error?: string; children: ReactNode }) {
+type Need = "wajib" | "opsional";
+
+function NeedTag({ need }: { need?: Need }) {
+  if (!need) return null;
+  return <span className={`or-need ${need === "wajib" ? "or-need-req" : ""}`}>{need}</span>;
+}
+
+function Field({ title, need, hint, htmlFor, error, children }: { title: string; need?: Need; hint?: ReactNode; htmlFor?: string; error?: string; children: ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block">
+      <label htmlFor={htmlFor} className="flex items-baseline gap-2">
         <span className="or-field-title">{title}</span>
-        <span className="or-field-sub ml-2">{sub}</span>
+        <NeedTag need={need} />
       </label>
       {children}
       {hint && <p className="or-hint">{hint}</p>}
@@ -60,11 +68,35 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
   const doneRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  // Setelah error tampil (render berikutnya), gulir ke error pertama.
+  // Setelah error tampil (render berikutnya): gulir ke isian salah pertama dan pindahkan fokus ke sana,
+  // supaya jelas di HP bahwa laporan belum terkirim.
+  const [errorTick, setErrorTick] = useState(0);
   useEffect(() => {
-    if (Object.keys(errors).length || formError)
-      formRef.current?.querySelector<HTMLElement>("[aria-invalid='true'], [role='alert']")?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [errors, formError]);
+    if (!errorTick) return;
+    const form = formRef.current;
+    const target = form?.querySelector<HTMLElement>("[aria-invalid='true']") ?? form?.querySelector<HTMLElement>("[role='alert']");
+    if (!target) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    if (target.matches("input, textarea, select")) target.focus({ preventScroll: true });
+  }, [errorTick]);
+
+  function showErrors(fields: Record<string, string>) {
+    setErrors(fields);
+    setErrorTick((t) => t + 1);
+  }
+
+  /** Cek di browser dulu (aturan sama dengan server), agar salah isi langsung terlihat tanpa menunggu jaringan. */
+  function checkLocal(fd: FormData): Record<string, string> {
+    const out: Record<string, string> = {};
+    if (!profile.businessUnit && !fd.get("businessUnit")) out.businessUnit = "Pilih unit bisnis: CMD atau OS.";
+    const phone = validatePhone(String(fd.get("phone") ?? ""));
+    if (!phone.ok) out.phone = phone.message;
+    if (!fd.get("kind")) out.kind = "Pilih jenis temuan: Unsafe Action atau Unsafe Condition.";
+    if (String(fd.get("description") ?? "").trim().length < 20) out.description = "Deskripsi minimal 20 karakter.";
+    if (String(fd.get("location") ?? "").trim().length < 3) out.location = "Lokasi minimal 3 karakter.";
+    return out;
+  }
 
   // Panel sukses lebih pendek dari form: bawa ke layar, dan segarkan daftar "Laporan saya".
   useEffect(() => {
@@ -97,6 +129,12 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
     e.preventDefault();
     if (busy) return;
     const fd = new FormData(e.currentTarget);
+    const local = checkLocal(fd);
+    setFormError("");
+    if (Object.keys(local).length) {
+      showErrors(local);
+      return;
+    }
     fd.delete("before-file");
     fd.delete("after-file");
     for (const phase of ["before", "after"] as const) {
@@ -116,7 +154,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
         if (err?.code === "PHONE_REQUIRED" || err?.code === "BAD_PHONE") fields.phone = err.message;
         if (err?.code === "BU_REQUIRED") fields.businessUnit = err.message;
         if (["TOO_LARGE", "BAD_IMAGE", "BAD_FORMAT"].includes(err?.code)) fields.photos = err.message;
-        setErrors(fields);
+        showErrors(fields);
         if (!Object.keys(fields).length) setFormError(err?.message ?? "Gagal mengirim laporan. Periksa koneksi lalu coba lagi.");
         return;
       }
@@ -124,6 +162,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
       router.refresh();
     } catch {
       setFormError("Gagal mengirim laporan. Periksa koneksi lalu coba lagi.");
+      setErrorTick((t) => t + 1);
     } finally {
       setBusy(false);
     }
@@ -149,7 +188,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
           {done.points > 0 ? (
             <>
               <strong className="text-[var(--or-navy)]">+{done.points} poin</strong>
-              {done.houseName ? <> untuk Anda dan house {done.houseName}.</> : <> untuk Anda.</>} Tambahan poin menyusul bila tim HSE menyatakan laporan valid.
+              {done.houseName ? <> untuk kamu dan House {done.houseName}.</> : <> untuk kamu.</>} Tambahan poin menyusul bila tim HSE menyatakan laporan valid.
             </>
           ) : (
             <>Poin kirim harian sudah penuh (3 laporan), tetapi laporan ini tetap diterima dan tetap bisa mendapat poin valid dari tim HSE.</>
@@ -166,17 +205,17 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="space-y-6">
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field title="Name" sub="Nama" hint="Diambil otomatis dari akun Anda." htmlFor={`${id}-name`}>
+        <Field title="Nama" hint="Diambil otomatis dari akunmu." htmlFor={`${id}-name`}>
           <input id={`${id}-name`} className="or-input" value={profile.name} readOnly />
         </Field>
-        <Field title="Business Unit" sub="Unit Bisnis" hint="CMD atau OS, sesuai data karyawan." htmlFor={`${id}-bu`} error={errors.businessUnit}>
+        <Field title="Unit Bisnis" need={profile.businessUnit ? undefined : "wajib"} hint="CMD atau OS, sesuai data karyawan." htmlFor={`${id}-bu`} error={errors.businessUnit}>
           {profile.businessUnit ? (
             <input id={`${id}-bu`} className="or-input" value={profile.businessUnit} readOnly />
           ) : (
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Unit bisnis">
               {(["CMD", "OS"] as const).map((bu) => (
                 <label key={bu} className="or-choice justify-center font-bold">
-                  <input type="radio" name="businessUnit" value={bu} required />
+                  <input type="radio" name="businessUnit" value={bu} required aria-invalid={!!errors.businessUnit} />
                   {bu}
                 </label>
               ))}
@@ -185,7 +224,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
         </Field>
       </div>
 
-      <Field title="Department" sub="Departemen" hint="Departemen dan house Anda.">
+      <Field title="Departemen" hint="Departemen dan House-mu.">
         <div className="flex items-center gap-3 rounded-[10px] border border-dashed border-[#c9ad7f] bg-white/35 px-3 py-2">
           {profile.house && (
             // eslint-disable-next-line @next/next/no-img-element -- aset statis kecil, tidak perlu optimizer
@@ -193,12 +232,12 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
           )}
           <div className="min-w-0">
             <p className="truncate font-semibold text-[var(--or-ink)]">{profile.dept || "—"}</p>
-            <p className="text-sm text-[var(--or-brown)]">{profile.house ? `House ${profile.house.name}` : "House belum ditentukan, hubungi admin"}</p>
+            <p className="text-sm text-[var(--or-brown)]">{profile.house ? `House ${profile.house.name}` : "House belum ditentukan panitia"}</p>
           </div>
         </div>
       </Field>
 
-      <Field title="WhatsApp No." sub="No. WhatsApp" hint="Untuk konfirmasi tindak lanjut dari tim HSE. Cukup diisi sekali." htmlFor={`${id}-phone`} error={errors.phone}>
+      <Field title="No. WhatsApp" need="wajib" hint="Untuk konfirmasi tindak lanjut dari tim HSE. Cukup diisi sekali." htmlFor={`${id}-phone`} error={errors.phone}>
         <input
           id={`${id}-phone`}
           name="phone"
@@ -215,8 +254,10 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
 
       <fieldset className="space-y-1.5">
         <legend className="mb-1.5">
-          <span className="or-field-title">Finding Type</span>
-          <span className="or-field-sub ml-2">Jenis Temuan</span>
+          <span className="flex items-baseline gap-2">
+            <span className="or-field-title">Jenis Temuan</span>
+            <NeedTag need="wajib" />
+          </span>
         </legend>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {(
@@ -226,7 +267,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
             ] as const
           ).map(([value, label, hint, Icon]) => (
             <label key={value} className="or-choice">
-              <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} required />
+              <input type="radio" name="kind" value={value} checked={kind === value} onChange={() => setKind(value)} required aria-invalid={!!errors.kind} />
               <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-[var(--or-navy)] text-[var(--or-yellow)]">
                 <Icon size={19} />
               </span>
@@ -245,13 +286,13 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
       </fieldset>
 
       <Field
-        title="Finding Description"
-        sub="Deskripsi Temuan"
+        title="Deskripsi Temuan"
+        need="wajib"
         htmlFor={`${id}-desc`}
         error={errors.description}
         hint={
           <span className="flex justify-between gap-3">
-            <span>Ceritakan apa yang Anda lihat: apa, kapan, dan mengapa berbahaya. Fokus pada kondisi atau perilaku, bukan nama orang.</span>
+            <span>Ceritakan apa yang kamu lihat: apa, kapan, dan mengapa berbahaya. Fokus pada kondisi atau perilaku, bukan nama orang.</span>
             <span className={`shrink-0 tabular-nums ${descLen > 0 && descLen < 20 ? "font-bold text-[var(--or-red)]" : ""}`}>{descLen}/1000</span>
           </span>
         }
@@ -269,7 +310,7 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
         />
       </Field>
 
-      <Field title="Finding Location" sub="Lokasi Temuan" hint="Sebutkan area sejelas mungkin, mis. Warehouse FG lorong 3 dekat dock 2." htmlFor={`${id}-loc`} error={errors.location}>
+      <Field title="Lokasi Temuan" need="wajib" hint="Sebutkan area sejelas mungkin, mis. Warehouse FG lorong 3 dekat dock 2." htmlFor={`${id}-loc`} error={errors.location}>
         <div className="relative">
           <IconMapPin size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--or-brown)]" />
           <input id={`${id}-loc`} name="location" className="or-input pl-9" maxLength={200} required aria-invalid={!!errors.location} {...textProps} />
@@ -277,19 +318,24 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
       </Field>
 
       <Field
-        title="Suggested Control"
-        sub="Usulan Pengendalian"
-        hint="Apakah ada pengendalian yang dapat dilakukan untuk menangani temuan tersebut menurut Anda?"
+        title="Usulan Pengendalian"
+        need="opsional"
+        hint="Menurutmu, pengendalian apa yang bisa dilakukan untuk menangani temuan ini?"
         htmlFor={`${id}-ctrl`}
         error={errors.controlSuggestion}
       >
         <textarea id={`${id}-ctrl`} name="controlSuggestion" className="or-input min-h-20 resize-y" maxLength={1000} {...textProps} />
       </Field>
 
+      <div className="flex gap-3 rounded-xl border border-[var(--or-brown)]/35 bg-[#f0dcb6] px-4 py-3 text-sm text-[var(--or-ink)]">
+        <IconHazard size={20} className="mt-0.5 text-[var(--or-brown)]" />
+        <p>Jangan memasuki area terlarang atau mendekati mesin berjalan demi foto. Fokus pada kondisi/perilaku, bukan nama orang.</p>
+      </div>
+
       <div className="space-y-1.5">
-        <p>
-          <span className="or-field-title">Documentation</span>
-          <span className="or-field-sub ml-2">Dokumentasi</span>
+        <p className="flex items-baseline gap-2">
+          <span className="or-field-title">Dokumentasi</span>
+          <NeedTag need="opsional" />
         </p>
         <div className="grid grid-cols-2 gap-3">
           {(["before", "after"] as const).map((phase) => {
@@ -333,8 +379,10 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
 
       <fieldset className="space-y-1.5">
         <legend className="mb-1.5">
-          <span className="or-field-title">Is it an improvement?</span>
-          <span className="or-field-sub block sm:ml-2 sm:inline">Apakah pengendalian Anda merupakan improvement?</span>
+          <span className="flex items-baseline gap-2">
+            <span className="or-field-title">Apakah usulanmu termasuk improvement?</span>
+            <NeedTag need="opsional" />
+          </span>
         </legend>
         <div className="grid max-w-xs grid-cols-2 gap-2">
           {(
@@ -363,14 +411,16 @@ export function UaucForm({ profile }: { profile: ReporterProfile }) {
         </p>
       </fieldset>
 
-      <div className="flex gap-3 rounded-xl border border-[var(--or-brown)]/35 bg-[#f0dcb6] px-4 py-3 text-sm text-[var(--or-ink)]">
-        <IconHazard size={20} className="mt-0.5 text-[var(--or-brown)]" />
-        <p>Jangan memasuki area terlarang atau mendekati mesin berjalan demi foto. Fokus pada kondisi/perilaku, bukan nama orang.</p>
-      </div>
-
       {formError && (
         <p role="alert" className="flex items-center gap-2 rounded-xl bg-[var(--or-red)]/10 px-4 py-3 text-sm font-semibold text-[var(--or-red)]">
           <IconAlert size={18} /> {formError}
+        </p>
+      )}
+
+      {Object.keys(errors).length > 0 && (
+        <p role="alert" className="flex items-center gap-2 rounded-xl bg-[var(--or-red)]/10 px-4 py-3 text-sm font-semibold text-[var(--or-red)]">
+          <IconAlert size={18} />
+          {Object.keys(errors).length === 1 ? "1 isian perlu diperbaiki" : `${Object.keys(errors).length} isian perlu diperbaiki`}, lihat tanda merah di atas. Laporan belum terkirim.
         </p>
       )}
 

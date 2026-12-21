@@ -41,7 +41,7 @@ export function LoginForm({ next }: { next: string }) {
       }
       if (r.needOtp && r.challengeId) {
         setChallenge(r.challengeId);
-        setInfo(r.message ?? "Kode 2FA sudah dikirim ke email Anda.");
+        setInfo(r.message ?? "Kode 2FA sudah dikirim ke emailmu.");
         setBusy(false);
         return;
       }

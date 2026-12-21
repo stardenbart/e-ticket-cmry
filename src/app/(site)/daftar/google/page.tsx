@@ -23,7 +23,7 @@ export default async function GoogleCompletePage({ searchParams }: { searchParam
         <>
           Masuk sebagai <b>{pending.email}</b>. Isi NIK dan nama sesuai data karyawan.{" "}
           <Link href={`/daftar?next=${encodeURIComponent(next)}`} className="font-semibold text-cimory-blue hover:underline">
-            Bukan akun Anda?
+            Bukan akunmu?
           </Link>
         </>
       }

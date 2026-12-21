@@ -11,7 +11,7 @@ export default function ForgotPage() {
       title="Atur ulang password"
       subtitle={
         <>
-          Ingat password Anda?{" "}
+          Ingat passwordmu?{" "}
           <Link href="/login" className="font-semibold text-cimory-blue hover:underline">
             Masuk
           </Link>

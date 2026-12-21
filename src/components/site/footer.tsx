@@ -21,7 +21,7 @@ export function SiteFooter() {
         <p className="site-bk3n-only mx-auto mt-5 hidden max-w-md text-balance text-sm">
           Bulan K3 Nasional 2027 · The Magic of Safety.
           <br />
-          Laporkan unsafe action &amp; unsafe condition, kumpulkan poin untuk house Anda.
+          Laporkan unsafe action &amp; unsafe condition, kumpulkan poin untuk House-mu.
         </p>
         <nav aria-label="Tautan footer" className="mt-6 flex flex-wrap justify-center gap-1">
           <Link href="/" className={link}>Beranda</Link>

@@ -46,6 +46,9 @@
 .or-field-title { font-family: var(--font-cinzel), serif; font-weight: 700; font-size: 0.95rem; letter-spacing: 0.05em; color: var(--or-navy); }
 .or-field-sub { font-size: 0.8rem; font-style: italic; color: var(--or-brown); }
 .or-hint { font-size: 0.8rem; line-height: 1.45; color: var(--or-ink-soft); }
+/* Penanda isian: wajib (merah tua) / opsional (cokelat). Teks, bukan hanya warna. */
+.or-need { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--or-brown); }
+.or-need-req { color: var(--or-red); }
 
 .theme-order .or-input:not([type="checkbox"]):not([type="radio"]) {
   width: 100%;
@@ -100,7 +103,7 @@
 .or-btn-ink { color: var(--or-navy); border: 1px solid rgba(16, 29, 50, 0.35); }
 .or-btn-ink:hover { border-color: var(--or-navy); }
 
-.or-badge { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; }
+.or-badge { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; }
 
 /* Pop-up: lembar dari bawah (ponsel) / tengah (desktop) */
 .or-sheet-enter { animation: or-sheet 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -173,6 +176,7 @@
 .theme-mooniverse:has(.or-page, .k3-chrome) .site-user-btn:hover { background: #22395d; }
 .theme-mooniverse:has(.or-page, .k3-chrome) .site-user-avatar { background: linear-gradient(135deg, #f7c541, #98623f); color: #101d32; }
 .theme-mooniverse:has(.or-page, .k3-chrome) .site-user-menu { border-color: rgb(215 168 78 / 0.5); background: #101d32; box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7); }
+.theme-mooniverse:has(.or-page, .k3-chrome) .site-user-logout { color: #f2d28c; }
 .theme-mooniverse:has(.or-page, .k3-chrome) .site-help {
   background: linear-gradient(135deg, #f7c541, #d7a84e 55%, #98623f);
   color: #101d32;

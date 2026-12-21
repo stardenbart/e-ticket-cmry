@@ -87,7 +87,7 @@ export function NameField({ value, onChange, error, id = "fullName", hint }: { v
 
 export function PhoneField({ value, onChange, error, id = "phone" }: { value: string; onChange: (v: string) => void; error?: string; id?: string }) {
   return (
-    <Field label="Nomor HP (WhatsApp)" htmlFor={id} error={error} hint="Dipakai panitia untuk menghubungi Anda bila perlu. Contoh: 081234567890.">
+    <Field label="Nomor HP (WhatsApp)" htmlFor={id} error={error} hint="Dipakai panitia untuk menghubungimu bila perlu. Contoh: 081234567890.">
       <Input
         id={id}
         type="tel"

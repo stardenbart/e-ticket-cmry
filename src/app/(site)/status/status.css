@@ -14,9 +14,9 @@
 }
 .k3s-h { font-family: var(--a-ceremonial); font-weight: 700; letter-spacing: 0.08em; color: var(--a-gold-hi); font-size: 1.05rem; margin: 0 0 0.9rem; }
 .k3s-sub { color: var(--a-ivory-2); font-size: 0.86rem; margin: 0.25rem 0 0; text-wrap: pretty; }
-.k3s-rule { margin-top: 1rem; font-size: 0.78rem; }
+.k3s-rule { margin-top: 1rem; font-size: 0.8rem; }
 .k3s-link { color: var(--a-gold-hi); text-decoration: underline; text-underline-offset: 3px; }
-.k3s-kicker { margin: 0; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--a-ivory-2); font-weight: 600; }
+.k3s-kicker { margin: 0; font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--a-ivory-2); font-weight: 600; }
 .k3s-big { margin: 0.1rem 0 0; font-family: var(--a-ceremonial); font-weight: 700; font-size: clamp(2.8rem, 9vw, 4rem); line-height: 1; color: var(--a-gold-hi); font-variant-numeric: tabular-nums; }
 .k3s-big.sm { font-size: 2.2rem; }
 .k3s-big span { font-size: 0.45em; color: var(--a-ivory-2); letter-spacing: 0.06em; }
@@ -30,7 +30,7 @@
 .k3s-owl .q { position: relative; font-family: var(--a-ceremonial); font-size: 2.4rem; color: var(--a-gold); }
 .k3s-owl small { position: absolute; bottom: 7%; left: 12%; right: 12%; text-align: center; font-size: 0.55rem; line-height: 1.25; letter-spacing: 0.08em; text-transform: uppercase; color: var(--a-ivory-2); }
 .k3s-ranks { display: flex; gap: 1.6rem; margin: 0.9rem 0 0; }
-.k3s-ranks dt { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--a-ivory-2); }
+.k3s-ranks dt { font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--a-ivory-2); }
 .k3s-ranks dd { margin: 0.1rem 0 0; font-weight: 700; font-size: 1.3rem; color: var(--a-ivory); font-variant-numeric: tabular-nums; }
 .k3s-hint { margin: 0.8rem 0 0; font-size: 0.82rem; color: var(--a-ivory-2); }
 
@@ -59,7 +59,7 @@
 .k3s-calhead .count { display: flex; align-items: center; gap: 0.4rem; font-family: inherit; font-variant-numeric: tabular-nums; color: var(--a-gold-hi); }
 .k3s-calhead .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: radial-gradient(circle at 35% 35%, var(--a-gold-hi), var(--a-gold-lo)); }
 .k3s-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem 0.2rem; }
-.k3s-days .hd { text-align: center; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--a-ivory-2); padding-bottom: 0.2rem; }
+.k3s-days .hd { text-align: center; font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--a-ivory-2); padding-bottom: 0.2rem; }
 .k3s-days .hd.sun { opacity: 0.5; }
 .k3s-days .day {
   width: min(100%, 2.9rem); aspect-ratio: 1; justify-self: center; display: grid; place-items: center; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
@@ -89,7 +89,7 @@
 .k3s-segs li { display: flex; justify-content: space-between; align-items: baseline; padding: 0.7rem 0; border-top: 1px solid rgb(215 168 78 / 0.14); color: var(--a-ivory); }
 .k3s-segs li:first-child { border-top: 0; padding-top: 0; }
 .k3s-segs b { font-variant-numeric: tabular-nums; color: var(--a-gold-hi); font-size: 1.05rem; }
-.k3s-segs em { font-style: normal; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--a-ivory-2); border: 1px solid rgb(215 168 78 / 0.35); border-radius: 99px; padding: 0.15rem 0.6rem; }
+.k3s-segs em { font-style: normal; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--a-ivory-2); border: 1px solid rgb(215 168 78 / 0.35); border-radius: 99px; padding: 0.15rem 0.6rem; }
 
 /* House */
 .k3s-house-row { display: flex; gap: 1rem; align-items: center; }

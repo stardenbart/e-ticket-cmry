@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   );
   return (
     <AuthShell
-      title="Masuk ke akun Anda"
+      title="Masuk ke akunmu"
       subtitle={
         <>
           Belum punya akun?{" "}

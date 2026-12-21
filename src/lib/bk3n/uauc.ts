@@ -75,7 +75,7 @@ export async function createUaucReport(
   ip?: string,
 ): Promise<{ id: string; points: number; house: House | null }> {
   const p = await reporterProfile(userId);
-  if (!p.ident) throw new ApiError(409, "NO_EMPLOYEE", "Akun Anda belum tertaut ke data karyawan. Hubungi admin.");
+  if (!p.ident) throw new ApiError(409, "NO_EMPLOYEE", "Akunmu belum tertaut ke data karyawan. Hubungi admin.");
   let phone = p.phone;
   if (input.phone) {
     const v = validatePhone(input.phone);

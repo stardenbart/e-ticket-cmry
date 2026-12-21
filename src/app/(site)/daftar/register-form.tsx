@@ -26,7 +26,7 @@ export function RegisterForm({ next }: { next: string }) {
     const fe: Record<string, string> = checkBiodata(f.nik, f.fullName, f.phone);
     if (!/^\S+@\S+\.\S+$/.test(f.email)) fe.email = "Format email tidak valid.";
     if (!pwOk) fe.password = "Password minimal 8 karakter.";
-    if (!f.agree) fe.agree = "Anda harus menyetujui S&K dan kebijakan privasi.";
+    if (!f.agree) fe.agree = "Kamu harus menyetujui S&K dan kebijakan privasi.";
     setFieldErr(fe);
     if (Object.keys(fe).length) return;
     setBusy(true);
@@ -57,7 +57,7 @@ export function RegisterForm({ next }: { next: string }) {
       <NikField value={f.nik} onChange={(nik) => setF({ ...f, nik })} error={fieldErr.nik} />
       <NameField value={f.fullName} onChange={(fullName) => setF({ ...f, fullName })} error={fieldErr.fullName} />
       <PhoneField value={f.phone} onChange={(phone) => setF({ ...f, phone })} error={fieldErr.phone} />
-      <Field label="Email" htmlFor="email" error={fieldErr.email} hint="Tiket QR dan kode lupa password dikirim ke email ini.">
+      <Field label="Email" htmlFor="email" error={fieldErr.email} hint="Info event dan kode lupa password dikirim ke email ini.">
         <Input id="email" type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@email.com" />
       </Field>
       <Field

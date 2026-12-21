@@ -17,7 +17,7 @@ export function GoogleCompleteForm({ next }: { next: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const fe = checkBiodata(f.nik, f.fullName, f.phone);
-    if (!f.agree) fe.agree = "Anda harus menyetujui S&K dan kebijakan privasi.";
+    if (!f.agree) fe.agree = "Kamu harus menyetujui S&K dan kebijakan privasi.";
     setFieldErr(fe);
     if (Object.keys(fe).length) return;
     setBusy(true);

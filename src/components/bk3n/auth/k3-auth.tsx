@@ -22,7 +22,7 @@ import { K3AuthCtx, type K3AuthHooks, type K3Joined } from "./k3-auth-context";
 
 export type K3AuthMode = "masuk" | "daftar";
 
-const TITLE: Record<K3AuthMode, string> = { masuk: "Masuk ke akun Anda", daftar: "Daftar dengan NIK" };
+const TITLE: Record<K3AuthMode, string> = { masuk: "Masuk ke akunmu", daftar: "Daftar dengan NIK" };
 
 export function K3AuthPanel({
   open,

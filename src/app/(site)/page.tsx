@@ -52,7 +52,9 @@ export default async function HomePage() {
         </K3Stage>
       );
     }
-    return <K3Stage phase={phase} releaseAt={releaseAt} loggedIn={loggedIn} googleEnabled={env.GOOGLE_ENABLED} />;
+    // Perangkat yang sudah melihat ledakan: gerbang login langsung di atas langit malam (tanpa retakan).
+    const unveiled = phase === "released" && (await cookies()).get("k3_unveiled")?.value === "1";
+    return <K3Stage phase={phase} releaseAt={releaseAt} loggedIn={loggedIn} worldFirst={unveiled} googleEnabled={env.GOOGLE_ENABLED} />;
   }
   // Admin bisa mengganti beranda ke Bulan K3 Nasional 2027; tampilan Mooniverse di bawah tetap utuh.
   const home = await homeSettings();

@@ -105,8 +105,8 @@ export function UaucPopup() {
             </h2>
             <p className="or-cinzel mt-1 text-xs font-bold text-[var(--or-gold)]">The Magic of Safety · BK3N 2027</p>
             <p className="mx-auto mt-3 max-w-xs text-[0.95rem] leading-relaxed text-[var(--or-ivory)]/85">
-              Burhan membawa pengingat hari ini: sudahkah Anda melihat <em className="not-italic text-[var(--or-yellow)]">unsafe action</em> atau{" "}
-              <em className="not-italic text-[var(--or-yellow)]">unsafe condition</em>? Laporkan, dapatkan poin untuk Anda dan house Anda.
+              Burhan membawa pengingat hari ini: sudahkah kamu melihat <em className="not-italic text-[var(--or-yellow)]">unsafe action</em> atau{" "}
+              <em className="not-italic text-[var(--or-yellow)]">unsafe condition</em>? Laporkan, dapatkan poin untukmu dan House-mu.
             </p>
             <div className="mt-6 flex flex-col gap-2.5">
               {/* Form lengkap ada di halaman /uauc (lebih lega, ada daftar laporan); pop-up hanya pengingat. */}

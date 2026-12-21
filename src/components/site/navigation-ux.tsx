@@ -68,8 +68,8 @@ export function LogoutNotice() {
           ✓
         </span>
         <div className="min-w-0">
-          <p className="font-bold">Anda sudah keluar</p>
-          <p className="text-sm text-[#cbd5e1]">Sampai jumpa! Masuk lagi kapan saja untuk melihat tiket Anda.</p>
+          <p className="font-bold">Kamu sudah keluar</p>
+          <p className="text-sm text-[#cbd5e1]">Sampai jumpa! Masuk lagi kapan saja untuk lanjut.</p>
         </div>
         <button type="button" onClick={() => setShow(false)} aria-label="Tutup" className="grid size-8 shrink-0 place-items-center rounded-full text-[#cbd5e1] hover:bg-white/10">
           ✕

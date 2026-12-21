@@ -47,7 +47,7 @@ export function ProfileForm({ linked, locked, next }: { linked: Linked | null; l
       <Card className="space-y-5 p-6">
         {!linked.eligible && (
           <Alert tone="red" title="NIK tidak ada di daftar karyawan eligible">
-            Anda belum bisa memesan tiket. Hubungi panitia bila menurut Anda ini keliru.
+            Akun ini belum bisa ikut event. Hubungi panitia bila menurutmu ini keliru.
           </Alert>
         )}
         <dl className="grid gap-4 sm:grid-cols-2">
@@ -56,11 +56,11 @@ export function ProfileForm({ linked, locked, next }: { linked: Linked | null; l
           <Item label="Nama" value={linked.name} />
           <Item label="Departemen" value={linked.dept || "—"} />
         </dl>
-        <p className="text-sm text-muted">Nama di tiket mengikuti data karyawan di atas. Saat pemesanan Anda akan diminta mengisi ulang nama, NIK, dan ukuran baju.</p>
+        <p className="text-sm text-muted">Nama dan departemen mengikuti data karyawan di atas. Hubungi panitia bila ada yang keliru.</p>
         <div className="flex flex-wrap gap-3">
           {next && linked.eligible && <ButtonLink href={next}>Lanjutkan</ButtonLink>}
           {locked ? (
-            <p className="text-sm text-muted">Data terkunci karena Anda memegang tiket aktif. Hubungi admin untuk perubahan.</p>
+            <p className="text-sm text-muted">Data terkunci karena kamu memegang tiket aktif. Hubungi admin untuk perubahan.</p>
           ) : (
             <Button variant="secondary" onClick={() => setEditing(true)}>
               Ganti NIK
@@ -124,7 +124,7 @@ export function PhoneCard({ phone }: { phone: string | null }) {
     <Card className="mt-6 p-6">
       {editing ? (
         <form onSubmit={save} className="space-y-4" noValidate>
-          {!phone && <Alert tone="amber">Lengkapi nomor HP Anda agar panitia bisa menghubungi bila perlu.</Alert>}
+          {!phone && <Alert tone="amber">Lengkapi nomor HP-mu agar panitia bisa menghubungi bila perlu.</Alert>}
           <PhoneField value={v} onChange={setV} error={err ?? undefined} />
           <div className="flex flex-wrap gap-3">
             <Button type="submit" disabled={busy}>

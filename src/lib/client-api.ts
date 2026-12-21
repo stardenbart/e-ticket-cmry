@@ -21,7 +21,7 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
       credentials: "same-origin",
     });
   } catch {
-    throw new ClientApiError(0, { code: "NETWORK", message: "Koneksi terputus. Periksa jaringan Anda lalu coba lagi." });
+    throw new ClientApiError(0, { code: "NETWORK", message: "Koneksi terputus. Periksa jaringanmu lalu coba lagi." });
   }
   const text = await res.text();
   const data = text ? JSON.parse(text) : {};

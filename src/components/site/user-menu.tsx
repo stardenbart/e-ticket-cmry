@@ -85,7 +85,7 @@ export function UserMenu({ user }: { user: U }) {
               <Link href="/profil" className={item} role="menuitem">Profil &amp; Identitas</Link>
               {user.isAdmin && <Link href="/admin" className={item} role="menuitem">Panel Admin</Link>}
               {(user.isStaff || user.isAdmin) && <Link href="/scanner" className={item} role="menuitem">Aplikasi Scanner</Link>}
-              <button type="button" onClick={logout} disabled={leaving} className={`${item} w-full text-left text-cimory-red-dark disabled:opacity-60`} role="menuitem">
+              <button type="button" onClick={logout} disabled={leaving} className={`${item} site-user-logout w-full text-left text-cimory-red-dark disabled:opacity-60`} role="menuitem">
                 {leaving ? "Keluar…" : "Keluar"}
               </button>
             </>
