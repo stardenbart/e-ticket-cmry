@@ -209,26 +209,33 @@ export function UaucReportView() {
           </div>
         }
       />
-      <Card className="mb-4 flex flex-wrap items-end gap-4 p-4">
-        <fieldset className="flex flex-wrap items-end gap-2">
-          <legend className="mb-1 text-sm font-semibold">Rekap bulanan &amp; follow up</legend>
-          <Field label="Dari" htmlFor="r-from">
-            <Input id="r-from" type="date" value={rFrom} onChange={(e) => setRFrom(e.target.value)} className="!w-44" />
-          </Field>
-          <Field label="Sampai" htmlFor="r-to">
-            <Input id="r-to" type="date" value={rTo} onChange={(e) => setRTo(e.target.value)} className="!w-44" />
-          </Field>
-        </fieldset>
-        <fieldset className="flex flex-wrap items-end gap-2">
-          <legend className="mb-1 text-sm font-semibold">Rekap periode</legend>
-          <Field label="Dari" htmlFor="p-from">
-            <Input id="p-from" type="date" value={pFrom} onChange={(e) => setPFrom(e.target.value)} className="!w-44" />
-          </Field>
-          <Field label="Sampai" htmlFor="p-to">
-            <Input id="p-to" type="date" value={pTo} onChange={(e) => setPTo(e.target.value)} className="!w-44" />
-          </Field>
-        </fieldset>
-        {loading && <Spinner className="mb-3 text-cimory-blue" />}
+      <Card className="mb-4 grid gap-3 p-4 md:grid-cols-2">
+        {(
+          [
+            ["Rekap bulanan & follow up", "r", rFrom, setRFrom, rTo, setRTo],
+            ["Rekap periode", "p", pFrom, setPFrom, pTo, setPTo],
+          ] as const
+        ).map(([title, k, from, setFrom, to, setTo]) => (
+          <fieldset key={k} className="min-w-0 rounded-xl border border-line bg-slate-50/70 px-4 pb-4 pt-3">
+            <legend className="sr-only">{title}</legend>
+            <p aria-hidden className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-muted">
+              {title}
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Dari" htmlFor={`${k}-from`}>
+                <Input id={`${k}-from`} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              </Field>
+              <Field label="Sampai" htmlFor={`${k}-to`}>
+                <Input id={`${k}-to`} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              </Field>
+            </div>
+          </fieldset>
+        ))}
+        {loading && (
+          <p className="flex items-center gap-2 text-sm text-muted md:col-span-2">
+            <Spinner className="text-cimory-blue" /> Memuat data…
+          </p>
+        )}
       </Card>
       {!valid && (
         <Alert tone="amber" className="mb-4">

@@ -74,6 +74,17 @@ describe("impor UAUC dari Excel", () => {
     expect(p.errors).toEqual([{ row: 3, messages: ["Duplikat baris 2 (tanggal, pelapor, deskripsi sama)."] }]);
   });
 
+  it("jenis temuan format Google Form (teks dalam kurung) dikenali", async () => {
+    const buf = await xlsx([
+      ["Tanggal", "Nama", "Jenis Temuan", "Deskripsi", "Lokasi"],
+      ["2026-01-03 14:38", "A", "Unsafe Condition (Kondisi Tidak Aman)", "x", "y"],
+      ["2026-01-04 09:00", "B", "Unsafe Action (Tindakan Tidak Aman)", "z", "y"],
+    ]);
+    const p = await parseUaucImport(buf, "d.xlsx", depts);
+    expect(p.errors).toEqual([]);
+    expect(p.rows.map((r) => r.kind)).toEqual(["UNSAFE_CONDITION", "UNSAFE_ACTION"]);
+  });
+
   it("tanggal Excel tepat 00:00 tetap 00:00 (impor ulang ekspor tidak menggandakan)", async () => {
     const buf = await xlsx([["Tanggal", "Nama", "Jenis", "Deskripsi", "Lokasi"], [new Date(Date.UTC(2026, 4, 2, 0, 0)), "A", "UA", "x", "y"]]);
     expect((await parseUaucImport(buf, "d.xlsx", depts)).rows[0].reportedAt).toBe("2026-05-02 00:00");

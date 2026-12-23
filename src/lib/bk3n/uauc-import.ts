@@ -89,7 +89,8 @@ function parseWhen(v: unknown): string | null {
 }
 
 function parseKind(s: string): UaucImportRow["kind"] | null {
-  const k = norm(s).replace(/[_-]/g, " ");
+  // "Unsafe Condition (Kondisi Tidak Aman)" dari Google Form: buang keterangan dalam kurung.
+  const k = norm(s.replace(/\(.*?\)/g, "")).replace(/[_-]/g, " ").trim();
   if (["ua", "unsafe action", "tindakan tidak aman"].includes(k)) return "UNSAFE_ACTION";
   if (["uc", "unsafe condition", "kondisi tidak aman"].includes(k)) return "UNSAFE_CONDITION";
   return null;

@@ -400,7 +400,7 @@ export function QrPoster({ id, url }: { id: string; url: string }) {
       <image href="/images/bk3n/k3-owl-192.webp" x="34" y="19" width="56" height="56" />
       <image href="/images/Cimory.png" x="102" y="24" width="128" height="46" preserveAspectRatio="xMidYMid meet" />
       <text x={POSTER_W / 2} textAnchor="middle" fontSize="66" fontWeight="800" fill="#fff" letterSpacing="2">
-        {["DAILY UAUC", "UNSAFE ACTION", "UNSAFE CONDITION", "REPORT"].map((t, i) => (
+        {["BARCODE", "UNSAFE ACTION", "UNSAFE CONDITION", "REPORT"].map((t, i) => (
           <tspan key={i} x={POSTER_W / 2} y={170 + i * 78}>
             {t}
           </tspan>
