@@ -17,6 +17,8 @@ const ICONS: Record<string, string> = {
   home: "M10 19l-7-7 7-7M3 12h18",
   moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
   shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM12 9v4M12 16h.01",
+  chart: "M4 20h16M7 20v-7M12 20V6M17 20v-10",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
 };
 
 export function AdminSidebar({ superAdmin, name, email }: { superAdmin: boolean; name: string; email: string }) {
@@ -28,7 +30,9 @@ export function AdminSidebar({ superAdmin, name, email }: { superAdmin: boolean;
     { href: "/admin/karyawan", label: "Data Karyawan", icon: "users" },
     { href: "/admin/akun-peserta", label: "Akun Peserta", icon: "account" },
     { href: "/admin/k3", label: "Bulan K3", icon: "moon" },
-    { href: "/admin/uauc", label: "UAUC (BK3N)", icon: "shield" },
+    { href: "/admin/uauc", label: "Validasi UAUC", icon: "shield", exact: true },
+    { href: "/admin/uauc/laporan", label: "Laporan UAUC", icon: "chart" },
+    { href: "/admin/uauc/pengaturan", label: "Pengaturan UAUC", icon: "gear" },
     { href: "/admin/audit", label: "Audit Log", icon: "audit" },
     ...(superAdmin
       ? [

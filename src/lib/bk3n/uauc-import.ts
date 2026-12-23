@@ -9,6 +9,7 @@ import { validatePhone } from "../employee-shared";
 import { normalizeNikCell, textOf } from "../admin/employees";
 import { houseOfEmployee } from "./houses";
 import { deleteUaucPhoto, processUaucPhoto, saveUaucPhoto } from "./photos";
+import { photoKey } from "./uauc-import-shared";
 
 export type UaucImportRow = {
   row: number;
@@ -53,11 +54,7 @@ const ALIASES: Record<Col, string[]> = {
 };
 const norm = (s: string) => s.toLowerCase().replace(/[.:*]/g, "").replace(/\s+/g, " ").trim();
 
-/** Nama file foto tanpa folder, huruf kecil, untuk dicocokkan dengan isi ZIP. */
-export function photoKey(v: string): string | null {
-  const base = v.trim().split(/[\\/]/).pop()?.trim().toLowerCase() ?? "";
-  return base || null;
-}
+export { photoKey };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function validYmd(y: number, m: number, d: number) {
@@ -231,7 +228,7 @@ export async function parseUaucImport(buf: Buffer, filename: string, depts: { id
 }
 
 /**
- * Simpan baris impor. Baris yang sudah pernah diimpor (waktu, pelapor, deskripsi sama) dilewati.
+ * Simpan baris impor. Baris yang sudah ada (waktu menit yang sama, pelapor, deskripsi), dari impor atau form, dilewati.
  * NIK yang cocok dengan Data Karyawan melengkapi dept & house; tidak ada poin dan tidak ditautkan ke akun.
  */
 export async function commitUaucImport(rows: UaucImportRow[], actorId: string, meta: { filename: string; ip?: string }) {
@@ -240,9 +237,11 @@ export async function commitUaucImport(rows: UaucImportRow[], actorId: string, m
   await sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('uauc:import'))`;
     for (const r of rows) {
-      const at = tx`(${r.reportedAt}::timestamp AT TIME ZONE 'Asia/Jakarta')`;
+      // ::text dulu: tanpa itu postgres.js menebak parameter bertipe timestamp dan mengubahnya lewat new Date()
+      // memakai zona waktu mesin (bergeser 7 jam di mesin WIB).
+      const at = tx`(${r.reportedAt}::text::timestamp AT TIME ZONE 'Asia/Jakarta')`;
       const [dup] = await tx`
-        SELECT 1 FROM uauc_reports WHERE source = 'IMPORT' AND created_at = ${at} AND lower(reporter_name) = lower(${r.name}) AND description = ${r.description}`;
+        SELECT 1 FROM uauc_reports WHERE date_trunc('minute', created_at) = ${at} AND lower(reporter_name) = lower(${r.name}) AND description = ${r.description}`;
       if (dup) {
         skipped++;
         continue;
