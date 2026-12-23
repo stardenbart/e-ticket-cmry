@@ -1,5 +1,6 @@
 // Lembar laporan visual UAUC (1600 x 1131, landscape seperti rekap HSE). SVG murni: dipakai pratinjau,
 // cetak PDF, dan ekspor PNG (font & gambar di-embed saat ekspor, lihat uauc-report-view.tsx).
+import QRCode from "qrcode";
 import type { ReactNode } from "react";
 import { followUp, MONTHS_ID, monthMatrix, periodTable, stdState, summary, type FollowUp, type ReportDept, type ReportRow } from "@/lib/bk3n/uauc-report-shared";
 
@@ -31,15 +32,10 @@ function Frame({ id, title, motto, children }: { id: string; title: [string, str
       <rect width={SHEET_W} height={SHEET_H} fill={`url(#${id}-bg)`} />
       <rect width={SHEET_W} height="40" fill={`url(#${id}-hz)`} />
       <rect y={SHEET_H - 40} width={SHEET_W} height="40" fill={`url(#${id}-hz)`} />
-      <rect x="12" y="52" width="300" height="62" rx="31" fill="#fff" />
-      <image href="/images/bk3n/k3-owl-192.webp" x="26" y="55" width="56" height="56" />
-      <image href="/images/Cimory.png" x="88" y="60" width="118" height="46" preserveAspectRatio="xMidYMid meet" />
-      <text x="214" y="80" fontSize="13" fontWeight="800" fill={NAVY}>
-        BULAN K3
-      </text>
-      <text x="214" y="97" fontSize="13" fontWeight="800" fill={NAVY}>
-        NASIONAL 2027
-      </text>
+      {/* Pill logo saja, seperti laporan HSE yang lama. */}
+      <rect x="12" y="52" width="232" height="62" rx="31" fill="#fff" />
+      <image href="/images/bk3n/k3-owl-192.webp" x="30" y="55" width="56" height="56" />
+      <image href="/images/Cimory.png" x="98" y="60" width="128" height="46" preserveAspectRatio="xMidYMid meet" />
       <text x={SHEET_W / 2} textAnchor="middle" fontSize="40" fontWeight="800" fill="#111">
         {title.map((t, i) => (
           <tspan key={i} x={SHEET_W / 2} y={94 + i * 45}>
@@ -361,5 +357,77 @@ export function PeriodSheet({ id, depts, rows, rangeLabel, shortLabel }: { id: s
         The Magic of Safety
       </text>
     </Frame>
+  );
+}
+
+export const POSTER_W = 1131;
+export const POSTER_H = 1600;
+
+/** Poster QR ke halaman form UAUC (potret A4), mengikuti poster HSE yang lama. */
+export function QrPoster({ id, url }: { id: string; url: string }) {
+  const qr = QRCode.create(url, { errorCorrectionLevel: "M" }).modules;
+  const box = 560; // sisi area QR
+  const cell = box / qr.size;
+  const qx = (POSTER_W - box) / 2;
+  const qy = 650; // tengah kotak putih (585..1275)
+  let d = "";
+  for (let r = 0; r < qr.size; r++)
+    for (let c = 0; c < qr.size; c++) if (qr.data[r * qr.size + c]) d += `M${(qx + c * cell).toFixed(2)} ${(qy + r * cell).toFixed(2)}h${cell.toFixed(2)}v${cell.toFixed(2)}h-${cell.toFixed(2)}z`;
+  const cardX = 205;
+  const cardW = POSTER_W - cardX * 2;
+  const grid = (x: number, y: number, cols: number, rows: number) => (
+    <g stroke="#f7c600" strokeWidth="4" fill="none">
+      {Array.from({ length: cols + 1 }, (_, i) => <line key={`v${i}`} x1={x + i * 34} y1={y} x2={x + i * 34} y2={y + rows * 34} />)}
+      {Array.from({ length: rows + 1 }, (_, i) => <line key={`h${i}`} x1={x} y1={y + i * 34} x2={x + cols * 34} y2={y + i * 34} />)}
+    </g>
+  );
+  const corner = (x: number, y: number, sx: number, sy: number) => (
+    <path d={`M${x} ${y + sy * 90}V${y}H${x + sx * 90}`} fill="none" stroke="#3a3f4a" strokeWidth="18" />
+  );
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${POSTER_W} ${POSTER_H}`} width={POSTER_W} height={POSTER_H} fontFamily={FONT} className="rpt-sheet">
+      <defs>
+        <style>{`@font-face{font-family:RptSans;src:url(${REPORT_FONT_URL}) format("woff2");font-weight:400 800}`}</style>
+        <radialGradient id={`${id}-bg`} cx="0.5" cy="0.35" r="0.85">
+          <stop offset="0" stopColor="#3a3a3a" />
+          <stop offset="1" stopColor="#141414" />
+        </radialGradient>
+      </defs>
+      <rect width={POSTER_W} height={POSTER_H} fill={`url(#${id}-bg)`} />
+      {grid(1010, 640, 4, 6)}
+      {grid(-20, 990, 3, 5)}
+      <rect x="16" y="16" width="232" height="62" rx="31" fill="#fff" />
+      <image href="/images/bk3n/k3-owl-192.webp" x="34" y="19" width="56" height="56" />
+      <image href="/images/Cimory.png" x="102" y="24" width="128" height="46" preserveAspectRatio="xMidYMid meet" />
+      <text x={POSTER_W / 2} textAnchor="middle" fontSize="66" fontWeight="800" fill="#fff" letterSpacing="2">
+        {["DAILY UAUC", "UNSAFE ACTION", "UNSAFE CONDITION", "REPORT"].map((t, i) => (
+          <tspan key={i} x={POSTER_W / 2} y={170 + i * 78}>
+            {t}
+          </tspan>
+        ))}
+      </text>
+      <path d={`M${cardX} 420H${cardX + 400}l26 26H${cardX + cardW}V1300H${cardX}z`} fill="#f7c600" />
+      <text x={cardX + 40} y="545" fontSize="84" fontWeight="800" fill="#2f3440">
+        SCAN HERE
+      </text>
+      <rect x={cardX + cardW - 150} y="465" width="110" height="110" fill="#fff" />
+      <path d={`M${cardX + cardW - 70} ${485}L${cardX + cardW - 125} ${540}M${cardX + cardW - 125} ${500}V${540}H${cardX + cardW - 85}`} fill="none" stroke="#2f3440" strokeWidth="9" />
+      <rect x={cardX + 30} y="585" width={cardW - 60} height="690" fill="#fff" />
+      {corner(qx - 40, qy - 25, 1, 1)}
+      {corner(qx + box + 40, qy - 25, -1, 1)}
+      {corner(qx - 40, qy + box + 25, 1, -1)}
+      {corner(qx + box + 40, qy + box + 25, -1, -1)}
+      <path d={d} fill="#111" />
+      <text x={POSTER_W / 2} y="1385" textAnchor="middle" fontSize="44" fontWeight="800" fill="#fff">
+        {url.replace(/^https?:\/\//, "")}
+      </text>
+      <text x={POSTER_W / 2} y="1450" textAnchor="middle" fontSize="26" fontWeight="600" fill="#d9d9d9">
+        Laporkan temuan setiap hari lewat form Daily UAUC
+      </text>
+      <rect y="1520" width={POSTER_W} height="80" fill="#fff" />
+      <text x={POSTER_W / 2} y="1572" textAnchor="middle" fontSize="34" fontWeight="800" fontStyle="italic" fill="#1d2a6b">
+        KEEP HEALTHY - WORK SAFELY - COMMIT TO ZERO ACCIDENT!
+      </text>
+    </svg>
   );
 }

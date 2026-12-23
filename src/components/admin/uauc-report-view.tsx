@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
 import { isoWeek, MONTHS_ID, monthsBetween, rangeTitle, type ReportDept, type ReportRow } from "@/lib/bk3n/uauc-report-shared";
 import { Alert, Button, Card, Field, Input, PageTitle, Spinner } from "@/components/ui";
-import { FollowUpSheet, PeriodSheet, RecapSheet, REPORT_FONT_URL, SHEET_H, SHEET_W } from "./uauc-report-sheets";
+import { FollowUpSheet, PeriodSheet, QrPoster, RecapSheet, REPORT_FONT_URL } from "./uauc-report-sheets";
 
 type Data = { from: string; to: string; depts: ReportDept[]; rows: ReportRow[] };
 
@@ -60,8 +60,8 @@ async function toPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
     img.src = url;
     await img.decode();
     const canvas = document.createElement("canvas");
-    canvas.width = SHEET_W * scale;
-    canvas.height = SHEET_H * scale;
+    canvas.width = svg.viewBox.baseVal.width * scale;
+    canvas.height = svg.viewBox.baseVal.height * scale;
     canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
     if (!blob) throw new Error("Gagal membuat PNG.");
@@ -78,7 +78,7 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-type Sheet = { key: string; name: string; node: React.ReactNode };
+type Sheet = { key: string; name: string; node: React.ReactNode; portrait?: boolean };
 
 /** Laporan visual UAUC (gaya rekap HSE): pratinjau, unduh PDF (dialog cetak), unduh PNG per lembar. */
 export function UaucReportView() {
@@ -139,6 +139,14 @@ export function UaucReportView() {
     return out;
   }, [data, valid, rFrom, rTo, pFrom, pTo]);
 
+  // QR poster menuju form UAUC di domain yang sedang dipakai (staging/produksi otomatis benar).
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const all = useMemo<Sheet[]>(
+    () => (origin ? [...sheets, { key: "poster", name: "poster-qr-uauc", portrait: true, node: <QrPoster id="qp" url={`${origin}/uauc`} /> }] : sheets),
+    [sheets, origin],
+  );
+
   const svgOf = (key: string) => refs.current.get(key)?.querySelector("svg") ?? null;
 
   async function png(s: Sheet) {
@@ -154,7 +162,7 @@ export function UaucReportView() {
     }
   }
   async function allPng() {
-    for (const s of sheets) await png(s);
+    for (const s of all) await png(s);
   }
   async function pdf() {
     // Buka jendela dulu (masih dalam klik, tidak diblokir), lalu isi setelah aset di-embed.
@@ -162,9 +170,15 @@ export function UaucReportView() {
     if (!w) return setErr("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini.");
     setBusy("pdf");
     try {
-      const svgs = await Promise.all(sheets.map((s) => svgOf(s.key)).filter((x): x is SVGSVGElement => !!x).map(standalone));
+      const svgs = await Promise.all(
+        all.map(async (s) => {
+          const svg = svgOf(s.key);
+          return svg ? `<div class="${s.portrait ? "p" : "l"}">${await standalone(svg)}</div>` : "";
+        }),
+      );
+      // Halaman bernama: lembar laporan A4 mendatar, poster QR A4 tegak.
       w.document.write(
-        `<!doctype html><html><head><title>Laporan UAUC ${rFrom} s/d ${rTo}</title><style>@page{size:297mm 210mm;margin:0}html,body{margin:0;background:#fff}svg{display:block;width:297mm;height:210mm;break-after:page}</style></head><body>${svgs.join("")}</body></html>`,
+        `<!doctype html><html><head><title>Laporan UAUC ${rFrom} s/d ${rTo}</title><style>@page{size:297mm 210mm;margin:0}@page tegak{size:210mm 297mm;margin:0}html,body{margin:0;background:#fff}.l,.p{break-after:page}.p{page:tegak}.l svg{display:block;width:297mm;height:210mm}.p svg{display:block;width:210mm;height:297mm}</style></head><body>${svgs.join("")}</body></html>`,
       );
       w.document.close();
       setTimeout(() => {
@@ -183,7 +197,7 @@ export function UaucReportView() {
     <div>
       <PageTitle
         title="Laporan UAUC"
-        subtitle="Rekap per departemen per bulan, grafik follow up, dan rekap periode, siap dibagikan sebagai PDF atau PNG."
+        subtitle="Rekap per departemen per bulan, grafik follow up, rekap periode, dan poster QR form UAUC, siap dibagikan sebagai PDF atau PNG."
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={allPng} disabled={!sheets.length || !!busy || loading}>
@@ -232,8 +246,8 @@ export function UaucReportView() {
         </Alert>
       )}
       <div className="space-y-6">
-        {sheets.map((s) => (
-          <Card key={s.key} className="overflow-hidden">
+        {all.map((s) => (
+          <Card key={s.key} className={s.portrait ? "mx-auto max-w-xl overflow-hidden" : "overflow-hidden"}>
             <div
               ref={(el) => {
                 if (el) refs.current.set(s.key, el);

@@ -88,7 +88,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             </div>
           )}
         </div>
-        <aside className="space-y-3 lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-3 lg:sticky lg:top-[100px] lg:self-start">
           <h2 className="text-lg font-bold">Kategori tiket</h2>
           {cats.length === 0 && <Card className="p-4 text-sm text-muted">Belum ada kategori.</Card>}
           {cats.map((c) => {
