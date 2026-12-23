@@ -37,7 +37,7 @@ export async function uaucFeed(cursor?: string | null, limit = FEED_PAGE_SIZE): 
       (SELECT id FROM uauc_photos WHERE report_id = r.id AND phase = 'before') AS before_id,
       (SELECT id FROM uauc_photos WHERE report_id = r.id AND phase = 'after') AS after_id
     FROM uauc_reports r LEFT JOIN houses h ON h.id = r.house_id
-    WHERE r.validity = 'VALID'
+    WHERE r.validity = 'VALID' AND r.source = 'FORM'
       ${c ? sql`AND (r.created_at, r.id) < (${c.at}, ${c.id}::uuid)` : sql``}
     ORDER BY r.created_at DESC, r.id DESC
     LIMIT ${limit + 1}`;

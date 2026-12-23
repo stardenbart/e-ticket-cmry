@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, ClientApiError } from "@/lib/client-api";
-import { fmtDateTime, fmtNumber, utcToZonedLocal, zonedLocalToUtc } from "@/lib/format";
+import { fmtDateTime, fmtNumber } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, PageTitle, Select, Spinner } from "@/components/ui";
+import { UaucImportDialog } from "./uauc-import";
 import { Modal, useToast } from "./kit";
 import { changedFields } from "./uauc-patch";
 import { IconCamera, IconHazard, IconMapPin, IconPerson } from "@/components/icons";
@@ -11,11 +12,7 @@ import type { UaucAdminRow } from "@/lib/bk3n/uauc-admin";
 
 type Row = Omit<UaucAdminRow, "created_at" | "validated_at"> & { created_at: string; validated_at: string | null };
 type ListRes = { rows: Row[]; total: number; page: number; pageSize: number; depts: string[] };
-type Period = { startAt: string | null; endAt: string | null; open: boolean };
 
-const TZ = "Asia/Jakarta";
-const toLocal = (iso: string | null) => (iso ? utcToZonedLocal(iso, TZ) : "");
-const toIso = (local: string) => (local ? zonedLocalToUtc(local, TZ).toISOString() : null);
 const plusDays = (d: string, n: number) => {
   const x = new Date(`${d}T00:00:00Z`);
   x.setUTCDate(x.getUTCDate() + n);
@@ -35,7 +32,8 @@ const VALIDITY: Record<Row["validity"], { label: string; tone: "slate" | "green"
 const KIND = { UNSAFE_ACTION: { label: "Unsafe Action", Icon: IconPerson }, UNSAFE_CONDITION: { label: "Unsafe Condition", Icon: IconHazard } } as const;
 
 export function UaucAdmin() {
-  const [filters, setFilters] = useState({ q: "", status: "", validity: "", kind: "", dept: "", from: "", to: "" });
+  const [filters, setFilters] = useState({ q: "", status: "", validity: "", kind: "", dept: "", from: "", to: "", source: "" });
+  const [importing, setImporting] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<ListRes | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,12 +68,35 @@ export function UaucAdmin() {
   return (
     <div>
       {toastNode}
-      <PageTitle title="UAUC (BK3N)" subtitle="Validasi laporan Daily UAUC: status tindak lanjut, validitas (poin tambahan), dan tayang di carousel beranda." />
-      <HomePanel onSaved={(m) => toast({ tone: "ok", text: m })} />
-      <PeriodPanel onSaved={(m) => toast({ tone: "ok", text: m })} />
+      <PageTitle
+        title="Validasi UAUC"
+        subtitle="Status tindak lanjut, validitas (poin tambahan), dan tayang di carousel beranda."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              Impor data
+            </Button>
+            <a
+              href={`/api/admin/uauc/export?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v))}`}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-cimory-blue px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-cimory-blue-dark"
+            >
+              Ekspor Excel
+            </a>
+          </div>
+        }
+      />
+      {importing && (
+        <UaucImportDialog
+          onClose={() => setImporting(false)}
+          onDone={(m) => {
+            toast({ tone: "ok", text: m });
+            load();
+          }}
+        />
+      )}
 
-      <Card className="mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,1fr)]">
-        <Input value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="Cari deskripsi, lokasi, pelapor, dept…" aria-label="Cari" />
+      <Card className="mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Input value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="Cari deskripsi, lokasi, pelapor, dept…" aria-label="Cari" className="sm:col-span-2" />
         <Select value={filters.status} onChange={(e) => set("status", e.target.value)} aria-label="Status">
           <option value="">Semua status</option>
           {Object.entries(STATUS).map(([k, v]) => (
@@ -105,7 +126,12 @@ export function UaucAdmin() {
             </option>
           ))}
         </Select>
-        <div className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-5">
+        <Select value={filters.source} onChange={(e) => set("source", e.target.value)} aria-label="Sumber data">
+          <option value="">Form &amp; impor</option>
+          <option value="FORM">Dari form</option>
+          <option value="IMPORT">Hasil impor</option>
+        </Select>
+        <div className="flex flex-wrap items-center gap-2 text-sm sm:col-span-2 lg:col-span-4">
           <span className="text-muted">Tanggal lapor</span>
           <Input type="date" value={filters.from} onChange={(e) => set("from", e.target.value)} aria-label="Dari tanggal" className="!w-44" />
           <span className="text-muted">s/d</span>
@@ -149,6 +175,7 @@ export function UaucAdmin() {
                     <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-slate-900/80 px-2 py-0.5 text-xs font-semibold text-white">
                       <K.Icon size={12} /> {K.label}
                     </span>
+                    {r.source === "IMPORT" && <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2 py-0.5 text-xs font-semibold text-slate-700">Impor</span>}
                     {r.carousel_show && <span className="absolute right-2 top-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-900">Carousel</span>}
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-3">
@@ -209,124 +236,6 @@ export function UaucAdmin() {
         />
       )}
     </div>
-  );
-}
-
-type HomeCfg = { theme: "MOONIVERSE" | "BK3N"; hDayAt: string | null };
-
-/** Tampilan beranda (Mooniverse / Bulan K3 Nasional) dan hari H untuk countdown beranda. */
-function HomePanel({ onSaved }: { onSaved: (msg: string) => void }) {
-  const [cfg, setCfg] = useState<HomeCfg | null>(null);
-  const [theme, setTheme] = useState<HomeCfg["theme"]>("MOONIVERSE");
-  const [hDay, setHDay] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const apply = (x: HomeCfg) => {
-    setCfg(x);
-    setTheme(x.theme);
-    setHDay(toLocal(x.hDayAt));
-  };
-  useEffect(() => {
-    api<HomeCfg>("/api/admin/bk3n-home").then(apply).catch((e) => setErr(e.message));
-  }, []);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      apply(await api<HomeCfg>("/api/admin/bk3n-home", { method: "PUT", json: { theme, hDayAt: toIso(hDay) } }));
-      onSaved("Pengaturan beranda disimpan.");
-    } catch (x) {
-      setErr((x as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card className="mb-4 p-4">
-      <form onSubmit={save} className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto">
-          <p className="font-semibold">Beranda &amp; Hari H</p>
-          <p className="text-sm text-muted">
-            {cfg ? (cfg.theme === "BK3N" ? "Beranda menampilkan Bulan K3 Nasional 2027 dengan countdown hari H." : "Beranda menampilkan Mooniverse Employee Gathering.") : "Memuat…"}
-          </p>
-        </div>
-        <Field label="Tampilan beranda" htmlFor="home-theme">
-          <Select id="home-theme" value={theme} onChange={(x) => setTheme(x.target.value as HomeCfg["theme"])} className="w-56">
-            <option value="MOONIVERSE">Mooniverse</option>
-            <option value="BK3N">Bulan K3 Nasional 2027</option>
-          </Select>
-        </Field>
-        <Field label="Hari H (WIB)" htmlFor="home-hday">
-          <Input id="home-hday" type="datetime-local" value={hDay} onChange={(x) => setHDay(x.target.value)} className="w-56" />
-        </Field>
-        <Button type="submit" disabled={busy}>
-          Simpan beranda
-        </Button>
-      </form>
-      {cfg && !cfg.hDayAt && <p className="mt-2 text-sm text-muted">Hari H kosong: beranda menulis &ldquo;Tanggal segera diumumkan&rdquo;.</p>}
-      {err && (
-        <Alert tone="red" className="mt-3">
-          {err}
-        </Alert>
-      )}
-    </Card>
-  );
-}
-
-function PeriodPanel({ onSaved }: { onSaved: (msg: string) => void }) {
-  const [p, setP] = useState<Period | null>(null);
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const apply = (x: Period) => {
-    setP(x);
-    setStart(toLocal(x.startAt));
-    setEnd(toLocal(x.endAt));
-  };
-  useEffect(() => {
-    api<Period>("/api/admin/bk3n-settings").then(apply).catch((e) => setErr(e.message));
-  }, []);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      apply(await api<Period>("/api/admin/bk3n-settings", { method: "PUT", json: { startAt: toIso(start), endAt: toIso(end) } }));
-      onSaved("Periode Daily UAUC disimpan.");
-    } catch (x) {
-      setErr((x as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Card className="mb-4 p-4">
-      <form onSubmit={save} className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto">
-          <p className="font-semibold">Periode Daily UAUC</p>
-          <p className="text-sm text-muted">
-            {p ? (p.open ? "Sedang dibuka: form dan pop-up harian tampil untuk karyawan." : "Tertutup: form tidak bisa dikirim dan pop-up tidak tampil.") : "Memuat…"}
-          </p>
-        </div>
-        <Field label="Buka (WIB)" htmlFor="uauc-start">
-          <Input id="uauc-start" type="datetime-local" value={start} onChange={(x) => setStart(x.target.value)} className="w-56" />
-        </Field>
-        <Field label="Tutup (WIB)" htmlFor="uauc-end">
-          <Input id="uauc-end" type="datetime-local" value={end} onChange={(x) => setEnd(x.target.value)} className="w-56" />
-        </Field>
-        <Button type="submit" disabled={busy}>
-          Simpan periode
-        </Button>
-      </form>
-      {p?.open !== undefined && <Badge tone={p.open ? "green" : "slate"} className="mt-2">{p.open ? "Dibuka" : "Tertutup"}</Badge>}
-      {err && (
-        <Alert tone="red" className="mt-3">
-          {err}
-        </Alert>
-      )}
-    </Card>
   );
 }
 
@@ -445,7 +354,15 @@ function DetailModal({ row, onClose, onSaved }: { row: Row; onClose: () => void;
               ))}
             </Select>
           </Field>
-          <Field label="Validitas" htmlFor="u-validity" hint="Valid = laporan berkualitas; pelapor dan house-nya mendapat +20 poin. Mengubah dari Valid mencabut poin tersebut.">
+          <Field
+            label="Validitas"
+            htmlFor="u-validity"
+            hint={
+              row.source === "IMPORT"
+                ? "Data impor: validitas hanya untuk rekap, tidak memberi poin."
+                : "Valid = laporan berkualitas; pelapor dan house-nya mendapat +20 poin. Mengubah dari Valid mencabut poin tersebut."
+            }
+          >
             <Select id="u-validity" value={validity} onChange={(e) => setValidity(e.target.value as Row["validity"])}>
               {Object.entries(VALIDITY).map(([k, v]) => (
                 <option key={k} value={k}>

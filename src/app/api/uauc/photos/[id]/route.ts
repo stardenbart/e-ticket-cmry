@@ -8,7 +8,7 @@ import { UPLOAD_ROOT } from "@/lib/bk3n/photos";
 /**
  * GET /api/uauc/photos/:id — foto temuan (wajib login).
  * Boleh untuk: admin, pemilik laporan, atau semua yang login bila laporannya VALID (feed beranda)
- * atau sedang tayang di carousel.
+ * (laporan dari form, bukan data impor) atau sedang tayang di carousel.
  */
 export const GET = route<{ id: string }>(async (_req, ctx) => {
   const u = await requireUser();
@@ -16,7 +16,7 @@ export const GET = route<{ id: string }>(async (_req, ctx) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new ApiError(404, "NOT_FOUND", "Foto tidak ditemukan.");
   const [p] = await sql<{ path: string; user_id: string; on_carousel: boolean }[]>`
     SELECT ph.path, r.user_id,
-      (r.validity = 'VALID' OR (r.carousel_show AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN r.carousel_from AND r.carousel_until)) AS on_carousel
+      ((r.validity = 'VALID' AND r.source = 'FORM') OR (r.carousel_show AND (now() AT TIME ZONE 'Asia/Jakarta')::date BETWEEN r.carousel_from AND r.carousel_until)) AS on_carousel
     FROM uauc_photos ph JOIN uauc_reports r ON r.id = ph.report_id WHERE ph.id = ${id}`;
   if (!p || !(isAdminRole(u.role) || p.user_id === u.id || p.on_carousel)) throw new ApiError(404, "NOT_FOUND", "Foto tidak ditemukan.");
   const file = path.resolve(UPLOAD_ROOT, p.path);
