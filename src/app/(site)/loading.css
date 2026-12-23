@@ -1,6 +1,11 @@
-/* Bulan K3 loading screen. Appears after a short delay so quick page changes don't flash it.
+/* Site loading screen: Mooniverse colours by default, gold once Bulan K3 has started (.k3-chrome from SiteHeader).
+   Appears after a short delay so quick page changes don't flash it.
    Opacity and transform only. */
 .k3-loading {
+  --kl-glow: rgb(247 20 247 / 0.4);
+  --kl-track: rgb(154 252 255 / 0.2);
+  --kl-sweep: #9afcff;
+  --kl-ink: rgb(219 228 255 / 0.85);
   display: grid;
   justify-items: center;
   align-content: center;
@@ -9,10 +14,19 @@
   padding: 2rem 1rem;
   animation: k3l-show 400ms ease-out 180ms both;
 }
+.theme-mooniverse:has(.k3-chrome) .k3-loading {
+  --kl-glow: rgb(247 197 65 / 0.35);
+  --kl-track: rgb(215 168 78 / 0.2);
+  --kl-sweep: #f2d28c;
+  --kl-ink: rgb(242 210 140 / 0.85);
+}
+.k3-loading-k3,
+.theme-mooniverse:has(.k3-chrome) .k3-loading-mv { display: none; }
+.theme-mooniverse:has(.k3-chrome) .k3-loading-k3 { display: block; }
 .k3-loading-logo {
   width: 5.75rem; /* owl mark, about 1.3:1 */
   height: auto;
-  filter: drop-shadow(0 0 18px rgb(247 197 65 / 0.35));
+  filter: drop-shadow(0 0 18px var(--kl-glow));
   animation: k3l-breathe 1.8s ease-in-out infinite;
 }
 .k3-loading-bar {
@@ -21,13 +35,13 @@
   height: 2px;
   overflow: hidden;
   border-radius: 2px;
-  background: rgb(215 168 78 / 0.2);
+  background: var(--kl-track);
 }
 .k3-loading-bar i {
   position: absolute;
   inset: 0;
   width: 40%;
-  background: linear-gradient(90deg, transparent, #f2d28c, transparent);
+  background: linear-gradient(90deg, transparent, var(--kl-sweep), transparent);
   animation: k3l-sweep 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 .k3-loading-text {
@@ -35,8 +49,9 @@
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.22em;
-  color: rgb(242 210 140 / 0.85);
+  color: var(--kl-ink);
 }
+.theme-mooniverse:has(.k3-chrome) .k3-loading-text { font-family: var(--font-cinzel), serif; }
 @keyframes k3l-show { from { opacity: 0; } }
 @keyframes k3l-breathe { 50% { transform: scale(1.06); opacity: 0.8; } }
 @keyframes k3l-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
