@@ -25,12 +25,20 @@ function dataUrl(url: string) {
     assetCache.set(
       url,
       fetch(url)
-        .then((r) => r.blob())
+        .then((r) => {
+          if (!r.ok) throw new Error(`Gagal memuat ${url}`);
+          return r;
+        })
+        .then((b) => b.blob())
         .then((b) => new Promise<string>((res) => {
           const fr = new FileReader();
           fr.onload = () => res(fr.result as string);
           fr.readAsDataURL(b);
-        })),
+        }))
+        .catch((e) => {
+          assetCache.delete(url); // jangan simpan kegagalan: klik berikutnya mencoba lagi
+          throw e;
+        }),
     );
   return assetCache.get(url)!;
 }
@@ -178,10 +186,10 @@ export function UaucReportView() {
         subtitle="Rekap per departemen per bulan, grafik follow up, dan rekap periode, siap dibagikan sebagai PDF atau PNG."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={allPng} disabled={!sheets.length || !!busy}>
+            <Button variant="secondary" onClick={allPng} disabled={!sheets.length || !!busy || loading}>
               Unduh semua PNG
             </Button>
-            <Button onClick={pdf} disabled={!sheets.length || !!busy}>
+            <Button onClick={pdf} disabled={!sheets.length || !!busy || loading}>
               {busy === "pdf" ? "Menyiapkan…" : "Unduh PDF"}
             </Button>
           </div>
@@ -237,7 +245,7 @@ export function UaucReportView() {
             </div>
             <div className="flex items-center justify-between border-t border-line px-4 py-2 text-sm">
               <span className="text-muted">{s.name}</span>
-              <Button variant="secondary" className="!px-3 !py-1.5 text-sm" onClick={() => png(s)} disabled={!!busy}>
+              <Button variant="secondary" className="!px-3 !py-1.5 text-sm" onClick={() => png(s)} disabled={!!busy || loading}>
                 {busy === s.key ? "Membuat…" : "Unduh PNG"}
               </Button>
             </div>

@@ -64,8 +64,8 @@ function validYmd(y: number, m: number, d: number) {
 /** Tanggal Excel (Date, jam dinding WIB) atau teks D/M/Y / Y-M-D [HH:mm] → "YYYY-MM-DD HH:mm". */
 function parseWhen(v: unknown): string | null {
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
-    const hasTime = v.getUTCHours() || v.getUTCMinutes();
-    return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())} ${hasTime ? `${pad(v.getUTCHours())}:${pad(v.getUTCMinutes())}` : "12:00"}`;
+    // Jam apa adanya (00:00 tetap 00:00) agar impor ulang file ekspor yang diubah Excel jadi tanggal tetap terdeteksi duplikat.
+    return `${v.getUTCFullYear()}-${pad(v.getUTCMonth() + 1)}-${pad(v.getUTCDate())} ${pad(v.getUTCHours())}:${pad(v.getUTCMinutes())}`;
   }
   const s = textOf(v).trim();
   let y: number, m: number, d: number;
@@ -233,6 +233,8 @@ export async function parseUaucImport(buf: Buffer, filename: string, depts: { id
  */
 export async function commitUaucImport(rows: UaucImportRow[], actorId: string, meta: { filename: string; ip?: string }) {
   const created: { row: number; id: string }[] = [];
+  /** baris yang sudah ada dari impor sebelumnya: fotonya boleh dilampirkan ulang (melanjutkan unggahan yang terputus) */
+  const existing: { row: number; id: string; has: string[] }[] = [];
   let skipped = 0;
   await sql.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(hashtext('uauc:import'))`;
@@ -240,10 +242,11 @@ export async function commitUaucImport(rows: UaucImportRow[], actorId: string, m
       // ::text dulu: tanpa itu postgres.js menebak parameter bertipe timestamp dan mengubahnya lewat new Date()
       // memakai zona waktu mesin (bergeser 7 jam di mesin WIB).
       const at = tx`(${r.reportedAt}::text::timestamp AT TIME ZONE 'Asia/Jakarta')`;
-      const [dup] = await tx`
-        SELECT 1 FROM uauc_reports WHERE date_trunc('minute', created_at) = ${at} AND lower(reporter_name) = lower(${r.name}) AND description = ${r.description}`;
+      const [dup] = await tx<{ id: string; source: string; has: string[] }[]>`
+        SELECT id, source, ARRAY(SELECT phase FROM uauc_photos WHERE report_id = uauc_reports.id) AS has FROM uauc_reports WHERE date_trunc('minute', created_at) = ${at} AND lower(reporter_name) = lower(${r.name}) AND description = ${r.description}`;
       if (dup) {
         skipped++;
+        if (dup.source === "IMPORT") existing.push({ row: r.row, id: dup.id, has: dup.has });
         continue;
       }
       const [emp] = r.ident ? await tx<{ ident: string; dept: string | null }[]>`SELECT ident, dept FROM employees WHERE ident = ${r.ident}` : [];
@@ -251,14 +254,14 @@ export async function commitUaucImport(rows: UaucImportRow[], actorId: string, m
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO uauc_reports (source, imported_by, user_id, ident, reporter_name, business_unit, dept, report_dept_id, house_id, phone, kind,
           description, location, control_suggestion, is_improvement, status, validity, created_at)
-        VALUES ('IMPORT', ${actorId}, NULL, ${r.ident}, ${r.name}, ${r.businessUnit}, ${r.dept || emp?.dept || ""}, ${r.reportDeptId}, ${house?.id ?? null},
+        VALUES ('IMPORT', ${actorId}, NULL, ${r.ident}, ${r.name}, ${r.businessUnit}, ${r.dept || emp?.dept || ""}, (SELECT id FROM uauc_report_depts WHERE id = ${r.reportDeptId}), ${house?.id ?? null},
           ${r.phone}, ${r.kind}, ${r.description}, ${r.location}, ${r.controlSuggestion}, ${r.isImprovement}, ${r.status}, ${r.validity}, ${at})
         RETURNING id`;
       created.push({ row: r.row, id: row.id });
     }
     await audit({ actorId, action: "uauc.import", entity: "uauc_report", entityId: "bulk", after: { filename: meta.filename, created: created.length, skipped }, ip: meta.ip }, tx);
   });
-  return { created, skipped };
+  return { created, existing, skipped };
 }
 
 /** Lampirkan foto (before/after) ke laporan impor; dikonversi ke webp. Foto yang sudah ada tidak ditimpa. */

@@ -49,7 +49,10 @@ const deptInput = z.object({
 export const deptSettingsSchema = z.object({
   depts: z.array(deptInput).max(100),
   /** dept Data Karyawan → label departemen laporan (null = Lainnya) */
-  map: z.array(z.object({ dept: z.string().trim().min(1).max(120), label: z.string().trim().max(60).nullable() })).max(500),
+  map: z
+    .array(z.object({ dept: z.string().trim().min(1).max(120), label: z.string().trim().max(60).nullable() }))
+    .max(500)
+    .refine((m) => new Set(m.map((x) => x.dept)).size === m.length, "Departemen Data Karyawan tercantum dua kali."),
 });
 export type DeptSettingsInput = z.infer<typeof deptSettingsSchema>;
 
@@ -61,6 +64,8 @@ export async function saveDeptSettings(input: DeptSettingsInput, actorId: string
     const before = await tx`SELECT id, label, std_per_month, headcount FROM uauc_report_depts ORDER BY sort_order FOR UPDATE`;
     const keep = input.depts.flatMap((d) => (d.id ? [d.id] : []));
     await tx`DELETE FROM uauc_report_depts WHERE ${keep.length ? tx`id <> ALL(${keep}::int[])` : tx`true`}`;
+    // Label sementara dulu: menukar / memakai ulang label tidak bentrok dengan indeks unik di tengah loop.
+    if (keep.length) await tx`UPDATE uauc_report_depts SET label = '#' || id WHERE id = ANY(${keep}::int[])`;
     const ids = new Map<string, number>();
     for (const [i, d] of input.depts.entries()) {
       const [row] = d.id

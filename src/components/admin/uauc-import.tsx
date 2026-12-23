@@ -27,6 +27,7 @@ export function UaucImportDialog({ onClose, onDone }: { onClose: () => void; onD
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [dupNames, setDupNames] = useState<string[]>([]);
 
   const needed = preview ? preview.rows.flatMap((r) => [r.before, r.after].filter((x): x is string => !!x)) : [];
   const missing = photos ? [...new Set(needed.filter((n) => !photos.has(n)))] : [...new Set(needed)];
@@ -46,10 +47,14 @@ export function UaucImportDialog({ onClose, onDone }: { onClose: () => void; onD
           throw new Error("File ZIP tidak bisa dibuka.");
         });
         map = new Map();
+        const dups = new Set<string>();
         zip.forEach((path, entry) => {
           const key = photoKey(path);
-          if (!entry.dir && key && PHOTO_EXT.test(key) && !path.startsWith("__MACOSX/")) map!.set(key, entry);
+          if (entry.dir || !key || !PHOTO_EXT.test(key) || path.startsWith("__MACOSX/")) return;
+          if (map!.has(key)) dups.add(key);
+          map!.set(key, entry);
         });
+        setDupNames([...dups]);
       }
       setPreview(p);
       setPhotos(map);
@@ -65,12 +70,15 @@ export function UaucImportDialog({ onClose, onDone }: { onClose: () => void; onD
     setBusy(true);
     setErr(null);
     try {
-      const res = await api<{ created: { row: number; id: string }[]; skipped: number }>("/api/admin/uauc/import", { json: { token: preview.token } });
+      const res = await api<{ created: { row: number; id: string }[]; existing: { row: number; id: string; has: string[] }[]; skipped: number }>("/api/admin/uauc/import", {
+        json: { token: preview.token },
+      });
       const byRow = new Map(preview.rows.map((r) => [r.row, r]));
-      const jobs = res.created.flatMap(({ row, id }) => {
+      // Baris yang sudah ada dari impor sebelumnya ikut diunggah fotonya (server tidak menimpa foto yang sudah ada).
+      const jobs = [...res.created.map((c) => ({ ...c, has: [] as string[] })), ...res.existing].flatMap(({ row, id, has }) => {
         const r = byRow.get(row)!;
         return (["before", "after"] as const).flatMap((phase) => {
-          const entry = r[phase] ? photos?.get(r[phase]!) : undefined;
+          const entry = r[phase] && !has.includes(phase) ? photos?.get(r[phase]!) : undefined;
           return entry ? [{ id, phase, entry, row }] : [];
         });
       });
@@ -84,8 +92,8 @@ export function UaucImportDialog({ onClose, onDone }: { onClose: () => void; onD
           fd.append("reportId", j.id);
           fd.append("phase", j.phase);
           fd.append("file", blob, j.entry.name.split("/").pop());
-          await api("/api/admin/uauc/import/photo", { method: "POST", body: fd });
-          uploaded++;
+          const { attached } = await api<{ attached: boolean }>("/api/admin/uauc/import/photo", { method: "POST", body: fd });
+          if (attached) uploaded++;
         } catch (e) {
           photoErrors.push(`Baris ${j.row} (${j.phase}): ${e instanceof ClientApiError ? e.message : "gagal diunggah"}`);
         }
@@ -181,6 +189,12 @@ export function UaucImportDialog({ onClose, onDone }: { onClose: () => void; onD
                 ))}
               </ul>
               {preview.errorCount > preview.errors.length && <p className="mt-1">…dan {fmtNumber(preview.errorCount - preview.errors.length)} lainnya.</p>}
+            </Alert>
+          )}
+          {dupNames.length > 0 && (
+            <Alert tone="amber" title={`${dupNames.length} nama foto muncul lebih dari sekali di ZIP`}>
+              <p className="[overflow-wrap:anywhere]">{dupNames.slice(0, 20).join(", ")}</p>
+              <p className="mt-1 text-xs">Hanya satu yang dipakai. Ganti nama file yang sama di folder berbeda agar foto tidak tertukar.</p>
             </Alert>
           )}
           {missing.length > 0 && (
