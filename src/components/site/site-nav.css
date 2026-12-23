@@ -15,26 +15,16 @@
 /* Before JS has measured (first paint): a plain highlight on the active link. */
 .site-nav:not([data-ready]) .site-nav-link[aria-current] { background: var(--nav-pill); }
 
-/* The sliding pill: two round caps + a 1px strip scaled to the gap, all moved by transform. */
+/* The sliding pill: one rounded element, moved by transform and sized by width together.
+   (Three pieces scaled separately left a seam at fractional zoom, e.g. Windows 125%, and drifted apart mid-move.) */
 .site-nav-pill { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .site-nav[data-ready] .site-nav-pill { opacity: 1; }
 .site-nav[data-empty] .site-nav-pill { opacity: 0; }
 .site-nav-pill > i {
-  position: absolute; left: 0; top: var(--nav-y, 4px); height: var(--nav-h, 34px); background: var(--nav-pill);
+  position: absolute; left: 0; top: var(--nav-y, 4px); height: var(--nav-h, 34px); width: var(--nav-w, 34px);
+  border-radius: 999px; background: var(--nav-pill); transform: translateX(var(--nav-x, 0px));
 }
-.site-nav-pill > i:nth-child(1) {
-  width: calc(var(--nav-h, 34px) / 2); border-radius: 999px 0 0 999px;
-  transform: translateX(var(--nav-x, 0px));
-}
-.site-nav-pill > i:nth-child(2) {
-  width: 1px; transform-origin: 0 50%;
-  transform: translateX(calc(var(--nav-x, 0px) + var(--nav-h, 34px) / 2 - 1.5px)) scaleX(var(--nav-mid, 1));
-}
-.site-nav-pill > i:nth-child(3) {
-  width: calc(var(--nav-h, 34px) / 2); border-radius: 0 999px 999px 0;
-  transform: translateX(calc(var(--nav-x, 0px) + var(--nav-w, 34px) - var(--nav-h, 34px) / 2));
-}
-.site-nav[data-anim] .site-nav-pill > i { transition: transform var(--nav-dur) var(--nav-ease); }
+.site-nav[data-anim] .site-nav-pill > i { transition: transform var(--nav-dur) var(--nav-ease), width var(--nav-dur) var(--nav-ease); }
 .site-nav[data-anim] .site-nav-pill { transition: opacity 200ms ease; }
 
 /* ---------- Event dropdown (PC) ----------

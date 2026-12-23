@@ -57,7 +57,7 @@ export function UserMenu({ user }: { user: U }) {
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label={user ? `Menu akun ${user.name}` : "Buka menu"}
-          className={`site-user-btn flex h-11 items-center gap-2 rounded-full border border-[#9afcff]/30 bg-[#062a52]/85 px-1.5 pr-2 text-white shadow-[0_6px_18px_rgba(2,10,23,0.4)] transition hover:bg-[#0827b5] ${user ? "sm:pr-4" : "md:hidden"}`}
+          className={`site-user-btn flex size-11 items-center justify-center gap-2 rounded-full border border-[#9afcff]/30 bg-[#062a52]/85 text-white shadow-[0_6px_18px_rgba(2,10,23,0.4)] transition hover:bg-[#0827b5] ${user ? "sm:w-auto sm:justify-start sm:pl-1.5 sm:pr-4" : "md:hidden"}`}
         >
           {user ? (
             <span className="site-user-avatar grid size-8 place-items-center rounded-full bg-gradient-to-br from-[#9afcff] to-[#f714f7] text-sm font-extrabold text-[#020a17]">

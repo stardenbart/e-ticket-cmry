@@ -69,8 +69,6 @@ function useMarker(box: RefObject<HTMLElement | null>, active: number) {
       el.style.setProperty("--nav-w", `${item.offsetWidth}px`);
       el.style.setProperty("--nav-y", `${item.offsetTop}px`);
       el.style.setProperty("--nav-h", `${item.offsetHeight}px`);
-      // Unitless: the pill's middle piece scales a 1px strip to this width (scaleX needs a number).
-      el.style.setProperty("--nav-mid", `${Math.max(1, item.offsetWidth - item.offsetHeight + 3)}`);
       if (el.dataset.ready === undefined) {
         el.dataset.ready = "";
         requestAnimationFrame(() => requestAnimationFrame(() => (el.dataset.anim = "")));
@@ -91,10 +89,7 @@ export function PillNav() {
   useMarker(box, active);
   return (
     <nav ref={box} aria-label="Navigasi utama" className="site-nav relative hidden items-center gap-1 rounded-full p-1 lg:flex">
-      {/* Three pieces (cap, stretch, cap) so the pill can change width with transform only, without squashing its round ends. */}
       <span aria-hidden className="site-nav-pill">
-        <i />
-        <i />
         <i />
       </span>
       {NAV.map((n, i) => {
