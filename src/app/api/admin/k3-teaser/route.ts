@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { body, clientIp, json, route } from "@/lib/http";
+import { ApiError, body, clientIp, json, route } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
-import { audit } from "@/lib/audit";
+import { homeSettings } from "@/lib/bk3n/home";
+import { startsAfterRelease } from "@/lib/k3/admin";
 import { k3Settings, setK3Settings, teaserPhase } from "@/lib/k3/teaser";
 
 export const dynamic = "force-dynamic";
 
 async function view() {
-  const s = await k3Settings();
-  return { teaserEnabled: s.teaserEnabled, releaseAt: s.releaseAt?.toISOString() ?? null, phase: teaserPhase(s) };
+  const [s, home] = await Promise.all([k3Settings(), homeSettings()]);
+  return { teaserEnabled: s.teaserEnabled, homeTheme: home.theme, startAt: s.startAt?.toISOString() ?? null, releaseAt: s.releaseAt?.toISOString() ?? null, phase: teaserPhase(s) };
 }
 
 /** GET /api/admin/k3-teaser — pengaturan teaser Bulan K3 saat ini. */
@@ -17,20 +18,17 @@ export const GET = route(async () => {
   return json(await view());
 });
 
-/** PUT /api/admin/k3-teaser — { teaserEnabled: boolean, releaseAt: ISO (dengan offset) | null }. */
+const at = z.string().datetime({ offset: true }).nullable();
+
+/** PUT /api/admin/k3-teaser — { teaserEnabled: boolean, startAt, releaseAt: ISO (dengan offset) | null }. */
 export const PUT = route(async (req) => {
   const me = await requireAdmin();
-  const d = await body(req, z.object({ teaserEnabled: z.boolean(), releaseAt: z.string().datetime({ offset: true }).nullable() }));
-  const releaseAt = d.releaseAt ? new Date(d.releaseAt) : null;
-  const before = await k3Settings();
-  await setK3Settings({ teaserEnabled: d.teaserEnabled, releaseAt }, me.id);
-  await audit({
-    actorId: me.id,
-    action: "k3.teaser",
-    entity: "k3",
-    before: { teaserEnabled: before.teaserEnabled, releaseAt: before.releaseAt?.toISOString() ?? null },
-    after: { teaserEnabled: d.teaserEnabled, releaseAt: releaseAt?.toISOString() ?? null },
-    ip: clientIp(req),
-  });
+  const d = await body(req, z.object({ teaserEnabled: z.boolean(), startAt: at, releaseAt: at }));
+  if (startsAfterRelease(d.startAt, d.releaseAt)) throw new ApiError(422, "BAD_RANGE", "Mulai teaser harus sebelum waktu rilis.");
+  await setK3Settings(
+    { teaserEnabled: d.teaserEnabled, startAt: d.startAt ? new Date(d.startAt) : null, releaseAt: d.releaseAt ? new Date(d.releaseAt) : null },
+    me.id,
+    clientIp(req),
+  );
   return json(await view());
 });

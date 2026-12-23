@@ -1,14 +1,51 @@
 import { describe, expect, it } from "vitest";
-import { isTeaserAllowedPath, isTeaserLockedPath, makeSettingsCache, teaserPhase, teaserRedirects } from "@/lib/k3/teaser";
-import { releasesImmediately } from "@/lib/k3/admin";
+import { isTeaserAllowedPath, isTeaserLockedPath, keepsK3Home, makeSettingsCache, teaserPhase, teaserRedirects } from "@/lib/k3/teaser";
+import { releasesImmediately, startsAfterRelease } from "@/lib/k3/admin";
 
 const R = new Date("2027-01-05T01:00:00Z"); // 08:00 WIB
 
 describe("teaserPhase", () => {
-  it("off when disabled", () => expect(teaserPhase({ teaserEnabled: false, releaseAt: R }, R.getTime() - 1)).toBe("off"));
-  it("countdown before release", () => expect(teaserPhase({ teaserEnabled: true, releaseAt: R }, R.getTime() - 1)).toBe("countdown"));
-  it("released at exact release time", () => expect(teaserPhase({ teaserEnabled: true, releaseAt: R }, R.getTime())).toBe("released"));
-  it("enabled without date stays countdown", () => expect(teaserPhase({ teaserEnabled: true, releaseAt: null }, R.getTime() + 9e9)).toBe("countdown"));
+  it("off when disabled", () => expect(teaserPhase({ teaserEnabled: false, startAt: null, releaseAt: R }, R.getTime() - 1)).toBe("off"));
+  it("countdown before release", () => expect(teaserPhase({ teaserEnabled: true, startAt: null, releaseAt: R }, R.getTime() - 1)).toBe("countdown"));
+  it("released at exact release time", () => expect(teaserPhase({ teaserEnabled: true, startAt: null, releaseAt: R }, R.getTime())).toBe("released"));
+  it("enabled without date stays countdown", () => expect(teaserPhase({ teaserEnabled: true, startAt: null, releaseAt: null }, R.getTime() + 9e9)).toBe("countdown"));
+});
+
+describe("teaserPhase with a start date", () => {
+  const S = new Date("2026-12-28T01:00:00Z");
+  const set = { teaserEnabled: true, startAt: S, releaseAt: R };
+  it("off (normal site) until the start", () => expect(teaserPhase(set, S.getTime() - 1)).toBe("off"));
+  it("countdown from the exact start time", () => expect(teaserPhase(set, S.getTime())).toBe("countdown"));
+  it("released at the release time and long after", () => {
+    expect(teaserPhase(set, R.getTime())).toBe("released");
+    expect(teaserPhase(set, R.getTime() + 400 * 86_400_000)).toBe("released");
+  });
+  it("a start date does nothing while disabled", () => expect(teaserPhase({ ...set, teaserEnabled: false }, S.getTime() + 1)).toBe("off"));
+  it("start without a release date waits, then stays countdown", () => {
+    expect(teaserPhase({ ...set, releaseAt: null }, S.getTime() - 1)).toBe("off");
+    expect(teaserPhase({ ...set, releaseAt: null }, R.getTime())).toBe("countdown");
+  });
+  it("does not lock pages before the start", () => expect(teaserRedirects(teaserPhase(set, S.getTime() - 1), "/event")).toBe(false));
+});
+
+describe("keepsK3Home (settings changed after the release)", () => {
+  const set = { teaserEnabled: true, startAt: null, releaseAt: R };
+  it("true once released", () => expect(keepsK3Home(set, R.getTime())).toBe(true));
+  it("false when cancelled before the release", () => expect(keepsK3Home(set, R.getTime() - 1)).toBe(false));
+  it("false when the teaser was never on", () => expect(keepsK3Home({ ...set, teaserEnabled: false }, R.getTime() + 1)).toBe(false));
+});
+
+describe("startsAfterRelease (admin validation)", () => {
+  const r = R.toISOString();
+  it("rejects a start at or after the release", () => {
+    expect(startsAfterRelease(r, r)).toBe(true);
+    expect(startsAfterRelease(new Date(R.getTime() + 1).toISOString(), r)).toBe(true);
+  });
+  it("accepts an earlier start or a missing date", () => {
+    expect(startsAfterRelease(new Date(R.getTime() - 1).toISOString(), r)).toBe(false);
+    expect(startsAfterRelease(null, r)).toBe(false);
+    expect(startsAfterRelease(r, null)).toBe(false);
+  });
 });
 
 describe("isTeaserAllowedPath", () => {
@@ -29,7 +66,7 @@ describe("teaserRedirects", () => {
 });
 
 describe("makeSettingsCache", () => {
-  const ON = { teaserEnabled: true, releaseAt: R };
+  const ON = { teaserEnabled: true, startAt: null, releaseAt: R };
   const opts = { ttlMs: 10_000, failTtlMs: 3_000, timeoutMs: 50 };
 
   it("reuses a good read for ttlMs", async () => {
@@ -48,8 +85,8 @@ describe("makeSettingsCache", () => {
       calls++;
       throw new Error("ECONNREFUSED");
     }, opts);
-    expect(await read(0)).toEqual({ teaserEnabled: false, releaseAt: null });
-    expect(await read(2_999)).toEqual({ teaserEnabled: false, releaseAt: null });
+    expect(await read(0)).toEqual({ teaserEnabled: false, startAt: null, releaseAt: null });
+    expect(await read(2_999)).toEqual({ teaserEnabled: false, startAt: null, releaseAt: null });
     expect(calls).toBe(1);
     await read(3_000);
     expect(calls).toBe(2);
@@ -68,7 +105,7 @@ describe("makeSettingsCache", () => {
 
   it("treats a hanging read as failed after timeoutMs", async () => {
     const read = makeSettingsCache(() => new Promise<never>(() => {}), opts);
-    expect(await read(0)).toEqual({ teaserEnabled: false, releaseAt: null });
+    expect(await read(0)).toEqual({ teaserEnabled: false, startAt: null, releaseAt: null });
   });
 
   it("shares one in-flight read between concurrent callers", async () => {

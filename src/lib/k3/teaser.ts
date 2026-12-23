@@ -1,15 +1,26 @@
-// Bulan K3 teaser: admin menyalakan teaser + menetapkan release_at. Selama "countdown" situs publik
+// Bulan K3 teaser: admin menyalakan teaser + menetapkan start_at dan release_at. Sebelum start_at situs normal ("off"). Selama "countdown" situs publik
 // dikunci ke satu layar hitung mundur; setelah release_at ("released") layar berganti ke gerbang login.
+import { audit } from "../audit";
 import { sql } from "../db";
 
-export type K3Settings = { teaserEnabled: boolean; releaseAt: Date | null };
+/** `startAt` null = teaser mulai begitu diaktifkan. */
+export type K3Settings = { teaserEnabled: boolean; startAt: Date | null; releaseAt: Date | null };
 export type TeaserPhase = "off" | "countdown" | "released";
 
 /** `now` selalu diberikan dari jam server oleh pemanggil; default hanya untuk kemudahan. */
 export function teaserPhase(s: K3Settings, now = Date.now()): TeaserPhase {
   if (!s.teaserEnabled) return "off";
-  if (!s.releaseAt) return "countdown"; // aktif tanpa tanggal: "Segera", tidak pernah released
-  return s.releaseAt.getTime() <= now ? "released" : "countdown";
+  if (s.releaseAt && s.releaseAt.getTime() <= now) return "released";
+  if (s.startAt && now < s.startAt.getTime()) return "off"; // terjadwal: situs masih normal
+  return "countdown"; // tanpa tanggal rilis: "Segera", tidak pernah released
+}
+
+/**
+ * True bila pengaturan ini sudah rilis: Bulan K3 sudah dibuka, jadi perubahan apa pun setelahnya
+ * (mis. teaser dimatikan) tidak boleh mengembalikan beranda ke Mooniverse.
+ */
+export function keepsK3Home(before: K3Settings, now = Date.now()): boolean {
+  return teaserPhase(before, now) === "released";
 }
 
 const ALLOWED_EXACT = new Set(["/", "/login", "/daftar", "/verifikasi", "/lupa-password", "/ganti-password", "/privasi", "/syarat", "/offline"]);
@@ -32,13 +43,30 @@ export function teaserRedirects(phase: TeaserPhase, pathname: string): boolean {
   return phase === "countdown" && isTeaserLockedPath(pathname);
 }
 
+type Row = { teaser_enabled: boolean; start_at: Date | null; release_at: Date | null };
+const fromRow = (r?: Row): K3Settings => ({ teaserEnabled: r?.teaser_enabled ?? false, startAt: r?.start_at ?? null, releaseAt: r?.release_at ?? null });
+const auditView = (s: K3Settings) => ({ teaserEnabled: s.teaserEnabled, startAt: s.startAt?.toISOString() ?? null, releaseAt: s.releaseAt?.toISOString() ?? null });
+
 export async function k3Settings(): Promise<K3Settings> {
-  const [r] = await sql<{ teaser_enabled: boolean; release_at: Date | null }[]>`SELECT teaser_enabled, release_at FROM k3_settings WHERE id`;
-  return { teaserEnabled: r?.teaser_enabled ?? false, releaseAt: r?.release_at ?? null };
+  const [r] = await sql<Row[]>`SELECT teaser_enabled, start_at, release_at FROM k3_settings WHERE id`;
+  return fromRow(r);
 }
 
-export async function setK3Settings(s: K3Settings, actorId: string) {
-  await sql`UPDATE k3_settings SET teaser_enabled = ${s.teaserEnabled}, release_at = ${s.releaseAt}, updated_at = now(), updated_by = ${actorId} WHERE id`;
+/**
+ * Simpan pengaturan. Bila pengaturan lama sudah rilis, beranda dikunci ke BK3N dalam transaksi yang sama.
+ * Admin tetap bisa memilih Mooniverse lagi secara sengaja lewat "Tampilan beranda" di /admin/uauc.
+ */
+export async function setK3Settings(s: K3Settings, actorId: string, ip?: string) {
+  await sql.begin(async (tx) => {
+    const [row] = await tx<Row[]>`SELECT teaser_enabled, start_at, release_at FROM k3_settings WHERE id FOR UPDATE`;
+    const before = fromRow(row);
+    await tx`UPDATE k3_settings SET teaser_enabled = ${s.teaserEnabled}, start_at = ${s.startAt}, release_at = ${s.releaseAt}, updated_at = now(), updated_by = ${actorId} WHERE id`;
+    await audit({ actorId, action: "k3.teaser", entity: "k3", before: auditView(before), after: auditView(s), ip }, tx);
+    if (keepsK3Home(before)) {
+      const kept = await tx`UPDATE bk3n_settings SET home_theme = 'BK3N' WHERE id = 1 AND home_theme <> 'BK3N' RETURNING id`;
+      if (kept.length) await audit({ actorId, action: "bk3n.home", entity: "bk3n_settings", entityId: "1", before: { home_theme: "MOONIVERSE" }, after: { home_theme: "BK3N", reason: "k3_released" }, ip }, tx);
+    }
+  });
 }
 
 export async function k3Status(): Promise<{ phase: TeaserPhase; releaseAt: string | null }> {
@@ -46,7 +74,7 @@ export async function k3Status(): Promise<{ phase: TeaserPhase; releaseAt: strin
   return { phase: teaserPhase(s), releaseAt: s.releaseAt?.toISOString() ?? null };
 }
 
-const OFF: K3Settings = { teaserEnabled: false, releaseAt: null };
+const OFF: K3Settings = { teaserEnabled: false, startAt: null, releaseAt: null };
 
 export type SettingsCacheOptions = {
   /** How long a good read is reused. */
