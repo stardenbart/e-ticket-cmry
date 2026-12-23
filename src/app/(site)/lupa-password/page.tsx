@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
+import { authMetadata } from "@/lib/bk3n/auth-theme";
 import Link from "next/link";
 import { AuthShell } from "@/components/site/auth-shell";
 import { ForgotForm } from "./forgot-form";
 
-export const metadata: Metadata = { title: "Lupa Password" };
+export const generateMetadata = () => authMetadata("Lupa Password");
 
 export default function ForgotPage() {
   return (

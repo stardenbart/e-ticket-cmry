@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
+import { authMetadata } from "@/lib/bk3n/auth-theme";
 import { AuthShell, safeNext } from "@/components/site/auth-shell";
 import { VerifyForm } from "./verify-form";
 
-export const metadata: Metadata = { title: "Verifikasi Email" };
+export const generateMetadata = () => authMetadata("Verifikasi Email");
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

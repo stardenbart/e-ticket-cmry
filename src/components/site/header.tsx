@@ -3,7 +3,7 @@ import { currentUser, isAdminRole } from "@/lib/auth";
 import { UserMenu } from "./user-menu";
 import { ScrollFlag } from "./site-chrome";
 import { PillNav } from "./site-nav";
-import { authUsesK3Theme } from "@/lib/bk3n/auth-theme";
+import { siteMode, siteSettings } from "@/lib/k3/teaser";
 import { MvImg } from "./ornaments";
 
 /** Logo situs: ikon kepala sapi + nama acara. */
@@ -53,19 +53,24 @@ export async function SiteHeader() {
     : null;
   // Bulan K3 on (teaser or BK3N home theme): the whole site chrome (header, footer, backdrop, tab bar)
   // wears the K3 look on every page, via the .k3-chrome marker (theme-order.css).
-  const k3 = await authUsesK3Theme().catch(() => false);
+  // Before that, .mv-locked marks the Mooniverse entry: only the home is open, so the page links
+  // (nav, tab bar, footer) are hidden (site-nav.css) and the Mooniverse song plays (backsound.tsx).
+  const mode = await siteSettings().then((s) => siteMode(s, Date.now())).catch(() => null);
+  const k3 = mode !== null && mode !== "mooniverse";
+  const locked = mode === "mooniverse";
   return (
     // view-transition-name keeps the header still while page content changes (page-transition.tsx).
     <header style={{ viewTransitionName: "site-header" }} className="site-header sticky top-0 z-40 border-b border-transparent transition-colors [.mv-scrolled_&]:border-[#f714f7]/30 [.mv-scrolled_&]:bg-[#020a17]/95">
       <ScrollFlag />
       {k3 && <span hidden className="k3-chrome" />}
+      {locked && <span hidden className="mv-locked" />}
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-2">
-          <PillNav />
+          {!locked && <PillNav />}
           {/* Disembunyikan di HP & tablet agar header tidak sesak. */}
           <CimoryLogo className="hidden lg:inline-flex" />
-          <UserMenu user={user} />
+          <UserMenu user={user} locked={locked} />
         </div>
       </div>
     </header>

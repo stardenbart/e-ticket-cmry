@@ -25,22 +25,37 @@ export function keepsK3Home(before: K3Settings, now = Date.now()): boolean {
 
 const ALLOWED_EXACT = new Set(["/", "/login", "/daftar", "/verifikasi", "/lupa-password", "/ganti-password", "/privasi", "/syarat", "/offline"]);
 
-/** Halaman yang tetap bisa dibuka saat teaser aktif. Query string diabaikan; hanya /daftar boleh punya sub-path. */
+/** Halaman yang tetap bisa dibuka sebelum Bulan K3 dibuka. Query string diabaikan; hanya /daftar boleh punya sub-path. */
 export function isTeaserAllowedPath(pathname: string): boolean {
   const path = pathname.split(/[?#]/)[0] || "/";
   return ALLOWED_EXACT.has(path) || path.startsWith("/daftar/");
 }
 
-/** Halaman situs publik yang dikunci saat countdown. Admin, scanner, API, _next dan file statis (ada ekstensi) tidak. */
+/** Halaman situs publik yang dikunci sebelum Bulan K3 dibuka. Admin, scanner, API, _next dan file statis (ada ekstensi) tidak. */
 export function isTeaserLockedPath(pathname: string): boolean {
   const path = pathname.split(/[?#]/)[0] || "/";
   if (/^\/(admin|scanner|api|_next)(\/|$)/.test(path) || /\.[a-z0-9]+$/i.test(path)) return false;
   return !isTeaserAllowedPath(path);
 }
 
-/** Dipakai proxy: true bila request ke `pathname` harus dialihkan ke "/" pada fase ini. */
-export function teaserRedirects(phase: TeaserPhase, pathname: string): boolean {
-  return phase === "countdown" && isTeaserLockedPath(pathname);
+/**
+ * Apa yang dilihat pengunjung situs publik:
+ *   mooniverse  sebelum Bulan K3: hanya beranda Mooniverse + masuk/daftar (halaman K3 belum boleh terlihat)
+ *   countdown   hanya stage hitung mundur + masuk/daftar
+ *   open        Bulan K3 dibuka: semua halaman
+ */
+export type SiteMode = "mooniverse" | "countdown" | "open";
+export type SiteSettings = K3Settings & { homeTheme: "MOONIVERSE" | "BK3N" };
+
+export function siteMode(s: SiteSettings, now = Date.now()): SiteMode {
+  const phase = teaserPhase(s, now);
+  if (phase === "countdown") return "countdown";
+  return phase === "released" || s.homeTheme === "BK3N" ? "open" : "mooniverse";
+}
+
+/** Dipakai proxy: true bila request ke `pathname` harus dialihkan ke "/" pada mode ini. */
+export function teaserRedirects(mode: SiteMode, pathname: string): boolean {
+  return mode !== "open" && isTeaserLockedPath(pathname);
 }
 
 type Row = { teaser_enabled: boolean; start_at: Date | null; release_at: Date | null };
@@ -69,12 +84,21 @@ export async function setK3Settings(s: K3Settings, actorId: string, ip?: string)
   });
 }
 
+/** Pengaturan teaser + tema beranda dalam satu query (untuk siteMode). */
+export async function siteSettings(): Promise<SiteSettings> {
+  const [r] = await sql<(Row & { home_theme: SiteSettings["homeTheme"] | null })[]>`
+    SELECT k.teaser_enabled, k.start_at, k.release_at, (SELECT home_theme FROM bk3n_settings WHERE id = 1) AS home_theme
+    FROM k3_settings k WHERE k.id`;
+  return { ...fromRow(r), homeTheme: r?.home_theme ?? "MOONIVERSE" };
+}
+
 export async function k3Status(): Promise<{ phase: TeaserPhase; releaseAt: string | null }> {
   const s = await k3Settings();
   return { phase: teaserPhase(s), releaseAt: s.releaseAt?.toISOString() ?? null };
 }
 
-const OFF: K3Settings = { teaserEnabled: false, startAt: null, releaseAt: null };
+/** Settings unknown (DB down): treat the site as open, so an outage never locks people out. */
+const UNKNOWN: SiteSettings = { teaserEnabled: false, startAt: null, releaseAt: null, homeTheme: "BK3N" };
 
 export type SettingsCacheOptions = {
   /** How long a good read is reused. */
@@ -89,14 +113,14 @@ const DEFAULT_CACHE: SettingsCacheOptions = { ttlMs: 10_000, failTtlMs: 3_000, t
 
 /**
  * Cached settings reader. Fail-open: when the read fails or times out it returns the last
- * good value (a DB blip must not flip the lock), or "off" if there never was one, and
+ * good value (a DB blip must not flip the lock), or "open" if there never was one, and
  * remembers that for `failTtlMs`. Concurrent callers share one in-flight read.
  */
-export function makeSettingsCache(load: () => Promise<K3Settings>, opts: SettingsCacheOptions = DEFAULT_CACHE) {
-  let cached: { at: number; ttl: number; value: K3Settings } | null = null;
-  let inflight: Promise<K3Settings> | null = null;
+export function makeSettingsCache(load: () => Promise<SiteSettings>, opts: SettingsCacheOptions = DEFAULT_CACHE) {
+  let cached: { at: number; ttl: number; value: SiteSettings } | null = null;
+  let inflight: Promise<SiteSettings> | null = null;
 
-  return async function read(now = Date.now()): Promise<K3Settings> {
+  return async function read(now = Date.now()): Promise<SiteSettings> {
     if (cached && now - cached.at < cached.ttl) return cached.value;
     if (inflight) return inflight;
     inflight = (async () => {
@@ -111,7 +135,7 @@ export function makeSettingsCache(load: () => Promise<K3Settings>, opts: Setting
         cached = { at: now, ttl: opts.ttlMs, value };
         return value;
       } catch {
-        const value = cached?.value ?? OFF;
+        const value = cached?.value ?? UNKNOWN;
         cached = { at: now, ttl: opts.failTtlMs, value };
         return value;
       } finally {
@@ -128,4 +152,4 @@ export function makeSettingsCache(load: () => Promise<K3Settings>, opts: Setting
  * request. The phase itself is computed by the caller from a live clock, so the cache never
  * delays the release moment. Unreachable DB = not locked (see makeSettingsCache).
  */
-export const k3SettingsCached = makeSettingsCache(() => k3Settings());
+export const siteSettingsCached = makeSettingsCache(() => siteSettings());

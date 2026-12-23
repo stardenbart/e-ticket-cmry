@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { GridFloor, Lasers, MvImg, Sparkle } from "./ornaments";
 import { BoxCountdown } from "./countdown";
 
@@ -19,17 +18,13 @@ export type HeroSlide = {
  */
 export function HeroCarousel({
   slides,
-  loggedIn = false,
   checkin = null,
 }: {
   slides: HeroSlide[];
-  loggedIn?: boolean;
   /** urutan kehadiran peserta yang sudah check-in */
   checkin?: { rank: number; total: number } | null;
 }) {
   const s = slides[0];
-  // Belum login → langsung ke halaman masuk, lalu kembali ke panel tiket (#tiket) setelah berhasil.
-  const claimHref = loggedIn ? "#tiket" : `/login?next=${encodeURIComponent("/#tiket")}`;
   return (
     <section aria-label="Event utama" className="relative -mt-20 overflow-hidden">
       {/* Latar hero memudar ke transparan di bagian bawah → menyatu halus dengan latar halaman (tanpa garis batas). */}
@@ -77,20 +72,6 @@ export function HeroCarousel({
               <p className="font-hud mt-3 text-lg font-semibold tracking-wide text-white sm:text-xl">
                 {s.date} <span className="mx-1 text-[#f714f7]">✦</span> {s.place}
               </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href={claimHref}
-                  className="font-hud inline-flex h-12 items-center gap-2 rounded-full bg-[linear-gradient(100deg,#f714f7,#9b2cf5_50%,#0827b5)] px-7 text-lg font-bold uppercase tracking-[0.12em] text-white shadow-[0_0_18px_rgba(247,20,247,0.5)] transition hover:brightness-110"
-                >
-                  Klaim Tiket
-                </Link>
-                <Link
-                  href={`/event/${s.slug}`}
-                  className="font-hud inline-flex h-12 items-center rounded-full border-2 border-[#9afcff] bg-[#020a17]/70 px-6 text-lg font-bold uppercase tracking-[0.12em] text-[#9afcff] transition hover:bg-[#9afcff]/15"
-                >
-                  Detail Acara
-                </Link>
-              </div>
             </>
           )}
         </div>

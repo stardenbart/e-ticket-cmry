@@ -73,6 +73,9 @@
   background: var(--tab-bg); border-top: 1px solid var(--tab-line);
   view-transition-name: site-tabbar;
 }
+/* Mooniverse entry (before Bulan K3 opens, marker from SiteHeader): only the home is open.
+   The install offer waits too: the app carries the Bulan K3 owl and name. */
+.theme-mooniverse:has(.mv-locked) :is(.site-tabbar, .site-open-only, .site-pwa-banner, .site-help) { display: none; }
 /* PC (lg, 1024px and up) uses the header pill instead. */
 @media (min-width: 1024px) { .site-tabbar { display: none; } }
 .site-tab {
@@ -94,7 +97,7 @@
 
 /* While the tab bar shows (phones & tablets), everything pinned to the bottom sits above it. */
 @media (max-width: 1023px) {
-  .theme-mooniverse:has(.site-tabbar):not(:has(.k3-stage, .k3-auth)) { --tabbar-h: calc(60px + env(safe-area-inset-bottom)); padding-bottom: var(--tabbar-h); }
+  .theme-mooniverse:has(.site-tabbar):not(:has(.k3-stage, .k3-auth, .mv-locked)) { --tabbar-h: calc(60px + env(safe-area-inset-bottom)); padding-bottom: var(--tabbar-h); }
   .theme-mooniverse .site-buybar { bottom: var(--tabbar-h); }
   .theme-mooniverse .backsound-btn { bottom: calc(1.25rem + var(--tabbar-h)); }
   .theme-mooniverse .site-help { bottom: calc(1.25rem + var(--tabbar-h)); }

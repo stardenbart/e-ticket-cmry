@@ -8,7 +8,8 @@ import { InstallMenuItem } from "./pwa";
 
 type U = { name: string; email: string; isAdmin: boolean; isStaff: boolean } | null;
 
-export function UserMenu({ user }: { user: U }) {
+/** `locked`: before Bulan K3 opens only the home is reachable, so links to other pages are left out. */
+export function UserMenu({ user, locked = false }: { user: U; locked?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -82,7 +83,7 @@ export function UserMenu({ user }: { user: U }) {
           {/* Event, Status, Leaderboard & FAQ live in the nav (header pill on PC, tab bar on phone/tablet). The old /prize page is not linked during Bulan K3. */}
           {user ? (
             <>
-              <Link href="/profil" className={item} role="menuitem">Profil &amp; Identitas</Link>
+              {!locked && <Link href="/profil" className={item} role="menuitem">Profil &amp; Identitas</Link>}
               {user.isAdmin && <Link href="/admin" className={item} role="menuitem">Panel Admin</Link>}
               {(user.isStaff || user.isAdmin) && <Link href="/scanner" className={item} role="menuitem">Aplikasi Scanner</Link>}
               <button type="button" onClick={logout} disabled={leaving} className={`${item} site-user-logout w-full text-left text-cimory-red-dark disabled:opacity-60`} role="menuitem">
@@ -95,7 +96,7 @@ export function UserMenu({ user }: { user: U }) {
               <Link href="/daftar" className={item} role="menuitem">Daftar akun</Link>
             </>
           )}
-          <InstallMenuItem className={item} />
+          {!locked && <InstallMenuItem className={item} />}
         </div>
       )}
     </div>

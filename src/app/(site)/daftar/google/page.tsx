@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { authMetadata } from "@/lib/bk3n/auth-theme";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -8,7 +8,7 @@ import { GOOGLE_PENDING_COOKIE, readPending } from "@/lib/google";
 import { GoogleCompleteForm } from "./google-complete-form";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Lengkapi pendaftaran" };
+export const generateMetadata = () => authMetadata("Lengkapi pendaftaran");
 
 export default async function GoogleCompletePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

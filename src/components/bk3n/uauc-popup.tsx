@@ -22,7 +22,7 @@ export function UaucPopup() {
   const restoreFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (lastCheck === "done") return;
+    if (lastCheck === "done" || document.querySelector(".mv-locked")) return; // Bulan K3 belum dibuka
     const now = Date.now();
     // Cek murah dulu (tanpa jaringan): halaman terkecuali / sudah ditutup hari ini.
     if (!shouldShowPopup({ now, open: true, reportedToday: false, dismissedOn: readDismissed(), path })) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTeaserAllowedPath, isTeaserLockedPath, keepsK3Home, makeSettingsCache, teaserPhase, teaserRedirects } from "@/lib/k3/teaser";
+import { isTeaserAllowedPath, isTeaserLockedPath, keepsK3Home, makeSettingsCache, siteMode, teaserPhase, teaserRedirects } from "@/lib/k3/teaser";
 import { releasesImmediately, startsAfterRelease } from "@/lib/k3/admin";
 
 const R = new Date("2027-01-05T01:00:00Z"); // 08:00 WIB
@@ -25,7 +25,6 @@ describe("teaserPhase with a start date", () => {
     expect(teaserPhase({ ...set, releaseAt: null }, S.getTime() - 1)).toBe("off");
     expect(teaserPhase({ ...set, releaseAt: null }, R.getTime())).toBe("countdown");
   });
-  it("does not lock pages before the start", () => expect(teaserRedirects(teaserPhase(set, S.getTime() - 1), "/event")).toBe(false));
 });
 
 describe("keepsK3Home (settings changed after the release)", () => {
@@ -53,12 +52,32 @@ describe("isTeaserAllowedPath", () => {
   it.each(["/games", "/games/ternak", "/tiket-saya", "/event/x", "/prize", "/faq", "/profil", "/loginx", "/daftarku"])("blocks %s", (p) => expect(isTeaserAllowedPath(p)).toBe(false));
 });
 
+describe("siteMode", () => {
+  const S = new Date("2026-12-28T01:00:00Z");
+  const set = { teaserEnabled: true, startAt: S, releaseAt: R, homeTheme: "MOONIVERSE" as const };
+  it("mooniverse before the start, also when the teaser is not set up yet", () => {
+    expect(siteMode(set, S.getTime() - 1)).toBe("mooniverse");
+    expect(siteMode({ ...set, teaserEnabled: false }, S.getTime() + 1)).toBe("mooniverse");
+  });
+  it("countdown, then open for good", () => {
+    expect(siteMode(set, S.getTime())).toBe("countdown");
+    expect(siteMode(set, R.getTime())).toBe("open");
+    expect(siteMode({ ...set, teaserEnabled: false, homeTheme: "BK3N" }, R.getTime())).toBe("open");
+  });
+  it("the BK3N home without a teaser is open; a running countdown still locks", () => {
+    expect(siteMode({ ...set, teaserEnabled: false, homeTheme: "BK3N" }, 0)).toBe("open");
+    expect(siteMode({ ...set, homeTheme: "BK3N" }, S.getTime())).toBe("countdown");
+  });
+});
+
 describe("teaserRedirects", () => {
-  it("redirects blocked site pages only during countdown", () => {
-    expect(teaserRedirects("countdown", "/games")).toBe(true);
-    expect(teaserRedirects("countdown", "/event/x")).toBe(true);
-    expect(teaserRedirects("off", "/games")).toBe(false);
-    expect(teaserRedirects("released", "/games")).toBe(false);
+  it("redirects blocked site pages before Bulan K3 opens", () => {
+    for (const mode of ["mooniverse", "countdown"] as const)
+      for (const p of ["/event", "/event/x", "/status", "/leaderboard", "/faq", "/uauc", "/tiket-saya"]) expect(teaserRedirects(mode, p)).toBe(true);
+    expect(teaserRedirects("open", "/status")).toBe(false);
+  });
+  it("keeps home, sign-in, admin and scanner reachable on Mooniverse", () => {
+    for (const p of ["/", "/login", "/daftar", "/admin/k3", "/scanner", "/api/time"]) expect(teaserRedirects("mooniverse", p)).toBe(false);
   });
   it("never redirects allowed pages", () => expect(teaserRedirects("countdown", "/login")).toBe(false));
   it.each(["/admin", "/admin/login", "/scanner/login", "/api/time", "/_next/static/x.js", "/icon.png", "/apple-icon.png"])("does not lock %s", (p) => expect(isTeaserLockedPath(p)).toBe(false));
@@ -66,7 +85,9 @@ describe("teaserRedirects", () => {
 });
 
 describe("makeSettingsCache", () => {
-  const ON = { teaserEnabled: true, startAt: null, releaseAt: R };
+  const ON = { teaserEnabled: true, startAt: null, releaseAt: R, homeTheme: "MOONIVERSE" as const };
+  // Unknown settings must never lock people out.
+  const OPEN = { teaserEnabled: false, startAt: null, releaseAt: null, homeTheme: "BK3N" };
   const opts = { ttlMs: 10_000, failTtlMs: 3_000, timeoutMs: 50 };
 
   it("reuses a good read for ttlMs", async () => {
@@ -79,14 +100,14 @@ describe("makeSettingsCache", () => {
     expect(calls).toBe(2);
   });
 
-  it("fails open (off) when the first read fails, and remembers the failure briefly", async () => {
+  it("fails open when the first read fails, and remembers the failure briefly", async () => {
     let calls = 0;
     const read = makeSettingsCache(async () => {
       calls++;
       throw new Error("ECONNREFUSED");
     }, opts);
-    expect(await read(0)).toEqual({ teaserEnabled: false, startAt: null, releaseAt: null });
-    expect(await read(2_999)).toEqual({ teaserEnabled: false, startAt: null, releaseAt: null });
+    expect(await read(0)).toEqual(OPEN);
+    expect(await read(2_999)).toEqual(OPEN);
     expect(calls).toBe(1);
     await read(3_000);
     expect(calls).toBe(2);
@@ -105,7 +126,7 @@ describe("makeSettingsCache", () => {
 
   it("treats a hanging read as failed after timeoutMs", async () => {
     const read = makeSettingsCache(() => new Promise<never>(() => {}), opts);
-    expect(await read(0)).toEqual({ teaserEnabled: false, startAt: null, releaseAt: null });
+    expect(await read(0)).toEqual(OPEN);
   });
 
   it("shares one in-flight read between concurrent callers", async () => {

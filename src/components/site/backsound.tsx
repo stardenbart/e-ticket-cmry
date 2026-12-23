@@ -7,11 +7,16 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-// Satu lagu untuk seluruh situs (countdown, beranda BK3N, /uauc, masuk/daftar).
+// Dua lagu: sebelum Bulan K3 dimulai (penanda .mv-locked dari SiteHeader) lagu Mooniverse,
+// sesudahnya lagu Bulan K3 di seluruh situs (countdown, beranda BK3N, masuk/daftar, semua halaman).
 // Di stage teaser K3 musik baru masuk setelah retakan selesai terbuka (.k3-stage[data-rift]);
 // sebelum itu (layar "Sentuh" dan animasi retak) hening. Stage mengirim "k3:track" saat itu terjadi.
-const SRC = "/media/k3-backsound-128k.mp3";
-const pickTrack = () => (document.querySelector(".k3-stage:not([data-rift])") ? null : SRC);
+const SRC_K3 = "/media/k3-backsound-128k.mp3";
+const SRC_MOONIVERSE = "/media/backsound-128k.mp3";
+const pickTrack = () => {
+  if (document.querySelector(".k3-stage")) return document.querySelector(".k3-stage[data-rift]") ? SRC_K3 : null;
+  return document.querySelector(".mv-locked") ? SRC_MOONIVERSE : SRC_K3;
+};
 const OFF_KEY = "bgm-off";
 const VOLUME = 0.35;
 

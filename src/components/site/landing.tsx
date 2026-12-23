@@ -1,12 +1,7 @@
-// Bagian landing page event utama (beranda): tentang acara + panel tiket, sorotan, cara kerja.
-import Link from "next/link";
-import { currentUser } from "@/lib/auth";
+// Bagian landing page event utama (beranda): tentang acara dan sorotan.
 import type { EventRow } from "@/lib/events";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { CalIcon, PinIcon } from "./event-card";
-import { CategoryPanel } from "./category-panel";
-import { MascotVideo } from "./mascot-video";
-import type { loadCategoryPanel } from "./event-panel-data";
 import { FrameTitle, MvImg } from "./ornaments";
 
 /** Ringkasan deskripsi (teks polos) untuk landing page. */
@@ -21,10 +16,8 @@ export function excerpt(html: string, max = 260) {
     : text;
 }
 
-export type PanelProps = Awaited<ReturnType<typeof loadCategoryPanel>>["panel"];
-
-/** Tentang acara + panel kategori tiket langsung di beranda. */
-export function About({ e, panel }: { e: EventRow; panel: PanelProps }) {
+/** Tentang acara. Tanpa panel tiket: alur klaim (antrean, Tiket Saya) tidak ada lagi di versi ini. */
+export function About({ e }: { e: EventRow }) {
   return (
     <section
       id="acara"
@@ -36,7 +29,7 @@ export function About({ e, panel }: { e: EventRow; panel: PanelProps }) {
           <span id="acara-title">Tentang Acara</span>
         </FrameTitle>
 
-        <div className="mt-12 grid gap-10 lg:grid-cols-[1fr_400px]">
+        <div className="mx-auto mt-12 max-w-3xl">
           <div className="mv-reveal min-w-0 space-y-6">
             <div className="mv-card relative overflow-hidden p-6 sm:p-8">
               <p className="font-hud text-sm font-bold uppercase tracking-[0.2em] text-[#9afcff]">
@@ -63,27 +56,8 @@ export function About({ e, panel }: { e: EventRow; panel: PanelProps }) {
                   <p className="text-sm text-[#d3e2f5]">{e.city}</p>
                 </Info>
               </div>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link
-                  href={`/event/${e.slug}`}
-                  className="font-hud inline-flex h-11 items-center rounded-full border-2 border-[#9afcff] px-6 text-base font-bold uppercase tracking-[0.12em] text-[#9afcff] shadow-[0_0_14px_rgba(154,252,255,0.35)] transition hover:bg-[#9afcff]/10"
-                >
-                  Detail lengkap & S&K
-                </Link>
-              </div>
             </div>
           </div>
-
-          <aside
-            id="tiket"
-            aria-label="Kategori tiket"
-            className="mv-reveal relative scroll-mt-24"
-          >
-            <h3 className="mv-title mb-4 hidden text-xl lg:block">
-              Pilih Kategori Tiket
-            </h3>
-            <CategoryPanel {...panel} />
-          </aside>
         </div>
       </div>
     </section>
@@ -164,96 +138,6 @@ export function Highlights() {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-const STEPS = [
-  [
-    "Daftar dengan NIK",
-    "Buat akun memakai NIK karyawan atau NIK KTP (cukup salah satu), nama sesuai Kartu Karyawan, nomor HP, email, dan password.",
-  ],
-  [
-    "Masuk Antrean",
-    "Antrean dibuka 10 menit sebelum pemesanan. Urutan diacak saat dibuka agar adil bagi semua.",
-  ],
-  [
-    "Klaim Tiket",
-    "Saat giliran tiba, isi ulang nama, NIK, dan ukuran baju. Sistem mencocokkan dengan daftar karyawan.",
-  ],
-  [
-    "Datang ke Gate",
-    "QR dikirim ke email dan tersedia di Tiket Saya. Bawa Kartu Karyawan untuk dicocokkan.",
-  ],
-];
-
-/** Cara kerja: ikon kepala sapi sebagai pemandu + timeline neon. Tombol daftar hanya untuk yang belum login. */
-export async function HowItWorks() {
-  const user = await currentUser();
-  return (
-    <section className="relative pt-24" aria-labelledby="cara-kerja">
-      <div className="relative mx-auto max-w-6xl space-y-12 px-4">
-        <FrameTitle
-          sub="Empat langkah dari daftar sampai masuk venue."
-          icon="crownNeon"
-        >
-          <span id="cara-kerja">Cara Kerja</span>
-        </FrameTitle>
-        <div className="grid items-center gap-10 lg:grid-cols-[320px_1fr]">
-          <div className="mv-reveal relative mx-auto w-full max-w-[260px] text-center lg:max-w-none">
-            <MascotVideo alt="Maskot MOO berkacamata VR menari" className="mx-auto w-full max-w-[300px]" />
-            <p className="font-hud mt-3 text-lg font-bold uppercase tracking-[0.14em] text-[#9afcff]">
-              1 NIK · 1 Tiket
-            </p>
-          </div>
-          <ol className="relative space-y-6 pl-16 sm:pl-28">
-            <span
-              aria-hidden
-              className="mv-timeline-line absolute bottom-0 left-12 top-0 w-0.5 sm:left-20"
-            />
-            {STEPS.map(([t, d], i) => (
-              <li
-                key={t}
-                className="mv-reveal relative"
-                style={{ transitionDelay: `${i * 80}ms` }}
-              >
-                <span
-                  aria-hidden
-                  className="font-digits absolute -left-16 top-4 w-9 text-right text-3xl font-black text-[#9afcff] mv-glow-cyan sm:-left-28 sm:w-[68px] sm:text-5xl"
-                >
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span
-                  aria-hidden
-                  className="absolute -left-4 top-10 h-0.5 w-4 bg-[#f714f7] shadow-[0_0_8px_#f714f7] sm:-left-8 sm:w-8"
-                />
-                <span
-                  aria-hidden
-                  className="absolute -left-[19px] top-[36px] size-2.5 rotate-45 bg-[#f714f7] shadow-[0_0_10px_#f714f7] sm:-left-[35px]"
-                />
-                <div className="mv-frame mv-frame-sm px-6 py-5 sm:px-8">
-                  <h3 className="mv-title text-sm tracking-[0.1em] sm:text-lg">
-                    {t}
-                  </h3>
-                  <p className="mt-1.5 text-sm text-[#e3edfa] sm:text-base">
-                    {d}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-        {!user && (
-          <p className="flex justify-center">
-            <Link
-              href="/daftar"
-              className="font-hud inline-flex h-12 items-center gap-2 rounded-full bg-[linear-gradient(100deg,#f714f7,#9b2cf5_50%,#0827b5)] px-7 text-lg font-bold uppercase tracking-[0.12em] text-white shadow-[0_0_18px_rgba(247,20,247,0.45)] ring-1 ring-white/30 transition hover:brightness-110"
-            >
-              Daftar dengan NIK
-            </Link>
-          </p>
-        )}
-      </div>
     </section>
   );
 }

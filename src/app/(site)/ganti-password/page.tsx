@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import { authMetadata } from "@/lib/bk3n/auth-theme";
 import { requirePageUser } from "@/lib/auth";
 import { AuthShell, safeNext } from "@/components/site/auth-shell";
 import { GantiPasswordForm } from "./ganti-password-form";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ganti Password" };
+export const generateMetadata = () => authMetadata("Ganti Password");
 
 export default async function GantiPasswordPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requirePageUser(undefined, "/login", { skipPasswordGate: true });

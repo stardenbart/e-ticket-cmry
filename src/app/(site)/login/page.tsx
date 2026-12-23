@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
@@ -6,7 +5,7 @@ import { AuthShell, safeNext } from "@/components/site/auth-shell";
 import { LoginForm } from "./login-form";
 import { GoogleButton, OrDivider } from "@/components/site/google-button";
 import { env } from "@/lib/env";
-import { authUsesK3Theme } from "@/lib/bk3n/auth-theme";
+import { authMetadata, authUsesK3Theme } from "@/lib/bk3n/auth-theme";
 import { K3Auth } from "@/components/bk3n/auth/k3-auth";
 
 const GOOGLE_MSG: Record<string, string> = {
@@ -18,7 +17,7 @@ const GOOGLE_MSG: Record<string, string> = {
 };
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Masuk" };
+export const generateMetadata = () => authMetadata("Masuk");
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

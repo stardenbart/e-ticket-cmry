@@ -85,8 +85,8 @@ export function PwaSetup() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/app-192.png" alt="" width={44} height={44} className="size-11 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold text-white">Pasang aplikasi Mooniverse</p>
-        <p className="text-xs text-[#cbd5e1]">Buka tiket lebih cepat langsung dari layar utama HP.</p>
+        <p className="text-sm font-bold text-white">Pasang aplikasi Bulan K3</p>
+        <p className="text-xs text-[#cbd5e1]">Buka poin, event, dan QR Anggota langsung dari layar utama HP.</p>
       </div>
       <button
         type="button"

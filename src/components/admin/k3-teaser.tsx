@@ -72,7 +72,7 @@ export function K3Teaser() {
       {toastNode}
       <PageTitle
         title="Bulan K3"
-        subtitle="Cukup diatur sekali. Sebelum Mulai teaser situs tetap normal; setelah itu situs publik terkunci ke layar hitung mundur, lalu terbuka sendiri pada waktu rilis dan tetap Bulan K3. Admin dan scanner tidak terpengaruh."
+        subtitle="Cukup diatur sekali. Sebelum Mulai teaser hanya beranda Mooniverse yang terbuka; setelah itu situs publik terkunci ke layar hitung mundur, lalu terbuka sendiri pada waktu rilis dan tetap Bulan K3. Admin dan scanner tidak terpengaruh."
       />
       <Card className="p-5">
         {err && (

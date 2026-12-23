@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isTeaserLockedPath, k3SettingsCached, teaserPhase, teaserRedirects } from "@/lib/k3/teaser";
+import { isTeaserLockedPath, siteMode, siteSettingsCached, teaserRedirects } from "@/lib/k3/teaser";
 
 // Pemeriksaan optimistis saja: teruskan pathname ke server component (untuk redirect ?next=)
 // dan arahkan cepat ke login bila cookie sesi tidak ada. Otorisasi sebenarnya dicek di server per endpoint.
@@ -8,9 +8,9 @@ export async function proxy(req: NextRequest) {
   headers.set("x-pathname", req.nextUrl.pathname + req.nextUrl.search);
   const hasSession = req.cookies.has("sid");
   const p = req.nextUrl.pathname;
-  // Bulan K3: selama countdown, halaman situs lain dialihkan ke "/". Dicek di sini (bukan di layout)
+  // Sebelum Bulan K3 dibuka (beranda Mooniverse atau countdown), halaman situs lain dialihkan ke "/". Dicek di sini (bukan di layout)
   // karena layout tidak dirender ulang pada navigasi sisi-klien antar halaman.
-  if (isTeaserLockedPath(p) && teaserRedirects(teaserPhase(await k3SettingsCached(), Date.now()), p)) {
+  if (isTeaserLockedPath(p) && teaserRedirects(siteMode(await siteSettingsCached(), Date.now()), p)) {
     return NextResponse.redirect(new URL("/", req.url));
   }
   // Tiket Saya digantikan halaman Status (QR anggota); tautan lama (mis. di email) diarahkan ke sana.
